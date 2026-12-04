@@ -1,4 +1,4 @@
-import { parseTimeToSeconds, normalizeStationName } from "./utils.js";
+import { parseTimeToSeconds, normalizeStationName, getStationRomaji, getLineThemeColor } from "./utils.js";
 
 export class TrainSimulator {
   constructor(timetableData) {
@@ -499,7 +499,9 @@ export class TrainSimulator {
       return {
         visible: true,
         stationName: this.currentStation,
+        stationRomaji: getStationRomaji(this.currentStation),
         lineName: line.name,
+        lineColor: getLineThemeColor(line.name),
         prevName,
         nextName
       };
@@ -507,7 +509,8 @@ export class TrainSimulator {
     if ((this.mode === "dwelling" || this.mode === "arrived_choice") && this.activeTrain) {
       const stops = this.activeTrain.stops;
       const curr = stops[this.stopIndex];
-      const lineStations = this.getLineStations(curr.lineId, curr.lineName || this.activeLine.name);
+      const displayLineName = curr.lineName || this.activeLine.name;
+      const lineStations = this.getLineStations(curr.lineId, displayLineName);
       const stIdx = lineStations.findIndex((s) => this.isSameStation(s.name, curr.name));
       let prevName = "";
       let nextName = "";
@@ -523,7 +526,9 @@ export class TrainSimulator {
       return {
         visible: true,
         stationName: curr.name,
-        lineName: curr.lineName || this.activeLine.name,
+        stationRomaji: getStationRomaji(curr.name),
+        lineName: displayLineName,
+        lineColor: getLineThemeColor(displayLineName),
         prevName,
         nextName
       };
@@ -574,6 +579,8 @@ export class TrainSimulator {
       }
     }
 
+    const currStop = this.activeTrain?.stops?.[this.stopIndex];
+    const activeLineName = currStop?.lineName || this.activeLine?.name || "";
     return {
       mode: this.mode,
       currScenery: effectiveCurr,
@@ -582,7 +589,9 @@ export class TrainSimulator {
       nextStationInTunnel: this.nextStationInTunnel,
       progress: p,
       electrified: this.electrified,
-      passingStation: this.currentPassingStationName
+      passingStation: this.currentPassingStationName,
+      passingStationRomaji: this.currentPassingStationName ? getStationRomaji(this.currentPassingStationName) : "",
+      activeLineColor: getLineThemeColor(activeLineName)
     };
   }
 
