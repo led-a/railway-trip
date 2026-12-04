@@ -392,6 +392,33 @@ button:disabled {
   border-radius: 24px 32px 0 0;
   border-top: 2px solid #6b8c78;
 }
+.ridge-item.item-hillside_suburban {
+  background: linear-gradient(to bottom, #5e806b, #83a390);
+  min-height: 110px;
+}
+.far-item.item-hillside_suburban,
+.far-item.item-hillside_suburban.is-hill {
+  background: linear-gradient(155deg, #668773 0%, #4e6e5b 70%, #3d5747 100%);
+  border-radius: 34% 40% 0 0 / 68% 72% 0 0;
+}
+.far-item.item-hillside_suburban.is-house {
+  background: linear-gradient(to right, #c2b5a3 0%, #aea08d 74%, #918371 74%, #918371 100%);
+  border-radius: 6px 6px 0 0;
+  border-top: 4px solid #756454;
+  max-height: 54px;
+}
+.near-item.item-hillside_suburban,
+.near-item.item-hillside_suburban.is-house {
+  background: linear-gradient(to right, #c4b6a3 0%, #b0a28f 74%, #918473 74%, #918473 100%);
+  border-top: 5px solid #786757;
+  box-shadow: 3px 0 6px rgba(0, 0, 0, 0.12);
+  max-height: 58px;
+}
+.near-item.item-hillside_suburban.is-greenery {
+  background: linear-gradient(150deg, #597a66 0%, #42604e 72%, #31493b 100%);
+  border-radius: 22px 30px 0 0;
+  border-top: 2px solid #6e917c;
+}
 .pass-station-unit {
   position: absolute;
   bottom: 26px;

@@ -1,7 +1,20 @@
-const TUNNEL_THEMES = new Set(["urban_tunnel", "mountain", "alpine_tunnel", "hillside_urban_tunnel"]);
-const MULTI_TUNNEL_THEMES = new Set(["hillside_urban_tunnel"]);
-const MOUNTAIN_STYLE_TUNNELS = new Set(["mountain", "alpine_tunnel", "hillside_urban_tunnel"]);
-
+const TUNNEL_THEMES = new Set([
+  "urban_tunnel",
+  "mountain",
+  "alpine_tunnel",
+  "hillside_urban_tunnel",
+  "hillside_suburban_tunnel"
+]);
+const MULTI_TUNNEL_THEMES = new Set([
+  "hillside_urban_tunnel",
+  "hillside_suburban_tunnel"
+]);
+const MOUNTAIN_STYLE_TUNNELS = new Set([
+  "mountain",
+  "alpine_tunnel",
+  "hillside_urban_tunnel",
+  "hillside_suburban_tunnel"
+]);
 const SINGLE_TUNNEL_INTERVALS = [
   { enterStart: 0.08, enterEnd: 0.16, exitStart: 0.84, exitEnd: 0.92 }
 ];
@@ -59,6 +72,9 @@ export class Scenery {
     if (theme === "hillside_urban_tunnel") {
       return "hillside_urban";
     }
+    if (theme === "hillside_suburban_tunnel") {
+      return "hillside_suburban";
+    }
     return theme || "urban";
   }
 
@@ -80,6 +96,14 @@ export class Scenery {
         } else {
           modifier = " is-building";
         }
+      }
+    } else if (safeTheme === "hillside_suburban") {
+      if (baseClass === "far-item") {
+        // 中景は緑の山・丘が主体で、所々に斜面の住宅が点在
+        modifier = index % 4 === 1 ? " is-house" : " is-hill";
+      } else if (baseClass === "near-item") {
+        // 近景は一戸建て住宅と緑の斜面・木々が交互に並ぶ
+        modifier = index % 2 === 0 ? " is-house" : " is-greenery";
       }
     }
     el.className = `${baseClass} item-${safeTheme}${modifier}`;
