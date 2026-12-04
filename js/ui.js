@@ -1,3 +1,5 @@
+import { getLineThemeColor } from "./utils.js";
+
 export class UI {
   constructor() {
     this.trainTitle = document.getElementById("train-title");
@@ -25,6 +27,8 @@ export class UI {
     this.signLine = document.getElementById("sign-line");
     this.signNext = document.getElementById("sign-next");
     this.signName = document.getElementById("sign-name");
+    this.signRomaji = document.getElementById("sign-romaji");
+    this.signBand = document.getElementById("sign-band");
   }
   bindTimeScale(callback) {
     this.scaleButtons.forEach((btn) => {
@@ -62,13 +66,22 @@ export class UI {
     }
     this.signboard.classList.remove("hidden");
     this.signName.textContent = info.stationName;
+    if (this.signRomaji) {
+      this.signRomaji.textContent = info.stationRomaji || "";
+    }
     this.signLine.textContent = info.lineName || "";
+    if (this.signBand) {
+      this.signBand.style.backgroundColor = info.lineColor || getLineThemeColor(info.lineName);
+    }
     this.signPrev.textContent = info.prevName ? `◀ ${info.prevName}` : "";
     this.signNext.textContent = info.nextName ? `${info.nextName} ▶` : "";
   }
   getTypeBadgeClass(type) {
     if (type.includes("特急")) {
       return "badge-express";
+    }
+    if (type.includes("特別快速") || type.includes("通勤快速") || type.includes("アクティー") || type.includes("アーバン")) {
+      return "badge-commuter-rapid";
     }
     if (type.includes("快速")) {
       return "badge-rapid";
@@ -79,8 +92,12 @@ export class UI {
     this.lineTabs.innerHTML = "";
     lines.forEach((line) => {
       const btn = document.createElement("button");
-      btn.className = "tab-btn" + (line.id === selectedLineId ? " active" : "");
-      btn.textContent = line.name;
+      const lineColor = getLineThemeColor(line.name);
+      btn.className = "tab-btn line-tab-btn" + (line.id === selectedLineId ? " active" : "");
+      btn.innerHTML = `<span class="line-dot" style="background-color:${lineColor};"></span>${line.name}`;
+      if (line.id === selectedLineId) {
+        btn.style.borderColor = lineColor;
+      }
       btn.addEventListener("click", () => onSelectLine(line.id));
       this.lineTabs.appendChild(btn);
     });
@@ -117,7 +134,7 @@ export class UI {
       tr.innerHTML = `
         <td><span class="badge ${badgeClass}">${item.train.type}</span></td>
         <td><strong>${item.departure}</strong></td>
-        <td>${item.platform}</td>
+        <td><span class="platform-num">${item.platform}</span></td>
         <td>${originLabel}${item.train.destination}行</td>
         <td class="stops-preview">${stopsText}</td>
         <td><button class="btn-board" ${item.available ? "" : "disabled"}>${buttonLabel}</button></td>
