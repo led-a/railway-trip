@@ -1,11 +1,75 @@
 {
-  "lineName": "東海道本線（普通）",
-  "startTime": "10:00:00",
-  "stations": [
-    { "name": "東京", "distance": 0, "arrival": null, "departure": "10:00" },
-    { "name": "品川", "distance": 6.8, "arrival": "10:07", "departure": "10:08" },
-    { "name": "川崎", "distance": 18.2, "arrival": "10:17", "departure": "10:18" },
-    { "name": "横浜", "distance": 28.8, "arrival": "10:26", "departure": "10:27" },
-    { "name": "大船", "distance": 46.5, "arrival": "10:42", "departure": null }
+  "initialStation": "東京",
+  "startTime": "09:56:00",
+  "trains": [
+    {
+      "id": "721M",
+      "lineName": "東海道本線",
+      "type": "普通",
+      "destination": "小田原",
+      "stops": [
+        { "name": "東京", "distance": 0.0, "arrival": null, "departure": "10:00", "scenery": "urban" },
+        { "name": "品川", "distance": 6.8, "arrival": "10:07", "departure": "10:08", "scenery": "bay_industrial" },
+        { "name": "川崎", "distance": 18.2, "arrival": "10:17", "departure": "10:18", "scenery": "urban" },
+        { "name": "横浜", "distance": 28.8, "arrival": "10:26", "departure": "10:27", "scenery": "suburban" },
+        { "name": "大船", "distance": 46.5, "arrival": "10:42", "departure": "10:43", "scenery": "suburban" },
+        { "name": "小田原", "distance": 83.9, "arrival": "11:15", "departure": null, "scenery": "suburban" }
+      ]
+    },
+    {
+      "id": "3023M",
+      "lineName": "東海道本線",
+      "type": "特急踊り子",
+      "destination": "伊豆急下田",
+      "stops": [
+        { "name": "東京", "distance": 0.0, "arrival": null, "departure": "10:15", "scenery": "urban" },
+        { "name": "品川", "distance": 6.8, "arrival": "10:22", "departure": "10:23", "scenery": "urban" },
+        { "name": "横浜", "distance": 28.8, "arrival": "10:38", "departure": "10:39", "scenery": "suburban" },
+        { "name": "大船", "distance": 46.5, "arrival": "10:52", "departure": "10:53", "scenery": "suburban" },
+        { "name": "小田原", "distance": 83.9, "arrival": "11:18", "departure": null, "scenery": "suburban" }
+      ]
+    },
+    {
+      "id": "3751M",
+      "lineName": "東海道本線",
+      "type": "快速アクティー",
+      "destination": "熱海",
+      "stops": [
+        { "name": "東京", "distance": 0.0, "arrival": null, "departure": "10:30", "scenery": "urban" },
+        { "name": "品川", "distance": 6.8, "arrival": "10:37", "departure": "10:38", "scenery": "bay_industrial" },
+        { "name": "川崎", "distance": 18.2, "arrival": "10:46", "departure": "10:47", "scenery": "urban" },
+        { "name": "横浜", "distance": 28.8, "arrival": "10:55", "departure": "10:56", "scenery": "suburban" },
+        { "name": "大船", "distance": 46.5, "arrival": "11:09", "departure": "11:10", "scenery": "suburban" },
+        { "name": "小田原", "distance": 83.9, "arrival": "11:36", "departure": null, "scenery": "suburban" }
+      ]
+    },
+    {
+      "id": "724M",
+      "lineName": "東海道本線",
+      "type": "普通",
+      "destination": "東京",
+      "stops": [
+        { "name": "小田原", "distance": 83.9, "arrival": null, "departure": "10:10", "scenery": "suburban" },
+        { "name": "大船", "distance": 46.5, "arrival": "10:43", "departure": "10:44", "scenery": "suburban" },
+        { "name": "横浜", "distance": 28.8, "arrival": "10:59", "departure": "11:00", "scenery": "urban" },
+        { "name": "川崎", "distance": 18.2, "arrival": "11:08", "departure": "11:09", "scenery": "bay_industrial" },
+        { "name": "品川", "distance": 6.8, "arrival": "11:18", "departure": "11:19", "scenery": "urban" },
+        { "name": "東京", "distance": 0.0, "arrival": "11:26", "departure": null, "scenery": "urban" }
+      ]
+    },
+    {
+      "id": "726M",
+      "lineName": "東海道本線",
+      "type": "普通",
+      "destination": "東京",
+      "stops": [
+        { "name": "小田原", "distance": 83.9, "arrival": null, "departure": "10:40", "scenery": "suburban" },
+        { "name": "大船", "distance": 46.5, "arrival": "11:13", "departure": "11:14", "scenery": "suburban" },
+        { "name": "横浜", "distance": 28.8, "arrival": "11:29", "departure": "11:30", "scenery": "urban" },
+        { "name": "川崎", "distance": 18.2, "arrival": "11:38", "departure": "11:39", "scenery": "bay_industrial" },
+        { "name": "品川", "distance": 6.8, "arrival": "11:48", "departure": "11:49", "scenery": "urban" },
+        { "name": "東京", "distance": 0.0, "arrival": "11:56", "departure": null, "scenery": "urban" }
+      ]
+    }
   ]
 }
