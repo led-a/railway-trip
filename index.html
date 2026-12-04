@@ -11,50 +11,81 @@
     <header>
       <div>
         <h1>鉄道旅シミュレータ</h1>
-        <p id="line-name" class="sub-title"></p>
+        <p id="train-title" class="sub-title">東京駅 構内</p>
       </div>
-      <div class="status-bar">
-        <span id="current-time">10:00:00</span>
-        <span id="weather">晴れ</span>
+      <div class="header-right">
+        <div class="status-bar">
+          <span id="current-time">09:55:00</span>
+          <span id="current-station-badge">現在地: 東京</span>
+        </div>
+        <div class="time-controls">
+          <button data-scale="1">1x</button>
+          <button data-scale="10" class="active">10x</button>
+          <button data-scale="30">30x</button>
+          <button data-scale="60">60x</button>
+          <button id="btn-skip" class="btn-skip">発車まで早送り</button>
+        </div>
       </div>
     </header>
     <main>
       <div class="window-frame">
-        <div id="scenery" class="scenery">
+        <div id="scenery" class="scenery theme-urban">
           <div class="sky"></div>
-          <div class="mountains"></div>
-          <div class="ground"></div>
+          <div id="far-layer" class="far-layer"></div>
+          <div id="near-layer" class="near-layer"></div>
+          <div class="track-bed"></div>
           <div id="poles" class="poles"></div>
+          <div class="overhead-wire"></div>
         </div>
-        <div class="window-glass"></div>
       </div>
       <div class="info-panel">
         <div class="info-item">
-          <p class="label">現在の区間</p>
-          <p id="route-display" class="value">-</p>
+          <p class="label">運行状態・区間</p>
+          <p id="route-display" class="value">乗車待ち</p>
         </div>
         <div class="info-item">
-          <p class="label">次の駅（定刻）</p>
+          <p class="label">次駅・定刻</p>
           <p id="schedule-display" class="value">-</p>
         </div>
         <div class="info-item">
-          <p class="label">次の駅まで</p>
+          <p class="label">次駅まで</p>
           <p id="distance-display" class="value">0.0 km</p>
         </div>
         <div class="info-item">
-          <p class="label">現在の速度</p>
+          <p class="label">現在速度</p>
           <p id="speed-display" class="value">0 km/h</p>
         </div>
       </div>
-      <div class="controls">
-        <button data-speed="0" class="active">停車 (0 km/h)</button>
-        <button data-speed="40">のんびり (40 km/h)</button>
-        <button data-speed="80">通常運行 (80 km/h)</button>
-        <button data-speed="120">特急 (120 km/h)</button>
-      </div>
       <div class="log-box">
-        <p id="announcement">まもなく発車いたします。速度を選択してください。</p>
+        <p id="announcement">時刻表から乗車する列車を選択してください。</p>
       </div>
+      <div id="choice-panel" class="choice-panel hidden">
+        <p id="choice-message" class="choice-message"></p>
+        <div class="choice-buttons">
+          <button id="btn-stay" class="btn-primary">このまま乗り続ける</button>
+          <button id="btn-alight" class="btn-secondary">この駅で降りる</button>
+        </div>
+      </div>
+      <section id="timetable-board" class="timetable-board">
+        <div class="board-header">
+          <h2 id="board-title">東京駅 発車時刻表</h2>
+          <button id="btn-reset" class="btn-reset">最初からやり直す</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>種別</th>
+                <th>発車</th>
+                <th>行先</th>
+                <th>停車駅</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="timetable-body"></tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </div>
   <script type="module" src="js/main.js"></script>
