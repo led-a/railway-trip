@@ -445,30 +445,41 @@ button:disabled {
 }
 .pass-signboard {
   position: absolute;
-  top: 34px;
-  left: 110px;
-  min-width: 120px;
-  background-color: #fdfcf8;
-  border: 2px solid #4a4238;
+  top: 30px;
+  left: 105px;
+  min-width: 132px;
+  background-color: #ffffff;
+  border: 2px solid #2b2f33;
   border-radius: 4px;
   text-align: center;
-  padding: 2px 8px 0;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
 }
-.pass-sign-tag {
-  font-size: 0.62rem;
-  color: var(--express);
-  font-weight: bold;
+.pass-sign-header {
+  background-color: #2b2f33;
+  color: #ffd54f;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
 }
 .pass-sign-name {
   font-size: 0.95rem;
   font-weight: 800;
-  color: #2c2721;
+  color: #1c1f22;
   letter-spacing: 0.1em;
+  padding: 2px 8px 0;
+}
+.pass-sign-romaji {
+  font-size: 0.58rem;
+  font-weight: 600;
+  color: #555b61;
+  letter-spacing: 0.04em;
+  padding-bottom: 2px;
 }
 .pass-sign-band {
-  height: 4px;
-  margin: 2px -8px 0;
+  height: 5px;
+  width: 100%;
   background-color: var(--accent);
 }
 .tunnel-overlay {
@@ -512,57 +523,80 @@ button:disabled {
 }
 .station-signboard {
   position: absolute;
-  top: 44px;
+  top: 34px;
   left: 50%;
   transform: translateX(-50%);
-  min-width: 230px;
-  background-color: #fdfcf8;
-  border: 3px solid #4a4238;
+  min-width: 256px;
+  background-color: #ffffff;
+  border: 2.5px solid #2b2f33;
   border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.26);
   z-index: 5;
   text-align: center;
-  padding: 6px 12px 0;
-  overflow: hidden;
+  overflow: visible;
 }
 .station-signboard::before,
 .station-signboard::after {
   content: "";
   position: absolute;
-  top: -46px;
+  top: -36px;
   width: 4px;
-  height: 46px;
-  background-color: #4a4238;
+  height: 36px;
+  background-color: #3a3f45;
 }
 .station-signboard::before {
-  left: 24px;
+  left: 28px;
 }
 .station-signboard::after {
-  right: 24px;
+  right: 28px;
 }
-.sign-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.sign-header-bar {
+  background-color: #2b2f33;
+  color: #ffffff;
   font-size: 0.7rem;
-  color: var(--text-sub);
-  gap: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 12px;
+  border-radius: 3px 3px 0 0;
 }
 .sign-line-name {
-  font-weight: bold;
-  color: var(--text-main);
+  color: #ffffff;
+}
+.sign-body {
+  padding: 5px 16px 4px;
 }
 .sign-main-name {
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 800;
-  letter-spacing: 0.16em;
-  color: #2c2721;
-  padding: 2px 0 6px;
+  letter-spacing: 0.18em;
+  color: #181a1c;
+  line-height: 1.25;
+}
+.sign-romaji {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #4f555c;
+  margin-top: 1px;
+  min-height: 1em;
 }
 .sign-band {
   height: 7px;
-  margin: 0 -12px;
+  width: 100%;
   background-color: var(--accent);
+}
+.sign-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #f4f5f7;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #2b2f33;
+  border-top: 1px solid #dfe3e8;
+  border-radius: 0 0 4px 4px;
+  gap: 12px;
 }
 .info-panel {
   display: grid;
@@ -767,4 +801,33 @@ span.stops-preview {
     border: 1px solid var(--border-color);
     border-radius: 6px;
   }
+}
+.line-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.line-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.tab-btn.line-tab-btn.active .line-dot {
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+.badge-commuter-rapid {
+  background-color: #2e7d32;
+}
+.platform-num {
+  display: inline-block;
+  min-width: 24px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
