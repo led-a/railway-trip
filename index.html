@@ -1,1 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>鉄道旅シミュレータ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>鉄道旅シミュレータ</h1>
+      <div class="status-bar">
+        <span id="current-time">10:00</span>
+        <span id="weather">晴れ</span>
+      </div>
+    </header>
 
+    <main>
+      <!-- 車窓エリア -->
+      <div class="window-frame">
+        <div id="scenery" class="scenery">
+          <div class="sky"></div>
+          <div class="mountains"></div>
+          <div class="ground"></div>
+          <div id="poles" class="poles"></div>
+        </div>
+        <div class="window-glass"></div>
+      </div>
+
+      <!-- 運行情報パネル -->
+      <div class="info-panel">
+        <div class="station-info">
+          <p class="label">現在の区間</p>
+          <p id="route-display" class="value">東京 ➔ 横浜</p>
+        </div>
+        <div class="distance-info">
+          <p class="label">次の駅まで</p>
+          <p id="distance-display" class="value">28.8 km</p>
+        </div>
+        <div class="speed-info">
+          <p class="label">現在の速度</p>
+          <p id="speed-display" class="value">0 km/h</p>
+        </div>
+      </div>
+
+      <!-- 操作コントロール -->
+      <div class="controls">
+        <button id="btn-stop">停車 (0 km/h)</button>
+        <button id="btn-slow">のんびり (40 km/h)</button>
+        <button id="btn-normal">通常運行 (80 km/h)</button>
+        <button id="btn-express">特急 (120 km/h)</button>
+      </div>
+
+      <!-- 旅のログ（車内アナウンス風） -->
+      <div class="log-box">
+        <p id="announcement">まもなく発車いたします。速度を選択してください。</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
