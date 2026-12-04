@@ -675,20 +675,32 @@ button:disabled {
   border-color: var(--accent);
   font-weight: bold;
 }
+.mobile-scroll-hint {
+  display: none;
+  font-size: 0.75rem;
+  color: var(--text-sub);
+  text-align: right;
+  margin-top: 6px;
+}
 .table-wrapper {
+  width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   margin-top: 8px;
 }
 table {
   width: 100%;
+  min-width: 720px;
   border-collapse: collapse;
   font-size: 0.84rem;
 }
 th,
 td {
-  padding: 8px 7px;
+  padding: 8px 8px;
   text-align: left;
   border-bottom: 1px solid var(--panel-bg);
+  white-space: nowrap;
+  vertical-align: middle;
 }
 th {
   color: var(--text-sub);
@@ -713,7 +725,14 @@ th {
 .badge-express {
   background-color: var(--express);
 }
-.stops-preview {
+td.stops-preview {
+  color: var(--text-sub);
+  font-size: 0.76rem;
+  min-width: 280px;
+  white-space: normal;
+  line-height: 1.45;
+}
+span.stops-preview {
   color: var(--text-sub);
   font-size: 0.76rem;
 }
@@ -736,5 +755,16 @@ th {
   }
   .header-right {
     align-items: flex-start;
+  }
+  .timetable-board {
+    padding: 12px 10px;
+  }
+  .mobile-scroll-hint {
+    display: block;
+  }
+  .table-wrapper {
+    margin-top: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
   }
 }
