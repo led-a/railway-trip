@@ -1,1 +1,11 @@
-
+{
+  "lineName": "東海道本線（普通）",
+  "startTime": "10:00:00",
+  "stations": [
+    { "name": "東京", "distance": 0, "arrival": null, "departure": "10:00" },
+    { "name": "品川", "distance": 6.8, "arrival": "10:07", "departure": "10:08" },
+    { "name": "川崎", "distance": 18.2, "arrival": "10:17", "departure": "10:18" },
+    { "name": "横浜", "distance": 28.8, "arrival": "10:26", "departure": "10:27" },
+    { "name": "大船", "distance": 46.5, "arrival": "10:42", "departure": null }
+  ]
+}
