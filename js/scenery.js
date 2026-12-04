@@ -1,30 +1,37 @@
-const TUNNEL_THEMES = new Set(["urban_tunnel", "mountain", "alpine_tunnel"]);
-const FIELD_THEMES = new Set(["rural", "rural_suburban"]);
+const TUNNEL_THEMES = new Set(["urban_tunnel", "mountain", "alpine_tunnel", "hillside_urban_tunnel"]);
+const MULTI_TUNNEL_THEMES = new Set(["hillside_urban_tunnel"]);
+const MOUNTAIN_STYLE_TUNNELS = new Set(["mountain", "alpine_tunnel", "hillside_urban_tunnel"]);
+
+const SINGLE_TUNNEL_INTERVALS = [
+  { enterStart: 0.08, enterEnd: 0.16, exitStart: 0.84, exitEnd: 0.92 }
+];
+
+// 横須賀線（北鎌倉〜久里浜）のような短いトンネルが連続する区間用
+const MULTI_TUNNEL_INTERVALS = [
+  { enterStart: 0.10, enterEnd: 0.15, exitStart: 0.27, exitEnd: 0.32 },
+  { enterStart: 0.44, enterEnd: 0.49, exitStart: 0.61, exitEnd: 0.66 },
+  { enterStart: 0.76, enterEnd: 0.81, exitStart: 0.89, exitEnd: 0.94 }
+];
+
 const POLE_SPAN_WIDTH = 280;
 const POLE_COUNT = 4;
 const POLE_TOTAL_SPAN = POLE_SPAN_WIDTH * POLE_COUNT;
 const TUNNEL_UNIT_SPAN = 160;
 const TUNNEL_UNIT_COUNT = 8;
 const TUNNEL_TOTAL_SPAN = TUNNEL_UNIT_SPAN * TUNNEL_UNIT_COUNT;
-const FIELD_TILE_WIDTH = 320;
-const FIELD_TILE_COUNT = 4;
-const FIELD_TOTAL_SPAN = FIELD_TILE_WIDTH * FIELD_TILE_COUNT;
 
 export class Scenery {
   constructor() {
     this.root = document.getElementById("scenery");
     this.seaLayer = document.getElementById("sea-layer");
     this.ridgeLayer = document.getElementById("ridge-layer");
-    this.fieldLayer = document.getElementById("field-layer");
     this.farLayer = document.getElementById("far-layer");
     this.nearLayer = document.getElementById("near-layer");
-    this.stationPlatform = document.getElementById("station-platform");
     this.passEffectLayer = document.getElementById("pass-effect-layer");
     this.catenarySystem = document.getElementById("catenary-system");
     this.catenarySpansLayer = document.getElementById("catenary-spans");
     this.polesLayer = document.getElementById("poles");
     this.ridgeItems = [];
-    this.fieldTiles = [];
     this.farItems = [];
     this.nearItems = [];
     this.poles = [];
@@ -49,15 +56,33 @@ export class Scenery {
     if (theme === "mountain" || theme === "alpine_tunnel") {
       return "alpine";
     }
+    if (theme === "hillside_urban_tunnel") {
+      return "hillside_urban";
+    }
     return theme || "urban";
   }
 
   applyItemTheme(el, baseClass, theme, index = 0) {
     const safeTheme = this.getOutdoorBaseTheme(theme);
-    const isMixedHouse =
-      safeTheme === "rural_suburban" &&
-      (baseClass === "near-item" ? index % 2 === 1 : index % 3 === 1);
-    el.className = `${baseClass} item-${safeTheme}${isMixedHouse ? " is-house" : ""}`;
+    let modifier = "";
+    if (safeTheme === "rural_suburban" && index % 3 === 1) {
+      modifier = " is-house";
+    } else if (safeTheme === "hillside_urban") {
+      if (baseClass === "far-item") {
+        // 中景は緑の山・丘と市街地の建物が混在
+        modifier = index % 3 === 0 ? " is-building" : " is-hill";
+      } else if (baseClass === "near-item") {
+        // 近景は市街地の住宅・ビルと線路際の緑の崖・木々が混在
+        if (index % 3 === 1) {
+          modifier = " is-greenery";
+        } else if (index % 2 === 0) {
+          modifier = " is-house";
+        } else {
+          modifier = " is-building";
+        }
+      }
+    }
+    el.className = `${baseClass} item-${safeTheme}${modifier}`;
   }
 
   createSimpleCatenarySvg() {
@@ -107,14 +132,6 @@ export class Scenery {
       this.applyItemTheme(el, "ridge-item", "urban", i);
       this.ridgeLayer.appendChild(el);
       this.ridgeItems.push({ el, x, theme: "urban", index: i });
-    }
-    for (let i = 0; i < FIELD_TILE_COUNT; i++) {
-      const el = document.createElement("div");
-      const x = i * FIELD_TILE_WIDTH;
-      el.className = "field-tile";
-      el.style.transform = `translate3d(${x}px, 0, 0px)`;
-      this.fieldLayer.appendChild(el);
-      this.fieldTiles.push({ el, x });
     }
     for (let i = 0; i < 12; i++) {
       const el = document.createElement("div");
@@ -207,39 +224,37 @@ export class Scenery {
     });
   }
 
-  updateStationPlatform(env) {
-    if (!this.stationPlatform) return;
-    const frameWidth = this.root.clientWidth || 800;
+  computeTunnelBoundsFromIntervals(p, intervals, currStationInTunnel, nextStationInTunnel, frameWidth) {
+    for (let i = 0; i < intervals.length; i++) {
+      const iv = intervals[i];
+      const isFirst = i === 0;
+      const isLast = i === intervals.length - 1;
+      const effectiveStart = isFirst && currStationInTunnel ? 0 : iv.enterStart;
+      const effectiveEnd = isLast && nextStationInTunnel ? 1.01 : iv.exitEnd;
 
-    if (env.mode !== "running") {
-      this.stationPlatform.classList.remove("hidden");
-      this.stationPlatform.style.transform = "translate3d(0px, 0, 0px)";
-      return;
+      if (p >= effectiveStart && p <= effectiveEnd) {
+        let leftPx = 0;
+        let rightPx = frameWidth;
+
+        if (!(isFirst && currStationInTunnel) && p < iv.enterEnd) {
+          const span = Math.max(0.001, iv.enterEnd - iv.enterStart);
+          leftPx = (1 - (p - iv.enterStart) / span) * frameWidth;
+        }
+
+        if (!(isLast && nextStationInTunnel) && p > iv.exitStart) {
+          const span = Math.max(0.001, iv.exitEnd - iv.exitStart);
+          rightPx = (1 - (p - iv.exitStart) / span) * frameWidth;
+        }
+
+        return { leftPx, rightPx };
+      }
     }
-
-    const totalDist = env.segmentTotalDistance || 0;
-    const remDist = env.remainingDistance || 0;
-    const movedDist = Math.max(0, totalDist - remDist);
-    const zoneKm = totalDist > 0 ? Math.min(0.22, totalDist * 0.42) : 0.2;
-
-    if (zoneKm > 0 && movedDist < zoneKm) {
-      const ratio = movedDist / zoneKm;
-      const offsetX = -ratio * frameWidth;
-      this.stationPlatform.classList.remove("hidden");
-      this.stationPlatform.style.transform = `translate3d(${offsetX.toFixed(1)}px, 0, 0px)`;
-    } else if (zoneKm > 0 && remDist < zoneKm) {
-      const ratio = remDist / zoneKm;
-      const offsetX = ratio * frameWidth;
-      this.stationPlatform.classList.remove("hidden");
-      this.stationPlatform.style.transform = `translate3d(${offsetX.toFixed(1)}px, 0, 0px)`;
-    } else {
-      this.stationPlatform.classList.add("hidden");
-    }
+    return { leftPx: frameWidth, rightPx: frameWidth };
   }
 
   updateTunnel(env, baseVelocity) {
     const segHasTunnel = this.isTunnelTheme(env.currScenery);
-    const isMountainStyle = env.currScenery === "mountain" || env.currScenery === "alpine_tunnel";
+    const isMountainStyle = MOUNTAIN_STYLE_TUNNELS.has(env.currScenery);
     this.tunnelOverlay.classList.toggle("tunnel-mountain", isMountainStyle);
 
     const frameWidth = this.root.clientWidth || 800;
@@ -253,31 +268,19 @@ export class Scenery {
       }
     } else if (segHasTunnel || env.currStationInTunnel || env.nextStationInTunnel) {
       const p = env.progress;
-      const enterStart = 0.08;
-      const enterEnd = 0.16;
-      const exitStart = 0.84;
-      const exitEnd = 0.92;
-
       if (segHasTunnel) {
-        if (env.currStationInTunnel) {
-          leftPx = 0;
-        } else if (p < enterStart) {
-          leftPx = frameWidth;
-        } else if (p < enterEnd) {
-          leftPx = (1 - (p - enterStart) / (enterEnd - enterStart)) * frameWidth;
-        } else {
-          leftPx = 0;
-        }
-
-        if (env.nextStationInTunnel) {
-          rightPx = frameWidth;
-        } else if (p < exitStart) {
-          rightPx = frameWidth;
-        } else if (p < exitEnd) {
-          rightPx = (1 - (p - exitStart) / (exitEnd - exitStart)) * frameWidth;
-        } else {
-          rightPx = 0;
-        }
+        const intervals = MULTI_TUNNEL_THEMES.has(env.currScenery)
+          ? MULTI_TUNNEL_INTERVALS
+          : SINGLE_TUNNEL_INTERVALS;
+        const bounds = this.computeTunnelBoundsFromIntervals(
+          p,
+          intervals,
+          env.currStationInTunnel,
+          env.nextStationInTunnel,
+          frameWidth
+        );
+        leftPx = bounds.leftPx;
+        rightPx = bounds.rightPx;
       } else {
         if (env.currStationInTunnel && p < 0.12) {
           leftPx = 0;
@@ -300,6 +303,8 @@ export class Scenery {
     this.tunnelOverlay.style.left = `${leftPx}px`;
     this.tunnelOverlay.style.width = `${widthPx}px`;
 
+    // 入口(leftPx > 0)に入るときは坑口枠そのものが左へ流れるため、
+    // 内部の柱・電灯をトンネル左端(leftPx)からの相対固定位置に保つと枠と完全同期する
     if (leftPx > 0) {
       this.tunnelScrollOffset = 0;
       this.tunnelOverlay.style.borderLeftWidth = "16px";
@@ -310,6 +315,7 @@ export class Scenery {
       }
     }
 
+    // 出口(rightPx < frameWidth)から抜けるときのみ右端の坑口枠を表示
     if (rightPx < frameWidth) {
       this.tunnelOverlay.style.borderRightWidth = "16px";
     } else {
@@ -329,29 +335,14 @@ export class Scenery {
     });
   }
 
-  pickTransitionTheme(currOutdoor, nextOutdoor, ratio) {
-    if (currOutdoor === nextOutdoor) return currOutdoor;
-    if (ratio <= 0.15) return currOutdoor;
-    if (ratio >= 0.85) return nextOutdoor;
-    const blend = (ratio - 0.15) / 0.70;
-    return Math.random() < blend ? nextOutdoor : currOutdoor;
-  }
-
   update(speed, gameDeltaSeconds, env) {
     this.catenarySystem.classList.toggle("hidden", !env.electrified);
     const currOutdoor = this.getOutdoorBaseTheme(env.currScenery);
     const nextOutdoor = this.getOutdoorBaseTheme(env.nextScenery);
     this.syncInitialThemeOnce(currOutdoor);
-
-    const ratio = env.transitionRatio !== undefined ? env.transitionRatio : env.progress;
-    const isSeaActive = currOutdoor === "coastal" || (nextOutdoor === "coastal" && ratio > 0.45);
+    const p = env.progress;
+    const isSeaActive = currOutdoor === "coastal" || (nextOutdoor === "coastal" && p > 0.45);
     this.seaLayer.classList.toggle("hidden", !isSeaActive);
-
-    const isFieldActive =
-      FIELD_THEMES.has(currOutdoor) || (FIELD_THEMES.has(nextOutdoor) && ratio > 0.35);
-    this.fieldLayer.classList.toggle("hidden", !isFieldActive);
-
-    this.updateStationPlatform(env);
 
     if (env.passingStation) {
       this.triggerPassStationEffect(env.passingStation);
@@ -380,7 +371,7 @@ export class Scenery {
       item.x -= baseVelocity * 0.1;
       while (item.x < -260) {
         item.x += 1140;
-        const chosenTheme = this.pickTransitionTheme(currOutdoor, nextOutdoor, ratio);
+        const chosenTheme = p >= 0.4 ? nextOutdoor : currOutdoor;
         if (item.theme !== chosenTheme) {
           item.theme = chosenTheme;
           this.applyItemTheme(item.el, "ridge-item", chosenTheme, item.index);
@@ -389,19 +380,11 @@ export class Scenery {
       item.el.style.transform = `translate3d(${item.x}px, 0, -90px) scale(1.18)`;
     });
 
-    this.fieldTiles.forEach((tile) => {
-      tile.x -= baseVelocity * 0.48;
-      while (tile.x < -FIELD_TILE_WIDTH) {
-        tile.x += FIELD_TOTAL_SPAN;
-      }
-      tile.el.style.transform = `translate3d(${tile.x}px, 0, 0px)`;
-    });
-
     this.farItems.forEach((item) => {
       item.x -= baseVelocity * 0.28;
       while (item.x < -120) {
         item.x += 900;
-        const chosenTheme = this.pickTransitionTheme(currOutdoor, nextOutdoor, ratio);
+        const chosenTheme = p >= 0.45 ? nextOutdoor : currOutdoor;
         if (item.theme !== chosenTheme) {
           item.theme = chosenTheme;
           this.applyItemTheme(item.el, "far-item", chosenTheme, item.index);
@@ -414,7 +397,7 @@ export class Scenery {
       item.x -= baseVelocity * 0.68;
       while (item.x < -120) {
         item.x += 950;
-        const chosenTheme = this.pickTransitionTheme(currOutdoor, nextOutdoor, ratio);
+        const chosenTheme = p >= 0.5 ? nextOutdoor : currOutdoor;
         if (item.theme !== chosenTheme) {
           item.theme = chosenTheme;
           this.applyItemTheme(item.el, "near-item", chosenTheme, item.index);

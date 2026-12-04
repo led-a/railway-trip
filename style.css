@@ -152,7 +152,6 @@ button:disabled {
   );
 }
 .ridge-layer,
-.field-layer,
 .far-layer,
 .near-layer,
 .poles,
@@ -165,87 +164,11 @@ button:disabled {
 .ridge-layer {
   z-index: 1;
 }
-.field-layer {
-  z-index: 1;
-}
-.field-tile {
-  position: absolute;
-  bottom: 26px;
-  left: 0;
-  width: 322px;
-  height: 36px;
-  background: linear-gradient(
-    to bottom,
-    #a8cb82 0%,
-    #95bd6d 32%,
-    #7da656 34%,
-    #8eb766 38%,
-    #77a150 74%,
-    #638a3f 76%,
-    #729b4b 100%
-  );
-  border-top: 2px solid #bdd99a;
-  box-shadow: inset -2px 0 0 rgba(94, 125, 62, 0.45);
-  will-change: transform;
-}
 .far-layer {
   z-index: 2;
 }
 .near-layer {
   z-index: 2;
-}
-.station-platform {
-  position: absolute;
-  bottom: 26px;
-  left: 0;
-  width: 100%;
-  height: 175px;
-  z-index: 3;
-  pointer-events: none;
-  will-change: transform;
-}
-.platform-roof {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  right: 0;
-  height: 14px;
-  background: linear-gradient(to bottom, #7b756d, #5e5952);
-  border-bottom: 3px solid #45413b;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
-}
-.platform-pillar {
-  position: absolute;
-  top: 20px;
-  bottom: 18px;
-  width: 10px;
-  background: linear-gradient(to right, #8c857b, #6e685f);
-  border-left: 1px solid #a19a8f;
-}
-.platform-deck {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 20px;
-  background: linear-gradient(to bottom, #cfc9be 0%, #b5afa4 75%, #999388 100%);
-  border-top: 3px solid #e3ded4;
-  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.12);
-}
-.platform-deck::before {
-  content: "";
-  position: absolute;
-  top: 4px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: repeating-linear-gradient(
-    to right,
-    #d9b44a 0px,
-    #d9b44a 18px,
-    #c7a23c 18px,
-    #c7a23c 22px
-  );
 }
 .pass-effect-layer {
   z-index: 3;
@@ -383,42 +306,40 @@ button:disabled {
   border-top: 5px solid #786757;
   box-shadow: 3px 0 6px rgba(0, 0, 0, 0.12);
 }
-/* 純粋な田園では連続するfield-layerを見せ、個別ボックスは防風林・生垣の低木として自然に見せる */
 .far-item.item-rural {
-  background: linear-gradient(to bottom, #84ab65, #6c914e);
-  height: 18px !important;
-  border-radius: 12px 12px 0 0;
-  opacity: 0.65;
+  background: linear-gradient(to bottom, #9ec27e, #85ab65);
+  height: 22px !important;
+  border-top: 2px solid #b4d494;
 }
 .near-item.item-rural {
-  opacity: 0 !important;
+  background: linear-gradient(to bottom, #8db56b, #6f964e);
+  height: 16px !important;
+  border-top: 3px solid #a5cc82;
 }
 .ridge-item.item-rural_suburban {
   background: linear-gradient(to bottom, #7fa18f, #a3bfb0);
 }
 .far-item.item-rural_suburban {
-  background: linear-gradient(to bottom, #88ad6a, #719453);
-  height: 22px !important;
-  border-radius: 10px 10px 0 0;
-  opacity: 0.75;
+  background: linear-gradient(to bottom, #96ba77, #7ea35e);
+  height: 26px !important;
+  border-top: 2px solid #b0cf91;
 }
 .far-item.item-rural_suburban.is-house {
-  opacity: 1 !important;
-  background: linear-gradient(to bottom, #b8ada0, #998f82);
+  background: linear-gradient(to bottom, #a4b5ab, #8b9c92);
   height: 44px !important;
-  border-radius: 6px 6px 0 0;
-  border-top: 4px solid #6e5f52;
+  border-radius: 8px 8px 0 0;
+  border-top: 3px solid #7d7063;
 }
 .near-item.item-rural_suburban {
-  opacity: 0 !important;
+  background: linear-gradient(to bottom, #8ab368, #6d944c);
+  height: 18px !important;
+  border-top: 3px solid #a3c980;
 }
 .near-item.item-rural_suburban.is-house {
-  opacity: 1 !important;
-  background: linear-gradient(to right, #cfc2b0 0%, #baad9b 74%, #998c7b 74%, #998c7b 100%);
-  height: 54px !important;
-  border-top: 6px solid #735c49;
-  border-left: 1px solid #8c7e6d;
-  box-shadow: 3px 0 6px rgba(0, 0, 0, 0.14);
+  background: linear-gradient(to right, #c4b6a3 0%, #b0a28f 74%, #918473 74%, #918473 100%);
+  height: 52px !important;
+  border-top: 5px solid #786757;
+  box-shadow: 3px 0 6px rgba(0, 0, 0, 0.12);
 }
 .far-item.item-coastal {
   opacity: 0 !important;
@@ -438,6 +359,38 @@ button:disabled {
 .near-item.item-mountain {
   background: linear-gradient(135deg, #546e5e 0%, #3d5446 70%, #2d4035 100%);
   clip-path: polygon(45% 0%, 100% 100%, 0% 100%);
+}
+.ridge-item.item-hillside_urban {
+  background: linear-gradient(to bottom, #5b7c69, #80a18e);
+  min-height: 112px;
+}
+.far-item.item-hillside_urban,
+.far-item.item-hillside_urban.is-building {
+  background: linear-gradient(to right, #97a4ae 0%, #83919c 74%, #6c7985 74%, #6c7985 100%);
+  border-top: 2px solid #b5c1ca;
+  max-height: 86px;
+}
+.far-item.item-hillside_urban.is-hill {
+  background: linear-gradient(155deg, #628270 0%, #4b6958 70%, #3a5244 100%);
+  border-radius: 36% 42% 0 0 / 70% 75% 0 0;
+}
+.near-item.item-hillside_urban,
+.near-item.item-hillside_urban.is-building {
+  background: linear-gradient(to right, #88959e 0%, #76838c 75%, #5f6c75 75%, #5f6c75 100%);
+  border-top: 3px solid #a7b3bc;
+  box-shadow: 3px 0 7px rgba(0, 0, 0, 0.13);
+  max-height: 74px;
+}
+.near-item.item-hillside_urban.is-house {
+  background: linear-gradient(to right, #c2b4a1 0%, #ae9f8c 74%, #8f8271 74%, #8f8271 100%);
+  border-top: 5px solid #6e5e50;
+  box-shadow: 3px 0 6px rgba(0, 0, 0, 0.12);
+  max-height: 62px;
+}
+.near-item.item-hillside_urban.is-greenery {
+  background: linear-gradient(150deg, #567563 0%, #405b4b 72%, #2f4538 100%);
+  border-radius: 24px 32px 0 0;
+  border-top: 2px solid #6b8c78;
 }
 .pass-station-unit {
   position: absolute;
@@ -623,12 +576,6 @@ button:disabled {
   text-align: center;
 }
 .choice-message {
-  font-weight: bold;
-  margin-bottom: 4px;
-}
-.choice-next-stop {
-  font-size: 0.86rem;
-  color: var(--text-sub);
   font-weight: bold;
   margin-bottom: 10px;
 }
