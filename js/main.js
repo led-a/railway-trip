@@ -1,57 +1,91 @@
-import { Train } from "./train.js";
+import { parseTimeToSeconds, formatSecondsToTime } from "./utils.js";
+import { TrainSimulator } from "./train.js";
 import { Scenery } from "./scenery.js";
 import { UI } from "./ui.js";
-const SPEED_MESSAGES = {
-  0: "停車中です。",
-  40: "のんびりとした速度で景色を楽しんでいます。",
-  80: "順調に走行しています。",
-  120: "特急スピードで快走中です！"
-};
-function parseTimeToSeconds(timeStr) {
-  const [h, m, s] = timeStr.split(":").map(Number);
-  return h * 3600 + m * 60 + (s || 0);
-}
-function formatSecondsToTime(totalSeconds) {
-  const sec = Math.floor(totalSeconds) % 86400;
-  const h = String(Math.floor(sec / 3600)).padStart(2, "0");
-  const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
-  const s = String(sec % 60).padStart(2, "0");
-  return `${h}:${m}:${s}`;
-}
 async function init() {
   const response = await fetch("data/timetable.json");
-  const timetable = await response.json();
-  const train = new Train(timetable.stations);
-  const scenery = new Scenery("poles");
+  const timetableData = await response.json();
+  const sim = new TrainSimulator(timetableData);
+  const scenery = new Scenery();
   const ui = new UI();
-  ui.setLineName(timetable.lineName);
-  let gameTimeSeconds = parseTimeToSeconds(timetable.startTime);
-  const timeScale = 10;
-  ui.bindSpeedButtons((speed) => {
-    if (train.isFinished() && speed > 0) {
-      gameTimeSeconds = parseTimeToSeconds(timetable.startTime);
-    }
-    train.setSpeed(speed);
-    ui.setActiveButton(speed);
-    ui.setAnnouncement(SPEED_MESSAGES[speed] || "");
+  let gameTimeSeconds = parseTimeToSeconds(timetableData.startTime);
+  let timeScale = 10;
+  let lastRenderedMinute = -1;
+  function refreshStationBoard() {
+    const departures = sim.getDeparturesAtCurrentStation(gameTimeSeconds);
+    ui.renderTimetable(sim.currentStation, departures, (trainId) => {
+      const boarded = sim.boardTrain(trainId, gameTimeSeconds);
+      if (boarded) {
+        ui.hideTimetable();
+        ui.setAnnouncement(`${boarded.train.type} ${boarded.train.destination}行に乗車しました。${boarded.stop.departure}の発車までお待ちください。`);
+      }
+    });
+  }
+  ui.bindTimeScale((scale) => {
+    timeScale = scale;
   });
+  ui.bindSkip(() => {
+    const targetSec = sim.getNextTargetTime(gameTimeSeconds);
+    if (targetSec !== null && targetSec > gameTimeSeconds) {
+      gameTimeSeconds = Math.max(gameTimeSeconds, targetSec - 3);
+      lastRenderedMinute = -1;
+    }
+  });
+  ui.bindChoice(
+    () => {
+      sim.stayOnTrain();
+      ui.hideChoicePanel();
+      const nextStop = sim.activeTrain.stops[sim.stopIndex + 1];
+      ui.setAnnouncement(`そのまま乗車します。次は ${nextStop.name} に停まります。`);
+    },
+    () => {
+      const stationName = sim.currentStation;
+      sim.alightTrain();
+      ui.hideChoicePanel();
+      ui.setAnnouncement(`${stationName}駅で下車しました。乗り換える列車を選択してください。`);
+      refreshStationBoard();
+    }
+  );
+  ui.bindReset(() => {
+    sim.reset();
+    gameTimeSeconds = parseTimeToSeconds(timetableData.startTime);
+    lastRenderedMinute = -1;
+    ui.hideChoicePanel();
+    ui.setAnnouncement("時刻表から乗車する列車を選択してください。");
+    refreshStationBoard();
+  });
+  refreshStationBoard();
   let lastTime = performance.now();
   function gameLoop(now) {
     const deltaTime = (now - lastTime) / 1000;
     lastTime = now;
-    const gameDeltaSeconds = deltaTime * timeScale;
-    gameTimeSeconds += gameDeltaSeconds;
-    const event = train.update(gameDeltaSeconds);
+    if (sim.mode !== "arrived_choice") {
+      gameTimeSeconds += deltaTime * timeScale;
+    }
+    const event = sim.update(gameTimeSeconds);
     if (event) {
-      if (event.type === "terminal") {
-        ui.setAnnouncement(`終点、${event.station.name} に到着しました（定刻 ${event.station.arrival}）。`);
-        ui.setActiveButton(0);
+      if (event.type === "depart") {
+        ui.setAnnouncement(`${event.station.name}を発車しました。次は ${event.nextStation.name}（${event.nextStation.arrival}着）です。`);
       } else if (event.type === "arrive") {
-        ui.setAnnouncement(`まもなく、${event.station.name} に到着いたします（定刻 ${event.station.arrival}）。`);
+        gameTimeSeconds = event.arrSec;
+        ui.showChoicePanel(event.station.name, event.station.departure);
+        ui.setAnnouncement(`まもなく ${event.station.name} に到着します。降りるか乗り続けるか選択してください。`);
+      } else if (event.type === "terminal") {
+        gameTimeSeconds = event.arrSec;
+        ui.setAnnouncement(`終点、${event.station.name} に到着しました。乗り換える場合は時刻表から選択してください。`);
+        refreshStationBoard();
       }
     }
-    scenery.update(train.currentSpeed, deltaTime);
-    ui.update(train.getStatus(), formatSecondsToTime(gameTimeSeconds));
+    if (sim.mode === "station") {
+      const currentMinute = Math.floor(gameTimeSeconds / 60);
+      if (currentMinute !== lastRenderedMinute) {
+        lastRenderedMinute = currentMinute;
+        refreshStationBoard();
+      }
+    }
+    scenery.update(sim.currentSpeed, deltaTime, sim.sceneryTheme);
+    const canSkip = sim.getNextTargetTime(gameTimeSeconds) !== null && sim.mode !== "arrived_choice";
+    ui.update(sim.getStatus(), formatSecondsToTime(gameTimeSeconds), sim.currentStation, canSkip);
     requestAnimationFrame(gameLoop);
   }
   requestAnimationFrame(gameLoop);
