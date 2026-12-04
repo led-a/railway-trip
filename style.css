@@ -1,19 +1,16 @@
 :root {
-  --bg-color: #f6f2e9;       /* メインの淡いベージュ */
-  --panel-bg: #ede6d6;       /* パネル用の少し濃いベージュ */
-  --border-color: #d5cbb8;   /* 枠線の色 */
-  --text-main: #4a4238;      /* 落ち着いた焦げ茶色の文字 */
-  --text-sub: #7a7062;       /* 補足テキスト */
-  --accent: #6b8e78;         /* アクセント（レトロな深緑） */
-  --accent-hover: #577562;
+  --bg-color: #f6f2e9;
+  --panel-bg: #ede6d6;
+  --border-color: #d5cbb8;
+  --text-main: #4a4238;
+  --text-sub: #7a7062;
+  --accent: #6b8e78;
 }
-
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
-
 body {
   background-color: var(--bg-color);
   color: var(--text-main);
@@ -23,35 +20,34 @@ body {
   padding: 30px 15px;
   line-height: 1.6;
 }
-
 .container {
   width: 100%;
   max-width: 720px;
 }
-
 header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: flex-end;
   border-bottom: 2px solid var(--border-color);
   padding-bottom: 10px;
   margin-bottom: 20px;
 }
-
 header h1 {
   font-size: 1.4rem;
   font-weight: 600;
   letter-spacing: 0.05em;
 }
-
+.sub-title {
+  font-size: 0.85rem;
+  color: var(--text-sub);
+}
 .status-bar {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   color: var(--text-sub);
   display: flex;
   gap: 15px;
+  font-variant-numeric: tabular-nums;
 }
-
-/* 車窓デザイン */
 .window-frame {
   position: relative;
   width: 100%;
@@ -63,18 +59,15 @@ header h1 {
   box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.15);
   margin-bottom: 20px;
 }
-
 .scenery {
   position: relative;
   width: 100%;
   height: 100%;
 }
-
 .sky {
   height: 65%;
   background: linear-gradient(to bottom, #a8c8d8, #dce7eb);
 }
-
 .mountains {
   position: absolute;
   bottom: 35%;
@@ -83,14 +76,11 @@ header h1 {
   background-color: #8fa399;
   clip-path: polygon(0% 100%, 15% 40%, 35% 80%, 60% 20%, 85% 70%, 100% 30%, 100% 100%);
 }
-
 .ground {
   height: 35%;
   background-color: #9aab7c;
   border-top: 2px solid #7d8f61;
 }
-
-/* 流れる電柱（JSで動かす） */
 .pole {
   position: absolute;
   bottom: 10%;
@@ -98,7 +88,6 @@ header h1 {
   height: 180px;
   background-color: #5c5346;
 }
-
 .pole::after {
   content: "";
   position: absolute;
@@ -108,11 +97,9 @@ header h1 {
   height: 4px;
   background-color: #5c5346;
 }
-
-/* 情報パネル */
 .info-panel {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   background-color: var(--panel-bg);
   border: 1px solid var(--border-color);
@@ -121,26 +108,21 @@ header h1 {
   margin-bottom: 20px;
   text-align: center;
 }
-
 .label {
   font-size: 0.75rem;
   color: var(--text-sub);
   margin-bottom: 4px;
 }
-
 .value {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: bold;
 }
-
-/* 操作ボタン */
 .controls {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
   margin-bottom: 20px;
 }
-
 button {
   background-color: var(--panel-bg);
   color: var(--text-main);
@@ -151,18 +133,14 @@ button {
   cursor: pointer;
   transition: all 0.2s;
 }
-
 button:hover {
   background-color: #e2d8c3;
 }
-
 button.active {
   background-color: var(--accent);
   color: #fff;
   border-color: var(--accent);
 }
-
-/* アナウンス枠 */
 .log-box {
   background-color: #fffdf9;
   border: 1px solid var(--border-color);
@@ -171,8 +149,8 @@ button.active {
   padding: 12px 16px;
   font-size: 0.9rem;
 }
-
 @media (max-width: 600px) {
+  .info-panel,
   .controls {
     grid-template-columns: repeat(2, 1fr);
   }
