@@ -15,6 +15,7 @@ const MOUNTAIN_STYLE_TUNNELS = new Set([
   "hillside_urban_tunnel",
   "hillside_suburban_tunnel"
 ]);
+
 const SINGLE_TUNNEL_INTERVALS = [
   { enterStart: 0.08, enterEnd: 0.16, exitStart: 0.84, exitEnd: 0.92 }
 ];
@@ -209,19 +210,21 @@ export class Scenery {
     this.root.appendChild(this.tunnelOverlay);
   }
 
-  triggerPassStationEffect(stationName) {
+  triggerPassStationEffect(stationName, stationRomaji = "", lineColor = "#6b8e78") {
     if (!stationName) return;
     if (this.passUnits.some((u) => u.name === stationName)) return;
     const unit = document.createElement("div");
     unit.className = "pass-station-unit";
+    const romajiHtml = stationRomaji ? `<div class="pass-sign-romaji">${stationRomaji}</div>` : "";
     unit.innerHTML = `
       <div class="pass-platform-roof"></div>
       <div class="pass-platform-pillar" style="left:45px;"></div>
       <div class="pass-platform-pillar" style="left:285px;"></div>
       <div class="pass-signboard">
-        <div class="pass-sign-tag">通過</div>
+        <div class="pass-sign-header">通過 PASS</div>
         <div class="pass-sign-name">${stationName}</div>
-        <div class="pass-sign-band"></div>
+        ${romajiHtml}
+        <div class="pass-sign-band" style="background-color:${lineColor};"></div>
       </div>
     `;
     const startX = 860;
@@ -369,7 +372,7 @@ export class Scenery {
     this.seaLayer.classList.toggle("hidden", !isSeaActive);
 
     if (env.passingStation) {
-      this.triggerPassStationEffect(env.passingStation);
+      this.triggerPassStationEffect(env.passingStation, env.passingStationRomaji, env.activeLineColor);
     }
 
     if (speed <= 0 || gameDeltaSeconds <= 0) {
