@@ -9,15 +9,16 @@
 <body>
   <div class="container">
     <header>
-      <h1>鉄道旅シミュレータ</h1>
+      <div>
+        <h1>鉄道旅シミュレータ</h1>
+        <p id="line-name" class="sub-title"></p>
+      </div>
       <div class="status-bar">
-        <span id="current-time">10:00</span>
+        <span id="current-time">10:00:00</span>
         <span id="weather">晴れ</span>
       </div>
     </header>
-
     <main>
-      <!-- 車窓エリア -->
       <div class="window-frame">
         <div id="scenery" class="scenery">
           <div class="sky"></div>
@@ -27,38 +28,35 @@
         </div>
         <div class="window-glass"></div>
       </div>
-
-      <!-- 運行情報パネル -->
       <div class="info-panel">
-        <div class="station-info">
+        <div class="info-item">
           <p class="label">現在の区間</p>
-          <p id="route-display" class="value">東京 ➔ 横浜</p>
+          <p id="route-display" class="value">-</p>
         </div>
-        <div class="distance-info">
+        <div class="info-item">
+          <p class="label">次の駅（定刻）</p>
+          <p id="schedule-display" class="value">-</p>
+        </div>
+        <div class="info-item">
           <p class="label">次の駅まで</p>
-          <p id="distance-display" class="value">28.8 km</p>
+          <p id="distance-display" class="value">0.0 km</p>
         </div>
-        <div class="speed-info">
+        <div class="info-item">
           <p class="label">現在の速度</p>
           <p id="speed-display" class="value">0 km/h</p>
         </div>
       </div>
-
-      <!-- 操作コントロール -->
       <div class="controls">
-        <button id="btn-stop">停車 (0 km/h)</button>
-        <button id="btn-slow">のんびり (40 km/h)</button>
-        <button id="btn-normal">通常運行 (80 km/h)</button>
-        <button id="btn-express">特急 (120 km/h)</button>
+        <button data-speed="0" class="active">停車 (0 km/h)</button>
+        <button data-speed="40">のんびり (40 km/h)</button>
+        <button data-speed="80">通常運行 (80 km/h)</button>
+        <button data-speed="120">特急 (120 km/h)</button>
       </div>
-
-      <!-- 旅のログ（車内アナウンス風） -->
       <div class="log-box">
         <p id="announcement">まもなく発車いたします。速度を選択してください。</p>
       </div>
     </main>
   </div>
-
-  <script src="script.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
