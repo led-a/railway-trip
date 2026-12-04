@@ -10323,7 +10323,7 @@
           "distance": 16.8,
           "maxSpeed": 120,
           "scenery": "suburban",
-          "stationAroundOnly": false,
+          "stationAroundOnly": true,
           "stationAroundScenery": "urban",
           "electrified": true,
           "stationInTunnel": false
