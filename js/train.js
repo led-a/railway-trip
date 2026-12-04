@@ -1,9 +1,9 @@
-import { parseTimeToSeconds, normalizeStationName } from "./utils.js";
+import { parseTimeToSeconds, cleanStationName, normalizeStationName } from "./utils.js";
 
 export class TrainSimulator {
   constructor(timetableData) {
     this.lines = timetableData.lines || [];
-    this.initialStation = timetableData.initialStation;
+    this.initialStation = cleanStationName(timetableData.initialStation);
     this.currentStation = this.initialStation;
     this.activeLine = null;
     this.activeDirection = null;
@@ -80,14 +80,24 @@ export class TrainSimulator {
     const line = this.lines.find((l) => l.id === lineId || l.name === lineName);
     if (!line) return [];
     if (Array.isArray(line.stations) && line.stations.length > 0) {
-      return line.stations;
+      const seen = new Set();
+      return line.stations
+        .map((s) => ({ ...s, name: cleanStationName(s.name) }))
+        .filter((s) => {
+          const key = normalizeStationName(s.name);
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
     }
     const map = new Map();
     line.directions.forEach((d) => {
       d.trains.forEach((t) => {
         t.stops.forEach((s) => {
-          if ((!s.lineName || s.lineName === line.name) && !map.has(s.name)) {
-            map.set(s.name, s);
+          const cleanName = cleanStationName(s.name);
+          const key = normalizeStationName(cleanName);
+          if ((!s.lineName || s.lineName === line.name) && key && !map.has(key)) {
+            map.set(key, { ...s, name: cleanName });
           }
         });
       });
@@ -115,7 +125,7 @@ export class TrainSimulator {
         ? Math.min(0.92, Math.max(0.08, Math.abs(st.distance - distA) / totalSpan))
         : (Math.abs(i - idxA) / Math.abs(idxB - idxA));
       list.push({
-        name: st.name,
+        name: cleanStationName(st.name),
         progress: ratio,
         triggered: false
       });
@@ -131,7 +141,7 @@ export class TrainSimulator {
     return depSec - 180;
   }
 
-  // 指定路線(targetLine)において、現在駅から発車してtargetLine側へ進む列車か判定
+  // 指定路線(targetLine)において、現在駅から「次の駅」へ進む区間がtargetLine上にあるかを判定
   trainRunsOnTargetLineFromCurrentStation(train, srcLine, targetLine) {
     const idx = train.stops.findIndex(
       (st) => this.isSameStation(st.name, this.currentStation) && st.departure !== null
@@ -144,26 +154,18 @@ export class TrainSimulator {
     if (!nextStop) {
       return false;
     }
+
     // lineNameメタデータが無い旧データの場合は所属路線(srcLine)と一致するときのみtrue
     if (!currStop.lineName && !nextStop.lineName) {
       return srcLine.id === targetLine.id;
     }
-    // 現在駅または次駅、あるいは以降の区間でtargetLineを走行する場合のみ対象
-    const runsInTarget =
-      currStop.lineName === targetLine.name ||
-      nextStop.lineName === targetLine.name ||
-      train.stops.slice(idx + 1).some((s) => s.lineName === targetLine.name);
 
-    // ただし、現在駅でtargetLineの運行を終えて別路線へ直通するだけの列車は除外
-    if (
-      srcLine.id !== targetLine.id &&
-      currStop.lineName === targetLine.name &&
-      nextStop.lineName &&
-      nextStop.lineName !== targetLine.name
-    ) {
-      return false;
+    // 次駅がtargetLineに属しているか（境界駅では次駅の路線に進むため、前路線の終端で逆方向が出なくなる）
+    if (nextStop.lineName) {
+      return nextStop.lineName === targetLine.name;
     }
-    return runsInTarget;
+
+    return currStop.lineName === targetLine.name;
   }
 
   // 列車がtargetLine上で「下り方向(駅順増加)」か「上り方向(駅順減少)」かを判定
@@ -192,6 +194,19 @@ export class TrainSimulator {
     return "unknown";
   }
 
+  getDirectionDisplayName(dir) {
+    if (!dir) return "";
+    if (dir.stationLabels && typeof dir.stationLabels === "object") {
+      const exact = dir.stationLabels[this.currentStation];
+      if (exact && exact !== "-") return exact;
+      const normKey = Object.keys(dir.stationLabels).find((k) => this.isSameStation(k, this.currentStation));
+      if (normKey && dir.stationLabels[normKey] && dir.stationLabels[normKey] !== "-") {
+        return dir.stationLabels[normKey];
+      }
+    }
+    return dir.name;
+  }
+
   getAvailableLinesAtCurrentStation() {
     return this.lines.filter((targetLine) =>
       this.lines.some((srcLine) =>
@@ -204,7 +219,7 @@ export class TrainSimulator {
     );
   }
 
-  // 選択中路線そのものの方面のみを返す（他路線の方面タブを混在させない）
+  // 選択中路線の現在駅で利用可能な方面のみを返す
   getAvailableDirections(lineId) {
     const targetLine = this.lines.find((l) => l.id === lineId);
     if (!targetLine) {
@@ -213,13 +228,11 @@ export class TrainSimulator {
     return targetLine.directions
       .filter((dir) => {
         const dirOrient = this.inferDirectionLabelOrientation(dir.name);
-        // 自路線に登録されている列車があるか
         const hasOwnTrain = dir.trains.some((tr) =>
           this.trainRunsOnTargetLineFromCurrentStation(tr, targetLine, targetLine)
         );
         if (hasOwnTrain) return true;
 
-        // 他路線から直通してくる列車で、この方面と同じ向きの列車があるか
         return this.lines.some((srcLine) => {
           if (srcLine.id === targetLine.id) return false;
           return srcLine.directions.some((srcDir) =>
@@ -238,11 +251,10 @@ export class TrainSimulator {
       })
       .map((dir) => ({
         id: dir.id,
-        name: dir.name
+        name: this.getDirectionDisplayName(dir)
       }));
   }
 
-  // 選択された路線(lineId)と方面(directionId)に該当する全列車（直通含む）を重複なく収集
   collectTrainsForLineAndDirection(lineId, directionId) {
     const targetLine = this.lines.find((l) => l.id === lineId);
     const targetDir = targetLine?.directions.find((d) => d.id === directionId);
@@ -253,7 +265,6 @@ export class TrainSimulator {
     const collected = [];
     const seenTrainKeys = new Set();
 
-    // 1. 選択路線・選択方面に直接登録されている列車
     targetDir.trains.forEach((train) => {
       if (!this.trainRunsOnTargetLineFromCurrentStation(train, targetLine, targetLine)) {
         return;
@@ -265,7 +276,6 @@ export class TrainSimulator {
       }
     });
 
-    // 2. 他路線から直通してくる列車（進行方向がtargetDirと一致するもののみ）
     const targetOrient = this.inferDirectionLabelOrientation(targetDir.name);
     this.lines.forEach((srcLine) => {
       if (srcLine.id === targetLine.id) return;
@@ -307,7 +317,8 @@ export class TrainSimulator {
         const stop = train.stops[idx];
         const depSeconds = parseTimeToSeconds(stop.departure);
         const entrySeconds = this.getStopEntrySeconds(stop);
-        const remainingStops = train.stops.slice(idx + 1).map((s) => s.name);
+        const remainingStops = train.stops.slice(idx + 1).map((s) => cleanStationName(s.name));
+        const activeType = stop.type || train.type;
         let boardState = "before_arrival";
         if (gameTimeSeconds > depSeconds) {
           boardState = "departed";
@@ -318,6 +329,7 @@ export class TrainSimulator {
           line,
           direction,
           train,
+          activeType,
           stopIndex: idx,
           departure: stop.departure,
           platform: stop.platform || "-",
@@ -423,7 +435,7 @@ export class TrainSimulator {
       return;
     }
     const stop = this.activeTrain.stops[this.stopIndex];
-    this.currentStation = stop.name;
+    this.currentStation = cleanStationName(stop.name);
     this.activeLine = null;
     this.activeDirection = null;
     this.activeTrain = null;
@@ -493,12 +505,12 @@ export class TrainSimulator {
       const lineStations = this.getLineStations(line.id, line.name);
       const stIdx = lineStations.findIndex((s) => this.isSameStation(s.name, this.currentStation));
       if (stIdx !== -1) {
-        prevName = stIdx > 0 ? lineStations[stIdx - 1].name : "";
-        nextName = stIdx < lineStations.length - 1 ? lineStations[stIdx + 1].name : "";
+        prevName = stIdx > 0 ? cleanStationName(lineStations[stIdx - 1].name) : "";
+        nextName = stIdx < lineStations.length - 1 ? cleanStationName(lineStations[stIdx + 1].name) : "";
       }
       return {
         visible: true,
-        stationName: this.currentStation,
+        stationName: cleanStationName(this.currentStation),
         lineName: line.name,
         prevName,
         nextName
@@ -512,17 +524,17 @@ export class TrainSimulator {
       let prevName = "";
       let nextName = "";
       if (stIdx !== -1) {
-        prevName = stIdx > 0 ? lineStations[stIdx - 1].name : "";
-        nextName = stIdx < lineStations.length - 1 ? lineStations[stIdx + 1].name : "";
+        prevName = stIdx > 0 ? cleanStationName(lineStations[stIdx - 1].name) : "";
+        nextName = stIdx < lineStations.length - 1 ? cleanStationName(lineStations[stIdx + 1].name) : "";
       } else {
         const prev = this.stopIndex > 0 ? stops[this.stopIndex - 1] : null;
         const next = this.stopIndex < stops.length - 1 ? stops[this.stopIndex + 1] : null;
-        prevName = prev ? prev.name : "";
-        nextName = next ? next.name : "";
+        prevName = prev ? cleanStationName(prev.name) : "";
+        nextName = next ? cleanStationName(next.name) : "";
       }
       return {
         visible: true,
-        stationName: curr.name,
+        stationName: cleanStationName(curr.name),
         lineName: curr.lineName || this.activeLine.name,
         prevName,
         nextName
@@ -550,27 +562,57 @@ export class TrainSimulator {
         currStationInTunnel: inTunnel,
         nextStationInTunnel: inTunnel,
         progress: 0,
+        remainingDistance: 0,
+        segmentTotalDistance: 0,
         electrified: elec,
         passingStation: null
       };
     }
 
     const p = this.getSegmentProgress();
-    let effectiveCurr = this.currBaseScenery || this.currentScenery;
-    let effectiveNext = this.nextBaseScenery || this.nextScenery;
+    const baseCurr = this.currBaseScenery || this.currentScenery;
+    const baseNext = this.nextBaseScenery || this.nextScenery;
+    let effectiveCurr = baseCurr;
+    let effectiveNext = baseNext;
+    let transitionRatio = p;
 
     if (this.mode === "dwelling" || this.mode === "arrived_choice") {
       if (this.currStationAroundOnly) {
         effectiveCurr = this.currStationAroundScenery;
         effectiveNext = this.currStationAroundScenery;
+        transitionRatio = 0;
       }
     } else if (this.mode === "running") {
-      if (this.currStationAroundOnly && p < 0.18) {
-        effectiveCurr = this.currStationAroundScenery;
-        effectiveNext = this.currBaseScenery;
-      } else if (this.nextStationAroundOnly && p > 0.82) {
-        effectiveCurr = this.currBaseScenery;
-        effectiveNext = this.nextStationAroundScenery;
+      // 駅周辺のみ都会の場合、駅中心(urban/mid_urban) → 住宅・郊外(suburban) → 沿線本来の風景 へ段階的に変化させる
+      const hasDepartAround = this.currStationAroundOnly;
+      const hasArriveAround = this.nextStationAroundOnly;
+
+      if (hasDepartAround && p < 0.30) {
+        if (p < 0.12) {
+          effectiveCurr = this.currStationAroundScenery;
+          effectiveNext = "suburban";
+          transitionRatio = p / 0.12;
+        } else {
+          effectiveCurr = "suburban";
+          effectiveNext = baseCurr;
+          transitionRatio = (p - 0.12) / 0.18;
+        }
+      } else if (hasArriveAround && p > 0.70) {
+        if (p < 0.88) {
+          effectiveCurr = baseCurr;
+          effectiveNext = "suburban";
+          transitionRatio = (p - 0.70) / 0.18;
+        } else {
+          effectiveCurr = "suburban";
+          effectiveNext = this.nextStationAroundScenery;
+          transitionRatio = (p - 0.88) / 0.12;
+        }
+      } else {
+        effectiveCurr = baseCurr;
+        effectiveNext = baseNext;
+        const startP = hasDepartAround ? 0.30 : 0.0;
+        const endP = hasArriveAround ? 0.70 : 1.0;
+        transitionRatio = endP > startP ? Math.min(1, Math.max(0, (p - startP) / (endP - startP))) : p;
       }
     }
 
@@ -581,6 +623,9 @@ export class TrainSimulator {
       currStationInTunnel: this.currStationInTunnel,
       nextStationInTunnel: this.nextStationInTunnel,
       progress: p,
+      transitionRatio,
+      remainingDistance: this.remainingDistance,
+      segmentTotalDistance: this.segmentTotalDistance,
       electrified: this.electrified,
       passingStation: this.currentPassingStationName
     };
@@ -609,8 +654,8 @@ export class TrainSimulator {
       this.remainingDistance = segmentDistance;
       return {
         type: "depart",
-        station: currStop,
-        nextStation: nextStop,
+        station: { ...currStop, name: cleanStationName(currStop.name) },
+        nextStation: { ...nextStop, name: cleanStationName(nextStop.name) },
         maxSpeed
       };
     }
@@ -664,7 +709,7 @@ export class TrainSimulator {
       this.currentSpeed = 0;
       this.remainingDistance = 0;
       this.segmentTotalDistance = 0;
-      this.currentStation = nextStop.name;
+      this.currentStation = cleanStationName(nextStop.name);
       this.currentPassingStationName = null;
       const afterStop = this.activeTrain.stops[this.stopIndex + 1] || null;
       this.syncEnvironmentFromStops(nextStop, afterStop);
@@ -674,14 +719,15 @@ export class TrainSimulator {
         this.alightTrain();
         return {
           type: "terminal",
-          station: nextStop,
+          station: { ...nextStop, name: cleanStationName(nextStop.name) },
           train: finishedTrain
         };
       }
       this.mode = "arrived_choice";
       return {
         type: "arrive",
-        station: nextStop
+        station: { ...nextStop, name: cleanStationName(nextStop.name) },
+        nextStop: afterStop ? { ...afterStop, name: cleanStationName(afterStop.name) } : null
       };
     }
     return passedEvent;
@@ -700,15 +746,19 @@ export class TrainSimulator {
     }
     const currStop = this.activeTrain.stops[this.stopIndex];
     const nextStop = this.activeTrain.stops[this.stopIndex + 1];
+    const currName = cleanStationName(currStop.name);
+    const nextName = nextStop ? cleanStationName(nextStop.name) : "";
     const maxSpeed = currStop.maxSpeed || 100;
     const displayLineName = currStop.lineName || this.activeLine.name;
-    const originPrefix = this.activeTrain.origin ? `${this.activeTrain.origin}始発 ` : "";
-    const title = `${displayLineName} ${this.activeTrain.type} ${originPrefix}${this.activeTrain.destination}行`;
+    const activeType = currStop.type || this.activeTrain.type;
+    const originPrefix = this.activeTrain.origin ? `${cleanStationName(this.activeTrain.origin)}始発 ` : "";
+    const destName = cleanStationName(this.activeTrain.destination);
+    const title = `${displayLineName} ${activeType} ${originPrefix}${destName}行`;
     if (this.mode === "dwelling") {
       return {
         title,
-        locationBadge: `現在地: ${currStop.name}駅`,
-        route: `${currStop.name} 停車中`,
+        locationBadge: `現在地: ${currName}駅`,
+        route: `${currName} 停車中（次は ${nextName}）`,
         schedule: `${currStop.departure} 発車予定`,
         remainingDistance: this.remainingDistance,
         speedText: `0 / ${maxSpeed} km/h`
@@ -717,8 +767,8 @@ export class TrainSimulator {
     if (this.mode === "arrived_choice") {
       return {
         title,
-        locationBadge: `現在地: ${currStop.name}駅`,
-        route: `${currStop.name} 到着`,
+        locationBadge: `現在地: ${currName}駅`,
+        route: `${currName} 到着（次は ${nextName}）`,
         schedule: `${currStop.departure} 発車予定`,
         remainingDistance: 0,
         speedText: `0 / ${maxSpeed} km/h`
@@ -726,12 +776,12 @@ export class TrainSimulator {
     }
     const runningText = this.currentPassingStationName
       ? `${this.currentPassingStationName}駅 通過中`
-      : `${currStop.name} → ${nextStop.name} を走行中`;
+      : `${currName} → ${nextName} を走行中`;
     return {
       title,
       locationBadge: runningText,
       route: runningText,
-      schedule: `${nextStop.name} ${nextStop.arrival}着`,
+      schedule: `${nextName} ${nextStop.arrival}着`,
       remainingDistance: this.remainingDistance,
       speedText: `${Math.round(this.currentSpeed)} / ${maxSpeed} km/h`
     };

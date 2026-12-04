@@ -1,23 +1,30 @@
 const TUNNEL_THEMES = new Set(["urban_tunnel", "mountain", "alpine_tunnel"]);
+const FIELD_THEMES = new Set(["rural", "rural_suburban"]);
 const POLE_SPAN_WIDTH = 280;
 const POLE_COUNT = 4;
 const POLE_TOTAL_SPAN = POLE_SPAN_WIDTH * POLE_COUNT;
 const TUNNEL_UNIT_SPAN = 160;
 const TUNNEL_UNIT_COUNT = 8;
 const TUNNEL_TOTAL_SPAN = TUNNEL_UNIT_SPAN * TUNNEL_UNIT_COUNT;
+const FIELD_TILE_WIDTH = 320;
+const FIELD_TILE_COUNT = 4;
+const FIELD_TOTAL_SPAN = FIELD_TILE_WIDTH * FIELD_TILE_COUNT;
 
 export class Scenery {
   constructor() {
     this.root = document.getElementById("scenery");
     this.seaLayer = document.getElementById("sea-layer");
     this.ridgeLayer = document.getElementById("ridge-layer");
+    this.fieldLayer = document.getElementById("field-layer");
     this.farLayer = document.getElementById("far-layer");
     this.nearLayer = document.getElementById("near-layer");
+    this.stationPlatform = document.getElementById("station-platform");
     this.passEffectLayer = document.getElementById("pass-effect-layer");
     this.catenarySystem = document.getElementById("catenary-system");
     this.catenarySpansLayer = document.getElementById("catenary-spans");
     this.polesLayer = document.getElementById("poles");
     this.ridgeItems = [];
+    this.fieldTiles = [];
     this.farItems = [];
     this.nearItems = [];
     this.poles = [];
@@ -47,7 +54,9 @@ export class Scenery {
 
   applyItemTheme(el, baseClass, theme, index = 0) {
     const safeTheme = this.getOutdoorBaseTheme(theme);
-    const isMixedHouse = safeTheme === "rural_suburban" && index % 3 === 1;
+    const isMixedHouse =
+      safeTheme === "rural_suburban" &&
+      (baseClass === "near-item" ? index % 2 === 1 : index % 3 === 1);
     el.className = `${baseClass} item-${safeTheme}${isMixedHouse ? " is-house" : ""}`;
   }
 
@@ -95,9 +104,17 @@ export class Scenery {
       el.style.width = `${width}px`;
       el.style.height = `${height}px`;
       el.style.transform = `translate3d(${x}px, 0, -90px) scale(1.18)`;
-      this.applyItemTheme(el, "ridge-item", "urban");
+      this.applyItemTheme(el, "ridge-item", "urban", i);
       this.ridgeLayer.appendChild(el);
-      this.ridgeItems.push({ el, x, theme: "urban" });
+      this.ridgeItems.push({ el, x, theme: "urban", index: i });
+    }
+    for (let i = 0; i < FIELD_TILE_COUNT; i++) {
+      const el = document.createElement("div");
+      const x = i * FIELD_TILE_WIDTH;
+      el.className = "field-tile";
+      el.style.transform = `translate3d(${x}px, 0, 0px)`;
+      this.fieldLayer.appendChild(el);
+      this.fieldTiles.push({ el, x });
     }
     for (let i = 0; i < 12; i++) {
       const el = document.createElement("div");
@@ -107,9 +124,9 @@ export class Scenery {
       el.style.width = `${width}px`;
       el.style.height = `${height}px`;
       el.style.transform = `translate3d(${x}px, 0, -40px) scale(1.08)`;
-      this.applyItemTheme(el, "far-item", "urban");
+      this.applyItemTheme(el, "far-item", "urban", i);
       this.farLayer.appendChild(el);
-      this.farItems.push({ el, x, theme: "urban" });
+      this.farItems.push({ el, x, theme: "urban", index: i });
     }
     for (let i = 0; i < 10; i++) {
       const el = document.createElement("div");
@@ -119,9 +136,9 @@ export class Scenery {
       el.style.width = `${width}px`;
       el.style.height = `${height}px`;
       el.style.transform = `translate3d(${x}px, 0, 0px)`;
-      this.applyItemTheme(el, "near-item", "urban");
+      this.applyItemTheme(el, "near-item", "urban", i);
       this.nearLayer.appendChild(el);
-      this.nearItems.push({ el, x, theme: "urban" });
+      this.nearItems.push({ el, x, theme: "urban", index: i });
     }
     for (let i = 0; i < POLE_COUNT; i++) {
       const x = i * POLE_SPAN_WIDTH;
@@ -178,16 +195,46 @@ export class Scenery {
     const baseTheme = this.getOutdoorBaseTheme(theme);
     this.ridgeItems.forEach((item) => {
       item.theme = baseTheme;
-      this.applyItemTheme(item.el, "ridge-item", baseTheme);
+      this.applyItemTheme(item.el, "ridge-item", baseTheme, item.index);
     });
     this.farItems.forEach((item) => {
       item.theme = baseTheme;
-      this.applyItemTheme(item.el, "far-item", baseTheme);
+      this.applyItemTheme(item.el, "far-item", baseTheme, item.index);
     });
     this.nearItems.forEach((item) => {
       item.theme = baseTheme;
-      this.applyItemTheme(item.el, "near-item", baseTheme);
+      this.applyItemTheme(item.el, "near-item", baseTheme, item.index);
     });
+  }
+
+  updateStationPlatform(env) {
+    if (!this.stationPlatform) return;
+    const frameWidth = this.root.clientWidth || 800;
+
+    if (env.mode !== "running") {
+      this.stationPlatform.classList.remove("hidden");
+      this.stationPlatform.style.transform = "translate3d(0px, 0, 0px)";
+      return;
+    }
+
+    const totalDist = env.segmentTotalDistance || 0;
+    const remDist = env.remainingDistance || 0;
+    const movedDist = Math.max(0, totalDist - remDist);
+    const zoneKm = totalDist > 0 ? Math.min(0.22, totalDist * 0.42) : 0.2;
+
+    if (zoneKm > 0 && movedDist < zoneKm) {
+      const ratio = movedDist / zoneKm;
+      const offsetX = -ratio * frameWidth;
+      this.stationPlatform.classList.remove("hidden");
+      this.stationPlatform.style.transform = `translate3d(${offsetX.toFixed(1)}px, 0, 0px)`;
+    } else if (zoneKm > 0 && remDist < zoneKm) {
+      const ratio = remDist / zoneKm;
+      const offsetX = ratio * frameWidth;
+      this.stationPlatform.classList.remove("hidden");
+      this.stationPlatform.style.transform = `translate3d(${offsetX.toFixed(1)}px, 0, 0px)`;
+    } else {
+      this.stationPlatform.classList.add("hidden");
+    }
   }
 
   updateTunnel(env, baseVelocity) {
@@ -253,8 +300,6 @@ export class Scenery {
     this.tunnelOverlay.style.left = `${leftPx}px`;
     this.tunnelOverlay.style.width = `${widthPx}px`;
 
-    // 入口(leftPx > 0)に入るときは坑口枠そのものが左へ流れるため、
-    // 内部の柱・電灯をトンネル左端(leftPx)からの相対固定位置に保つと枠と完全同期する
     if (leftPx > 0) {
       this.tunnelScrollOffset = 0;
       this.tunnelOverlay.style.borderLeftWidth = "16px";
@@ -265,7 +310,6 @@ export class Scenery {
       }
     }
 
-    // 出口(rightPx < frameWidth)から抜けるときのみ右端の坑口枠を表示
     if (rightPx < frameWidth) {
       this.tunnelOverlay.style.borderRightWidth = "16px";
     } else {
@@ -285,14 +329,29 @@ export class Scenery {
     });
   }
 
+  pickTransitionTheme(currOutdoor, nextOutdoor, ratio) {
+    if (currOutdoor === nextOutdoor) return currOutdoor;
+    if (ratio <= 0.15) return currOutdoor;
+    if (ratio >= 0.85) return nextOutdoor;
+    const blend = (ratio - 0.15) / 0.70;
+    return Math.random() < blend ? nextOutdoor : currOutdoor;
+  }
+
   update(speed, gameDeltaSeconds, env) {
     this.catenarySystem.classList.toggle("hidden", !env.electrified);
     const currOutdoor = this.getOutdoorBaseTheme(env.currScenery);
     const nextOutdoor = this.getOutdoorBaseTheme(env.nextScenery);
     this.syncInitialThemeOnce(currOutdoor);
-    const p = env.progress;
-    const isSeaActive = currOutdoor === "coastal" || (nextOutdoor === "coastal" && p > 0.45);
+
+    const ratio = env.transitionRatio !== undefined ? env.transitionRatio : env.progress;
+    const isSeaActive = currOutdoor === "coastal" || (nextOutdoor === "coastal" && ratio > 0.45);
     this.seaLayer.classList.toggle("hidden", !isSeaActive);
+
+    const isFieldActive =
+      FIELD_THEMES.has(currOutdoor) || (FIELD_THEMES.has(nextOutdoor) && ratio > 0.35);
+    this.fieldLayer.classList.toggle("hidden", !isFieldActive);
+
+    this.updateStationPlatform(env);
 
     if (env.passingStation) {
       this.triggerPassStationEffect(env.passingStation);
@@ -321,23 +380,31 @@ export class Scenery {
       item.x -= baseVelocity * 0.1;
       while (item.x < -260) {
         item.x += 1140;
-        const chosenTheme = p >= 0.4 ? nextOutdoor : currOutdoor;
+        const chosenTheme = this.pickTransitionTheme(currOutdoor, nextOutdoor, ratio);
         if (item.theme !== chosenTheme) {
           item.theme = chosenTheme;
-          this.applyItemTheme(item.el, "ridge-item", chosenTheme);
+          this.applyItemTheme(item.el, "ridge-item", chosenTheme, item.index);
         }
       }
       item.el.style.transform = `translate3d(${item.x}px, 0, -90px) scale(1.18)`;
+    });
+
+    this.fieldTiles.forEach((tile) => {
+      tile.x -= baseVelocity * 0.48;
+      while (tile.x < -FIELD_TILE_WIDTH) {
+        tile.x += FIELD_TOTAL_SPAN;
+      }
+      tile.el.style.transform = `translate3d(${tile.x}px, 0, 0px)`;
     });
 
     this.farItems.forEach((item) => {
       item.x -= baseVelocity * 0.28;
       while (item.x < -120) {
         item.x += 900;
-        const chosenTheme = p >= 0.45 ? nextOutdoor : currOutdoor;
+        const chosenTheme = this.pickTransitionTheme(currOutdoor, nextOutdoor, ratio);
         if (item.theme !== chosenTheme) {
           item.theme = chosenTheme;
-          this.applyItemTheme(item.el, "far-item", chosenTheme);
+          this.applyItemTheme(item.el, "far-item", chosenTheme, item.index);
         }
       }
       item.el.style.transform = `translate3d(${item.x}px, 0, -40px) scale(1.08)`;
@@ -347,10 +414,10 @@ export class Scenery {
       item.x -= baseVelocity * 0.68;
       while (item.x < -120) {
         item.x += 950;
-        const chosenTheme = p >= 0.5 ? nextOutdoor : currOutdoor;
+        const chosenTheme = this.pickTransitionTheme(currOutdoor, nextOutdoor, ratio);
         if (item.theme !== chosenTheme) {
           item.theme = chosenTheme;
-          this.applyItemTheme(item.el, "near-item", chosenTheme);
+          this.applyItemTheme(item.el, "near-item", chosenTheme, item.index);
         }
       }
       item.el.style.transform = `translate3d(${item.x}px, 0, 0px)`;
