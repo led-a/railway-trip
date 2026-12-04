@@ -3,80 +3,103 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>鉄道旅シミュレータ</title>
+  <title>鉄道旅シミュレータ - 発車時刻表・車窓ゲーム</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="container">
     <header>
       <div>
-        <h1>鉄道旅シミュレータ</h1>
-        <p id="train-title" class="sub-title">東京駅 構内</p>
+        <h1 id="train-title">読込中...</h1>
+        <p class="sub-title">路線と方面を選び、列車に乗り継いで旅をするシミュレータ</p>
       </div>
       <div class="header-right">
         <div class="status-bar">
-          <span id="current-time">09:55:00</span>
-          <span id="current-station-badge">現在地: 東京</span>
+          <span id="current-station-badge" class="location-badge">現在地: -</span>
+          <span>時刻: <strong id="current-time">00:00:00</strong></span>
         </div>
         <div class="time-controls">
-          <button data-scale="1">1x</button>
-          <button data-scale="10" class="active">10x</button>
-          <button data-scale="30">30x</button>
-          <button data-scale="60">60x</button>
-          <button id="btn-skip" class="btn-skip">発車まで早送り</button>
+          <button data-scale="0">一時停止</button>
+          <button data-scale="1">1倍速</button>
+          <button data-scale="10" class="active">10倍速</button>
+          <button data-scale="60">60倍速</button>
+          <button id="btn-skip" class="btn-skip">次の発着までスキップ</button>
         </div>
       </div>
     </header>
     <main>
       <div class="window-frame">
-        <div id="scenery" class="scenery theme-urban">
+        <div id="scenery" class="scenery">
           <div class="sky"></div>
+          <div id="sea-layer" class="sea-layer hidden"></div>
+          <div id="ridge-layer" class="ridge-layer"></div>
           <div id="far-layer" class="far-layer"></div>
           <div id="near-layer" class="near-layer"></div>
+          <div id="pass-effect-layer" class="pass-effect-layer"></div>
+          <div id="catenary-system" class="catenary-system">
+            <div id="catenary-spans" class="catenary-spans"></div>
+            <div id="poles" class="poles"></div>
+          </div>
+          <div id="station-signboard" class="station-signboard hidden">
+            <div class="sign-top">
+              <span id="sign-prev" class="sign-neighbor">◀ -</span>
+              <span id="sign-line" class="sign-line-name">-</span>
+              <span id="sign-next" class="sign-neighbor">- ▶</span>
+            </div>
+            <div id="sign-name" class="sign-main-name">-</div>
+            <div class="sign-band"></div>
+          </div>
           <div class="track-bed"></div>
-          <div id="poles" class="poles"></div>
-          <div class="overhead-wire"></div>
         </div>
       </div>
       <div class="info-panel">
         <div class="info-item">
-          <p class="label">運行状態・区間</p>
-          <p id="route-display" class="value">乗車待ち</p>
+          <div class="label">現在の状況</div>
+          <div class="value" id="route-display">-</div>
         </div>
         <div class="info-item">
-          <p class="label">次駅・定刻</p>
-          <p id="schedule-display" class="value">-</p>
+          <div class="label">次の予定</div>
+          <div class="value" id="schedule-display">-</div>
         </div>
         <div class="info-item">
-          <p class="label">次駅まで</p>
-          <p id="distance-display" class="value">0.0 km</p>
+          <div class="label">次駅まで残り</div>
+          <div class="value" id="distance-display">0.0 km</div>
         </div>
         <div class="info-item">
-          <p class="label">現在速度</p>
-          <p id="speed-display" class="value">0 km/h</p>
+          <div class="label">速度 / 制限</div>
+          <div class="value" id="speed-display">0 / - km/h</div>
         </div>
       </div>
-      <div class="log-box">
-        <p id="announcement">時刻表から乗車する列車を選択してください。</p>
+      <div class="log-box" id="announcement">
+        路線と方面を選び、ホームに入線している列車に乗車してください。
       </div>
       <div id="choice-panel" class="choice-panel hidden">
         <p id="choice-message" class="choice-message"></p>
         <div class="choice-buttons">
           <button id="btn-stay" class="btn-primary">このまま乗り続ける</button>
-          <button id="btn-alight" class="btn-secondary">この駅で降りる</button>
+          <button id="btn-alight" class="btn-secondary">この駅で降りる（乗り換え）</button>
         </div>
       </div>
       <section id="timetable-board" class="timetable-board">
         <div class="board-header">
-          <h2 id="board-title">東京駅 発車時刻表</h2>
+          <h2 id="board-title">発車時刻表</h2>
           <button id="btn-reset" class="btn-reset">最初からやり直す</button>
+        </div>
+        <div class="selector-group">
+          <span class="selector-label">路線</span>
+          <div id="line-tabs" class="tab-list"></div>
+        </div>
+        <div class="selector-group">
+          <span class="selector-label">方面</span>
+          <div id="direction-tabs" class="tab-list"></div>
         </div>
         <div class="table-wrapper">
           <table>
             <thead>
               <tr>
                 <th>種別</th>
-                <th>発車</th>
+                <th>発車時刻</th>
+                <th>のりば</th>
                 <th>行先</th>
                 <th>停車駅</th>
                 <th>操作</th>

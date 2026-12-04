@@ -16,8 +16,15 @@ export class UI {
     this.alightButton = document.getElementById("btn-alight");
     this.timetableBoard = document.getElementById("timetable-board");
     this.boardTitle = document.getElementById("board-title");
+    this.lineTabs = document.getElementById("line-tabs");
+    this.directionTabs = document.getElementById("direction-tabs");
     this.timetableBody = document.getElementById("timetable-body");
     this.resetButton = document.getElementById("btn-reset");
+    this.signboard = document.getElementById("station-signboard");
+    this.signPrev = document.getElementById("sign-prev");
+    this.signLine = document.getElementById("sign-line");
+    this.signNext = document.getElementById("sign-next");
+    this.signName = document.getElementById("sign-name");
   }
   bindTimeScale(callback) {
     this.scaleButtons.forEach((btn) => {
@@ -42,11 +49,22 @@ export class UI {
     this.announcement.textContent = message;
   }
   showChoicePanel(stationName, departureTime) {
-    this.choiceMessage.textContent = `${stationName}駅に到着しました（発車 ${departureTime}）。どうしますか？`;
+    this.choiceMessage.textContent = `${stationName}駅に到着しました（定刻発車 ${departureTime}）。どうしますか？`;
     this.choicePanel.classList.remove("hidden");
   }
   hideChoicePanel() {
     this.choicePanel.classList.add("hidden");
+  }
+  updateSignboard(info) {
+    if (!info || !info.visible) {
+      this.signboard.classList.add("hidden");
+      return;
+    }
+    this.signboard.classList.remove("hidden");
+    this.signName.textContent = info.stationName;
+    this.signLine.textContent = info.lineName || "";
+    this.signPrev.textContent = info.prevName ? `◀ ${info.prevName}` : "";
+    this.signNext.textContent = info.nextName ? `${info.nextName} ▶` : "";
   }
   getTypeBadgeClass(type) {
     if (type.includes("特急")) {
@@ -57,13 +75,31 @@ export class UI {
     }
     return "badge-local";
   }
+  renderSelectors(lines, selectedLineId, directions, selectedDirId, onSelectLine, onSelectDirection) {
+    this.lineTabs.innerHTML = "";
+    lines.forEach((line) => {
+      const btn = document.createElement("button");
+      btn.className = "tab-btn" + (line.id === selectedLineId ? " active" : "");
+      btn.textContent = line.name;
+      btn.addEventListener("click", () => onSelectLine(line.id));
+      this.lineTabs.appendChild(btn);
+    });
+    this.directionTabs.innerHTML = "";
+    directions.forEach((dir) => {
+      const btn = document.createElement("button");
+      btn.className = "tab-btn" + (dir.id === selectedDirId ? " active" : "");
+      btn.textContent = dir.name;
+      btn.addEventListener("click", () => onSelectDirection(dir.id));
+      this.directionTabs.appendChild(btn);
+    });
+  }
   renderTimetable(stationName, departures, onSelectTrain) {
     this.boardTitle.textContent = `${stationName}駅 発車時刻表`;
     this.timetableBody.innerHTML = "";
     this.timetableBoard.classList.remove("hidden");
     if (departures.length === 0) {
       const tr = document.createElement("tr");
-      tr.innerHTML = `<td colspan="5">この駅から出発する列車はありません。</td>`;
+      tr.innerHTML = `<td colspan="6">この路線・方面の列車はありません。</td>`;
       this.timetableBody.appendChild(tr);
       return;
     }
@@ -71,12 +107,20 @@ export class UI {
       const tr = document.createElement("tr");
       const badgeClass = this.getTypeBadgeClass(item.train.type);
       const stopsText = item.remainingStops.join("・");
+      const originLabel = item.train.origin ? `<span class="stops-preview">(${item.train.origin}始発)</span> ` : "";
+      let buttonLabel = "到着前";
+      if (item.boardState === "at_platform") {
+        buttonLabel = "乗車する";
+      } else if (item.boardState === "departed") {
+        buttonLabel = "発車済";
+      }
       tr.innerHTML = `
         <td><span class="badge ${badgeClass}">${item.train.type}</span></td>
         <td><strong>${item.departure}</strong></td>
-        <td>${item.train.destination}行</td>
+        <td>${item.platform}</td>
+        <td>${originLabel}${item.train.destination}行</td>
         <td class="stops-preview">${stopsText}</td>
-        <td><button class="btn-board" ${item.available ? "" : "disabled"}>${item.available ? "乗車する" : "発車済"}</button></td>
+        <td><button class="btn-board" ${item.available ? "" : "disabled"}>${buttonLabel}</button></td>
       `;
       const btn = tr.querySelector("button");
       if (item.available) {
@@ -88,14 +132,15 @@ export class UI {
   hideTimetable() {
     this.timetableBoard.classList.add("hidden");
   }
-  update(status, formattedTime, currentStation, canSkip) {
+  update(status, formattedTime, canSkip, signboardInfo) {
     this.trainTitle.textContent = status.title;
     this.currentTime.textContent = formattedTime;
-    this.stationBadge.textContent = `現在地: ${currentStation}`;
+    this.stationBadge.textContent = status.locationBadge;
     this.routeDisplay.textContent = status.route;
     this.scheduleDisplay.textContent = status.schedule;
     this.distanceDisplay.textContent = `${status.remainingDistance.toFixed(1)} km`;
-    this.speedDisplay.textContent = `${status.speed} km/h`;
+    this.speedDisplay.textContent = status.speedText;
     this.skipButton.disabled = !canSkip;
+    this.updateSignboard(signboardInfo);
   }
 }

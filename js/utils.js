@@ -9,3 +9,6 @@ export function formatSecondsToTime(totalSeconds) {
   const s = String(sec % 60).padStart(2, "0");
   return `${h}:${m}:${s}`;
 }
+export function normalizeStationName(name) {
+  return name.replace(/ヶ/g, "ケ").trim();
+}
