@@ -1,4 +1,4 @@
-import { getLineThemeColor } from "./utils.js";
+import { getLineThemeColor, formatSignboardStationName } from "./utils.js";
 
 export class UI {
   constructor() {
@@ -11,6 +11,8 @@ export class UI {
     this.speedDisplay = document.getElementById("speed-display");
     this.announcement = document.getElementById("announcement");
     this.scaleButtons = document.querySelectorAll(".time-controls button[data-scale]");
+    this.scaleRange = document.getElementById("time-scale-range");
+    this.scaleValue = document.getElementById("time-scale-value");
     this.skipButton = document.getElementById("btn-skip");
     this.choicePanel = document.getElementById("choice-panel");
     this.choiceMessage = document.getElementById("choice-message");
@@ -23,21 +25,43 @@ export class UI {
     this.timetableBody = document.getElementById("timetable-body");
     this.resetButton = document.getElementById("btn-reset");
     this.signboard = document.getElementById("station-signboard");
-    this.signPrev = document.getElementById("sign-prev");
-    this.signLine = document.getElementById("sign-line");
-    this.signNext = document.getElementById("sign-next");
     this.signName = document.getElementById("sign-name");
+    this.signHiragana = document.getElementById("sign-hiragana");
     this.signRomaji = document.getElementById("sign-romaji");
-    this.signBand = document.getElementById("sign-band");
+    this.signLineSquare = document.getElementById("sign-line-color");
+    this.signPrevName = document.getElementById("sign-prev-name");
+    this.signPrevRomaji = document.getElementById("sign-prev-romaji");
+    this.signNextName = document.getElementById("sign-next-name");
+    this.signNextRomaji = document.getElementById("sign-next-romaji");
   }
   bindTimeScale(callback) {
+    const minScale = 0.25;
+    const maxScale = 100;
+    const maxPosition = Number(this.scaleRange.max);
+    const scaleAt = (position) => minScale * (maxScale / minScale) ** (position / maxPosition);
+    const positionAt = (scale) => maxPosition * Math.log(scale / minScale) / Math.log(maxScale / minScale);
+    const formatScale = (scale) => `${Number(scale.toFixed(scale < 1 ? 2 : 1))}倍`;
+    const update = (scale, source) => {
+      if (source !== "range") {
+        this.scaleRange.value = String(positionAt(Math.max(minScale, Math.min(maxScale, scale))));
+      }
+      this.scaleValue.textContent = formatScale(scale);
+      this.scaleButtons.forEach((btn) => {
+        const isActive = Number(btn.dataset.scale) === scale;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-pressed", String(isActive));
+      });
+      callback(scale);
+    };
     this.scaleButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const scale = Number(btn.dataset.scale);
-        this.scaleButtons.forEach((b) => b.classList.toggle("active", b === btn));
-        callback(scale);
+        update(scale, "button");
       });
     });
+    this.scaleRange.addEventListener("input", () => update(scaleAt(Number(this.scaleRange.value)), "range"));
+    this.scaleRange.value = String(positionAt(10));
+    this.scaleValue.textContent = formatScale(10);
   }
   bindSkip(callback) {
     this.skipButton.addEventListener("click", callback);
@@ -65,16 +89,34 @@ export class UI {
       return;
     }
     this.signboard.classList.remove("hidden");
-    this.signName.textContent = info.stationName;
+    this.signboard.classList.toggle("through-line-change", Boolean(info.previousLineColor));
+    this.signboard.classList.toggle("no-left-neighbor", !info.prevName);
+    this.signboard.classList.toggle("no-right-neighbor", !info.nextName);
+    this.signName.textContent = formatSignboardStationName(info.stationName);
+    if (this.signHiragana) {
+      this.signHiragana.textContent = info.stationHiragana || "";
+    }
     if (this.signRomaji) {
       this.signRomaji.textContent = info.stationRomaji || "";
     }
-    this.signLine.textContent = info.lineName || "";
-    if (this.signBand) {
-      this.signBand.style.backgroundColor = info.lineColor || getLineThemeColor(info.lineName);
+    if (this.signLineSquare) {
+      const currentColor = info.lineColor || getLineThemeColor(info.lineName);
+      this.signLineSquare.style.background = info.previousLineColor
+        ? `linear-gradient(to bottom, ${currentColor} 0 50%, ${info.previousLineColor} 50% 100%)`
+        : currentColor;
     }
-    this.signPrev.textContent = info.prevName ? `◀ ${info.prevName}` : "";
-    this.signNext.textContent = info.nextName ? `${info.nextName} ▶` : "";
+    if (this.signPrevName) {
+      this.signPrevName.textContent = info.prevName ? formatSignboardStationName(info.prevName) : "";
+    }
+    if (this.signPrevRomaji) {
+      this.signPrevRomaji.textContent = info.prevRomaji || "";
+    }
+    if (this.signNextName) {
+      this.signNextName.textContent = info.nextName ? formatSignboardStationName(info.nextName) : "";
+    }
+    if (this.signNextRomaji) {
+      this.signNextRomaji.textContent = info.nextRomaji || "";
+    }
   }
   getTypeBadgeClass(type) {
     if (type.includes("特急")) {
@@ -92,53 +134,77 @@ export class UI {
     this.lineTabs.innerHTML = "";
     lines.forEach((line) => {
       const btn = document.createElement("button");
+      btn.type = "button";
       const lineColor = getLineThemeColor(line.name);
-      btn.className = "tab-btn line-tab-btn" + (line.id === selectedLineId ? " active" : "");
+      const isSelected = line.id === selectedLineId;
+      btn.className = "tab-btn line-tab-btn" + (isSelected ? " active" : "");
+      btn.setAttribute("aria-pressed", String(isSelected));
       btn.innerHTML = `<span class="line-dot" style="background-color:${lineColor};"></span>${line.name}`;
-      if (line.id === selectedLineId) {
-        btn.style.borderColor = lineColor;
-      }
       btn.addEventListener("click", () => onSelectLine(line.id));
       this.lineTabs.appendChild(btn);
     });
     this.directionTabs.innerHTML = "";
     directions.forEach((dir) => {
       const btn = document.createElement("button");
-      btn.className = "tab-btn" + (dir.id === selectedDirId ? " active" : "");
+      btn.type = "button";
+      const isSelected = dir.id === selectedDirId;
+      btn.className = "tab-btn" + (isSelected ? " active" : "");
+      btn.setAttribute("aria-pressed", String(isSelected));
       btn.textContent = dir.name;
       btn.addEventListener("click", () => onSelectDirection(dir.id));
       this.directionTabs.appendChild(btn);
     });
   }
   renderTimetable(stationName, departures, onSelectTrain) {
-    this.boardTitle.textContent = `${stationName}駅 発車時刻表`;
+    this.boardTitle.textContent = `${stationName}駅 路線・方面`;
     this.timetableBody.innerHTML = "";
     this.timetableBoard.classList.remove("hidden");
     if (departures.length === 0) {
       const tr = document.createElement("tr");
-      tr.innerHTML = `<td colspan="6">この路線・方面の列車はありません。</td>`;
+      tr.innerHTML = `<td colspan="6">駅・方面データのみです。時刻表と列車データは収録していません。</td>`;
       this.timetableBody.appendChild(tr);
       return;
     }
     departures.forEach((item) => {
       const tr = document.createElement("tr");
-      const badgeClass = this.getTypeBadgeClass(item.train.type);
+      const departureType = item.stop.type || item.train.type;
+      const badgeClass = this.getTypeBadgeClass(departureType);
       const stopsText = item.remainingStops.join("・");
       const originLabel = item.train.origin ? `<span class="stops-preview">(${item.train.origin}始発)</span> ` : "";
       let buttonLabel = "到着前";
-      if (item.boardState === "at_platform") {
+      if (item.boardState === "approaching") {
+        buttonLabel = "入線中";
+      } else if (item.boardState === "at_platform") {
         buttonLabel = "乗車する";
       } else if (item.boardState === "departed") {
         buttonLabel = "発車済";
       }
       tr.innerHTML = `
-        <td><span class="badge ${badgeClass}">${item.train.type}</span></td>
+        <td><span class="badge ${badgeClass}">${departureType}</span></td>
         <td><strong>${item.departure}</strong></td>
         <td><span class="platform-num">${item.platform}</span></td>
         <td>${originLabel}${item.train.destination}行</td>
         <td class="stops-preview">${stopsText}</td>
-        <td><button class="btn-board" ${item.available ? "" : "disabled"}>${buttonLabel}</button></td>
+        <td><button type="button" class="btn-board" ${item.available ? "" : "disabled"}>${buttonLabel}</button></td>
       `;
+      const changesAhead = (item.train.typeChanges || [])
+        .filter((change) => {
+          const changeIndex = item.train.stops.findIndex((stop) => stop.name === change.station);
+          return changeIndex > item.stopIndex;
+        });
+      if (changesAhead.length > 0) {
+        const detail = document.createElement("small");
+        detail.className = "departure-type-change";
+        changesAhead.forEach((change, index) => {
+          if (index > 0) detail.append(" / ");
+          detail.append(`${change.station}から`);
+          const nextType = document.createElement("strong");
+          nextType.className = "departure-type-change-name";
+          nextType.textContent = change.toType;
+          detail.appendChild(nextType);
+        });
+        tr.children[0].appendChild(detail);
+      }
       const btn = tr.querySelector("button");
       if (item.available) {
         btn.addEventListener("click", () => onSelectTrain(item.train.id));

@@ -1,14 +1,15 @@
-import { parseTimeToSeconds, formatSecondsToTime } from "./utils.js";
+import { parseTimeToSeconds, formatSecondsToTime, registerStationInfo } from "./utils.js";
 import { TrainSimulator } from "./train.js";
 import { Scenery } from "./scenery.js";
 import { UI } from "./ui.js";
 async function init() {
   const response = await fetch("data/timetable.json");
-  const timetableData = await response.json();
-  const sim = new TrainSimulator(timetableData);
+  const stationData = await response.json();
+  registerStationInfo(stationData.lines.flatMap((line) => line.stations || []));
+  const sim = new TrainSimulator(stationData);
   const scenery = new Scenery();
   const ui = new UI();
-  let gameTimeSeconds = parseTimeToSeconds(timetableData.startTime);
+  let gameTimeSeconds = 0;
   let timeScale = 10;
   let lastRenderedStateKey = "";
   let selectedLineId = null;
@@ -35,6 +36,9 @@ async function init() {
       selectedDirId = dirWithDepartures ? dirWithDepartures.id : availDirs[0].id;
     }
   }
+  function buildBoardStateKey(departures) {
+    return `${sim.currentStation}_${selectedLineId}_${selectedDirId}_` + departures.map((d) => d.boardState).join(",");
+  }
   function refreshStationBoard() {
     syncSelectionState();
     const availLines = sim.getAvailableLinesAtCurrentStation();
@@ -47,18 +51,17 @@ async function init() {
       (lineId) => {
         selectedLineId = lineId;
         selectedDirId = null;
-        lastRenderedStateKey = "";
         refreshStationBoard();
       },
       (dirId) => {
         selectedDirId = dirId;
-        lastRenderedStateKey = "";
         refreshStationBoard();
       }
     );
     const departures = selectedLineId && selectedDirId
       ? sim.getDepartures(selectedLineId, selectedDirId, gameTimeSeconds)
       : [];
+    lastRenderedStateKey = buildBoardStateKey(departures);
     ui.renderTimetable(sim.currentStation, departures, (trainId) => {
       const boarded = sim.boardTrain(selectedLineId, selectedDirId, trainId, gameTimeSeconds);
       if (boarded) {
@@ -100,7 +103,7 @@ async function init() {
   );
   ui.bindReset(() => {
     sim.reset();
-    gameTimeSeconds = parseTimeToSeconds(timetableData.startTime);
+    gameTimeSeconds = 0;
     lastRenderedStateKey = "";
     selectedLineId = null;
     selectedDirId = null;
@@ -132,16 +135,16 @@ async function init() {
     }
     if (sim.mode === "station" && selectedLineId && selectedDirId) {
       const deps = sim.getDepartures(selectedLineId, selectedDirId, gameTimeSeconds);
-      const stateKey = `${sim.currentStation}_${selectedLineId}_${selectedDirId}_` + deps.map((d) => d.boardState).join(",");
+      const stateKey = buildBoardStateKey(deps);
       if (stateKey !== lastRenderedStateKey) {
-        lastRenderedStateKey = stateKey;
         refreshStationBoard();
       }
     }
     const env = sim.getEnvironmentContext(selectedLineId);
-    scenery.update(sim.currentSpeed, gameDeltaSeconds, env);
+    const stationTrain = sim.getStationTrainVisualState(gameTimeSeconds, selectedLineId, selectedDirId);
+    scenery.update(sim.currentSpeed, gameDeltaSeconds, env, stationTrain);
     const canSkip = sim.getNextTargetTime(gameTimeSeconds, selectedLineId, selectedDirId) !== null && sim.mode !== "arrived_choice";
-    const signboardInfo = sim.getStationSignboardInfo(selectedLineId);
+    const signboardInfo = sim.getStationSignboardInfo(selectedLineId, selectedDirId);
     ui.update(sim.getStatus(), formatSecondsToTime(gameTimeSeconds), canSkip, signboardInfo);
     requestAnimationFrame(gameLoop);
   }
