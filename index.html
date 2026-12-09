@@ -15,6 +15,7 @@
       </div>
       <div class="header-right">
         <div class="status-bar">
+          <span id="current-day" class="day-counter">1日目</span>
           <span id="current-station-badge" class="location-badge">現在地: -</span>
           <span>時刻: <strong id="current-time">00:00:00</strong></span>
         </div>
@@ -29,10 +30,25 @@
             <span class="time-scale-range-labels"><span>0.25倍</span><span>100倍</span></span>
           </label>
           <button type="button" id="btn-skip" class="btn-skip">次の発着までスキップ</button>
+          <button type="button" id="btn-rest" class="btn-rest">駅で30分休憩</button>
         </div>
       </div>
       <p class="data-disclaimer">駅・路線・方面データのみを収録しています。時刻表と列車データはありません。</p>
     </header>
+    <section class="journey-panel" aria-label="旅のコンディション">
+      <div class="journey-panel-heading"><strong>旅の記録</strong><span>車両タイプ: <b id="condition-vehicle-type">未乗車</b></span></div>
+      <div class="journey-metric">
+        <span title="乗車中は少しずつ下がり、駅で休むと回復します。">元気</span><progress id="condition-energy" max="100" value="100"></progress><output id="condition-energy-value">100</output>
+      </div>
+      <div class="journey-metric">
+        <span title="乗車中に増え、休憩すると下がります。">疲労</span><progress id="condition-fatigue" max="100" value="0"></progress><output id="condition-fatigue-value">0</output>
+      </div>
+      <div class="journey-metric">
+        <span title="初めて到着した駅ごとに上がります。">旅の満足度</span><progress id="condition-fulfillment" max="100" value="0"></progress><output id="condition-fulfillment-value">0</output>
+      </div>
+      <div class="journey-visits"><span>訪問駅</span><strong id="condition-visits">1駅</strong></div>
+      <div class="journey-visits"><span>総走行距離</span><strong id="condition-distance">0.0 km</strong></div>
+    </section>
     <main>
       <div class="window-frame">
         <div id="scenery" class="scenery">

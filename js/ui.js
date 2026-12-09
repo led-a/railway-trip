@@ -4,6 +4,17 @@ export class UI {
   constructor() {
     this.trainTitle = document.getElementById("train-title");
     this.currentTime = document.getElementById("current-time");
+    this.currentDay = document.getElementById("current-day");
+    this.restButton = document.getElementById("btn-rest");
+    this.energyBar = document.getElementById("condition-energy");
+    this.energyValue = document.getElementById("condition-energy-value");
+    this.fatigueBar = document.getElementById("condition-fatigue");
+    this.fatigueValue = document.getElementById("condition-fatigue-value");
+    this.fulfillmentBar = document.getElementById("condition-fulfillment");
+    this.fulfillmentValue = document.getElementById("condition-fulfillment-value");
+    this.visitsValue = document.getElementById("condition-visits");
+    this.distanceValue = document.getElementById("condition-distance");
+    this.vehicleTypeValue = document.getElementById("condition-vehicle-type");
     this.stationBadge = document.getElementById("current-station-badge");
     this.routeDisplay = document.getElementById("route-display");
     this.scheduleDisplay = document.getElementById("schedule-display");
@@ -37,15 +48,15 @@ export class UI {
   bindTimeScale(callback) {
     const minScale = 0.25;
     const maxScale = 100;
-    const maxPosition = Number(this.scaleRange.max);
+    const maxPosition = Number(this.scaleRange?.max) || 1000;
     const scaleAt = (position) => minScale * (maxScale / minScale) ** (position / maxPosition);
     const positionAt = (scale) => maxPosition * Math.log(scale / minScale) / Math.log(maxScale / minScale);
     const formatScale = (scale) => `${Number(scale.toFixed(scale < 1 ? 2 : 1))}倍`;
     const update = (scale, source) => {
-      if (source !== "range") {
+      if (this.scaleRange && source !== "range") {
         this.scaleRange.value = String(positionAt(Math.max(minScale, Math.min(maxScale, scale))));
       }
-      this.scaleValue.textContent = formatScale(scale);
+      if (this.scaleValue) this.scaleValue.textContent = formatScale(scale);
       this.scaleButtons.forEach((btn) => {
         const isActive = Number(btn.dataset.scale) === scale;
         btn.classList.toggle("active", isActive);
@@ -59,12 +70,17 @@ export class UI {
         update(scale, "button");
       });
     });
-    this.scaleRange.addEventListener("input", () => update(scaleAt(Number(this.scaleRange.value)), "range"));
-    this.scaleRange.value = String(positionAt(10));
-    this.scaleValue.textContent = formatScale(10);
+    if (this.scaleRange) {
+      this.scaleRange.addEventListener("input", () => update(scaleAt(Number(this.scaleRange.value)), "range"));
+      this.scaleRange.value = String(positionAt(10));
+    }
+    if (this.scaleValue) this.scaleValue.textContent = formatScale(10);
   }
   bindSkip(callback) {
     this.skipButton.addEventListener("click", callback);
+  }
+  bindRest(callback) {
+    this.restButton?.addEventListener("click", callback);
   }
   bindChoice(onStay, onAlight) {
     this.stayButton.addEventListener("click", onStay);
@@ -181,7 +197,7 @@ export class UI {
       }
       tr.innerHTML = `
         <td><span class="badge ${badgeClass}">${departureType}</span></td>
-        <td><strong>${item.departure}</strong></td>
+        <td><strong>${item.departureDisplay || item.departure}</strong></td>
         <td><span class="platform-num">${item.platform}</span></td>
         <td>${originLabel}${item.train.destination}行</td>
         <td class="stops-preview">${stopsText}</td>
@@ -215,9 +231,32 @@ export class UI {
   hideTimetable() {
     this.timetableBoard.classList.add("hidden");
   }
-  update(status, formattedTime, canSkip, signboardInfo) {
+  update(status, formattedTime, canSkip, signboardInfo, dayNumber, journey, atStation) {
     this.trainTitle.textContent = status.title;
     this.currentTime.textContent = formattedTime;
+    if (this.currentDay) this.currentDay.textContent = `${dayNumber}日目`;
+    if (this.restButton) this.restButton.disabled = !atStation;
+    if (journey) {
+      const updateMetric = (bar, valueEl, value) => {
+        const bounded = Math.max(0, Math.min(100, Math.round(value)));
+        if (bar) bar.value = bounded;
+        if (valueEl) valueEl.value = `${bounded}`;
+      };
+      updateMetric(this.energyBar, this.energyValue, journey.energy);
+      updateMetric(this.fatigueBar, this.fatigueValue, journey.fatigue);
+      updateMetric(this.fulfillmentBar, this.fulfillmentValue, journey.fulfillment);
+      if (this.visitsValue) this.visitsValue.textContent = `${journey.visits}駅`;
+      if (this.distanceValue) this.distanceValue.textContent = `${journey.distanceKm.toFixed(1)} km`;
+      const vehicleNames = {
+        commuter: "通勤型",
+        regional: "近郊型",
+        limited_express: "特急型",
+        shinkansen: "新幹線型",
+        sightseeing: "観光型",
+        sleeper: "寝台型"
+      };
+      if (this.vehicleTypeValue) this.vehicleTypeValue.textContent = journey.onTrain ? (vehicleNames[journey.vehicleType] || "近郊型") : "未乗車";
+    }
     this.stationBadge.textContent = status.locationBadge;
     this.routeDisplay.textContent = status.route;
     this.scheduleDisplay.textContent = status.schedule;

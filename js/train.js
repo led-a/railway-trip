@@ -8,6 +8,19 @@ import {
 
 const STATION_APPROACH_DURATION_SEC = 14;
 const STATION_DEPART_DURATION_SEC = 12;
+const PASSING_STATION_DISPLAY_RADIUS_KM = 0.35;
+const STATION_AROUND_RADIUS_KM = 1;
+const SHORT_SEGMENT_AROUND_RATIO = 0.18;
+const SECONDS_PER_DAY = 86400;
+const VEHICLE_CONDITION_PROFILES = Object.freeze({
+  commuter: Object.freeze({ energyDrainPerMinute: 0.1, fatigueGainPerMinute: 0.18, stationRestMultiplier: 0.85, stationFulfillmentBonus: 0 }),
+  regional: Object.freeze({ energyDrainPerMinute: 0.075, fatigueGainPerMinute: 0.13, stationRestMultiplier: 1, stationFulfillmentBonus: 0 }),
+  limited_express: Object.freeze({ energyDrainPerMinute: 0.05, fatigueGainPerMinute: 0.09, stationRestMultiplier: 1.05, stationFulfillmentBonus: 0 }),
+  shinkansen: Object.freeze({ energyDrainPerMinute: 0.035, fatigueGainPerMinute: 0.065, stationRestMultiplier: 1.1, stationFulfillmentBonus: 0 }),
+  sightseeing: Object.freeze({ energyDrainPerMinute: 0.05, fatigueGainPerMinute: 0.07, stationRestMultiplier: 1.15, stationFulfillmentBonus: 3 }),
+  sleeper: Object.freeze({ energyDrainPerMinute: 0.02, fatigueGainPerMinute: 0.04, stationRestMultiplier: 1.25, stationFulfillmentBonus: 0 })
+});
+const VALID_VEHICLE_TYPES = new Set(Object.keys(VEHICLE_CONDITION_PROFILES));
 
 export class TrainSimulator {
   constructor(timetableData) {
@@ -32,6 +45,13 @@ export class TrainSimulator {
     this.segmentPassStations = [];
     this.currentPassingStationName = null;
     this.activeLoopCount = 0;
+    this.activeServiceDayOffset = 0;
+    this.activeServiceStartSec = null;
+    this.vehicleTypeByName = new Map(
+      (timetableData._generatorConfig?.trainTypes || [])
+        .filter((type) => type?.name && VALID_VEHICLE_TYPES.has(type.vehicleType))
+        .map((type) => [type.name, type.vehicleType])
+    );
   }
 
   reset() {
@@ -54,10 +74,35 @@ export class TrainSimulator {
     this.segmentPassStations = [];
     this.currentPassingStationName = null;
     this.activeLoopCount = 0;
+    this.activeServiceDayOffset = 0;
+    this.activeServiceStartSec = null;
   }
 
   isSameStation(a, b) {
     return normalizeStationName(a) === normalizeStationName(b);
+  }
+
+  getVehicleConditionProfile(train = this.activeTrain, stop = train?.stops?.[this.stopIndex]) {
+    const typeName = stop?.type || train?.type || "";
+    const lineName = stop?.lineName || this.activeLine?.name || "";
+    let vehicleType = stop?.vehicleType;
+    if (!VALID_VEHICLE_TYPES.has(vehicleType)) vehicleType = this.vehicleTypeByName.get(typeName);
+    if (!VALID_VEHICLE_TYPES.has(vehicleType) && stop?.type && stop.type !== train?.type) {
+      vehicleType = this.inferVehicleType(typeName, lineName);
+    }
+    if (!VALID_VEHICLE_TYPES.has(vehicleType)) vehicleType = train?.vehicleType;
+    if (!VALID_VEHICLE_TYPES.has(vehicleType)) vehicleType = this.inferVehicleType(typeName, lineName);
+    return { vehicleType, ...VEHICLE_CONDITION_PROFILES[vehicleType] };
+  }
+
+  inferVehicleType(typeName = "", lineName = "") {
+    const name = `${typeName} ${lineName}`;
+    if (/新幹線|はやぶさ|はやて|やまびこ|こまち|つばさ|とき|たにがわ|かがやき|はくたか|あさま|つるぎ|のぞみ|ひかり|こだま/.test(name)) return "shinkansen";
+    if (/寝台|夜行/.test(name)) return "sleeper";
+    if (/観光|リゾート|ビュー|ものがたり/.test(name)) return "sightseeing";
+    if (/特急|急行/.test(name)) return "limited_express";
+    if (/通勤|快速/.test(name)) return "commuter";
+    return "regional";
   }
 
   isCircularTrain(train) {
@@ -109,11 +154,14 @@ export class TrainSimulator {
   getScheduledStopTime(train, stopIndex, field, fromIndex = this.stopIndex) {
     const stop = train.stops[stopIndex];
     const timeValue = stop?.[field] || (field === "arrival" ? stop?.departure : "00:00:00");
-    const base = parseTimeToSeconds(timeValue);
-    if (!this.isCircularTrain(train)) return base;
+    let base = parseTimeToSeconds(timeValue);
+    if (this.activeServiceStartSec !== null && base < this.activeServiceStartSec) {
+      base += SECONDS_PER_DAY;
+    }
+    if (!this.isCircularTrain(train)) return base + this.activeServiceDayOffset;
     const wrapped = stopIndex <= fromIndex;
     const loops = (this.activeLoopCount || 0) + (wrapped ? 1 : 0);
-    return base + loops * this.getLoopDurationSeconds(train);
+    return base + this.activeServiceDayOffset + loops * this.getLoopDurationSeconds(train);
   }
 
   findStationMeta(stationName, preferredLineId, preferredLineName) {
@@ -177,15 +225,25 @@ export class TrainSimulator {
     const distA = lineStations[idxA].distance;
     const distB = lineStations[idxB].distance;
     const totalSpan = Math.abs(distB - distA);
+    const progressAt = (station) => totalSpan > 0
+      ? Math.max(0, Math.min(1, Math.abs(station.distance - distA) / totalSpan))
+      : 0;
     const list = [];
     for (let i = idxA + step; i !== idxB; i += step) {
       const st = lineStations[i];
-      const ratio = totalSpan > 0
-        ? Math.min(0.92, Math.max(0.08, Math.abs(st.distance - distA) / totalSpan))
-        : (Math.abs(i - idxA) / Math.abs(idxB - idxA));
+      const nextLineStation = lineStations[i + step] || lineStations[idxB];
+      const ratio = progressAt(st);
       list.push({
         name: st.name,
         progress: ratio,
+        nextProgress: progressAt(nextLineStation),
+        maxSpeed: Number(st.maxSpeed) > 0 ? Number(st.maxSpeed) : (Number(currStop.maxSpeed) || 100),
+        scenery: st.stationAroundOnly ? (st.stationAroundScenery || st.scenery) : st.scenery,
+        baseScenery: st.scenery || "urban",
+        tunnelRatio: st.tunnelRatio ?? null,
+        stationAroundOnly: Boolean(st.stationAroundOnly),
+        stationAroundScenery: st.stationAroundScenery || "mid_urban",
+        stationInTunnel: Boolean(st.stationInTunnel),
         triggered: false
       });
     }
@@ -229,6 +287,20 @@ export class TrainSimulator {
       doorOpenStartSec,
       doorCloseStartSec
     };
+  }
+
+  getDailyStopTiming(train, stop, gameTimeSeconds) {
+    const timing = this.getStopTiming(train, stop);
+    const currentDayStart = Math.floor(gameTimeSeconds / SECONDS_PER_DAY) * SECONDS_PER_DAY;
+    let serviceDayOffset = currentDayStart;
+    if (currentDayStart + timing.depSec < gameTimeSeconds) {
+      serviceDayOffset += SECONDS_PER_DAY;
+    }
+    const shifted = { ...timing, serviceDayOffset };
+    for (const key of ["rawArrSec", "stopSec", "approachStartSec", "depSec", "departEndSec", "doorOpenStartSec", "doorCloseStartSec"]) {
+      shifted[key] += serviceDayOffset;
+    }
+    return shifted;
   }
 
   getStopEntrySeconds(stop) {
@@ -418,7 +490,7 @@ export class TrainSimulator {
           return null;
         }
         const stop = train.stops[idx];
-        const timing = this.getStopTiming(train, stop);
+        const timing = this.getDailyStopTiming(train, stop, gameTimeSeconds);
         const remainingStops = this.isCircularTrain(train)
           ? [...train.stops.slice(idx + 1), ...train.stops.slice(0, idx)].map((s) => s.name)
           : train.stops.slice(idx + 1).map((s) => s.name);
@@ -439,6 +511,9 @@ export class TrainSimulator {
           stop,
           stopIndex: idx,
           departure: stop.departure,
+          departureDisplay: timing.depSec >= (Math.floor(gameTimeSeconds / SECONDS_PER_DAY) + 1) * SECONDS_PER_DAY
+            ? `翌日 ${stop.departure}`
+            : stop.departure,
           platform: stop.platform || "-",
           depSeconds: timing.depSec,
           entrySeconds: timing.stopSec,
@@ -565,7 +640,7 @@ export class TrainSimulator {
     if (nextIndex < 0) return null;
     const stop = train.stops[idx];
     const prevStop = this.getPreviousStop(train, idx);
-    const timing = this.getStopTiming(train, stop);
+    const timing = this.getDailyStopTiming(train, stop, gameTimeSeconds);
     if (gameTimeSeconds < timing.stopSec || gameTimeSeconds > timing.depSec) {
       return null;
     }
@@ -574,6 +649,8 @@ export class TrainSimulator {
     this.activeTrain = train;
     this.stopIndex = idx;
     this.activeLoopCount = 0;
+    this.activeServiceDayOffset = timing.serviceDayOffset;
+    this.activeServiceStartSec = parseTimeToSeconds(stop.departure);
     this.mode = "dwelling";
     this.currentSpeed = 0;
     this.earliestDepartSec = timing.depSec;
@@ -603,8 +680,7 @@ export class TrainSimulator {
     const nextIndex = this.getNextStopIndex(this.activeTrain, this.stopIndex);
     if (nextIndex < 0) return;
     const nextStop = this.activeTrain.stops[nextIndex];
-    const scheduledDep = parseTimeToSeconds(currStop.departure) +
-      (this.activeLoopCount || 0) * this.getLoopDurationSeconds(this.activeTrain);
+    const scheduledDep = this.getScheduledStopTime(this.activeTrain, this.stopIndex, "departure");
     this.earliestDepartSec = Math.max(scheduledDep, gameTimeSeconds + 15);
     this.syncEnvironmentFromStops(currStop, nextStop, prevStop);
     this.segmentPassStations = nextIndex <= this.stopIndex
@@ -626,6 +702,8 @@ export class TrainSimulator {
     this.activeDirection = null;
     this.activeTrain = null;
     this.activeLoopCount = 0;
+    this.activeServiceDayOffset = 0;
+    this.activeServiceStartSec = null;
     this.stopIndex = 0;
     this.mode = "station";
     this.currentSpeed = 0;
@@ -685,6 +763,28 @@ export class TrainSimulator {
       return 0;
     }
     return Math.min(1, Math.max(0, 1 - this.remainingDistance / this.segmentTotalDistance));
+  }
+
+  getSegmentSpeedLimitAtProgress(progress = this.getSegmentProgress()) {
+    const currStop = this.activeTrain?.stops?.[this.stopIndex];
+    let speedLimit = Number(currStop?.maxSpeed) || 100;
+    for (const station of this.segmentPassStations || []) {
+      if (station.progress <= progress + 1e-6 && Number(station.maxSpeed) > 0) {
+        speedLimit = Number(station.maxSpeed);
+      }
+    }
+    return speedLimit;
+  }
+
+  getSegmentSpeedCapWithLookahead(progress, decelRate) {
+    let speedCap = this.getSegmentSpeedLimitAtProgress(progress);
+    for (const station of this.segmentPassStations || []) {
+      if (station.progress <= progress || !(Number(station.maxSpeed) > 0) || station.maxSpeed >= speedCap) continue;
+      const distanceToLimitKm = Math.max(0, (station.progress - progress) * this.segmentTotalDistance);
+      const brakeLimitedSpeed = Math.sqrt(station.maxSpeed ** 2 + 7200 * decelRate * distanceToLimitKm);
+      speedCap = Math.min(speedCap, brakeLimitedSpeed);
+    }
+    return speedCap;
   }
 
   getStationSignboardInfo(selectedLineId, selectedDirId) {
@@ -838,6 +938,7 @@ export class TrainSimulator {
         nextScenery: scenery,
         currBaseScenery: scenery,
         nextBaseScenery: scenery,
+        currTunnelRatio: meta?.tunnelRatio ?? null,
         currStationInTunnel: inTunnel,
         nextStationInTunnel: inTunnel,
         progress: 0,
@@ -850,6 +951,8 @@ export class TrainSimulator {
     }
 
     const p = this.getSegmentProgress();
+    const traveledDistance = Math.max(0, this.segmentTotalDistance - this.remainingDistance);
+    const remainingDistance = Math.max(0, this.remainingDistance);
     const baseCurr = this.currBaseScenery || this.currentScenery;
     const baseNext = this.nextBaseScenery || this.nextScenery;
     let effectiveCurr = baseCurr;
@@ -861,18 +964,31 @@ export class TrainSimulator {
         effectiveNext = this.currStationAroundScenery;
       }
     } else if (this.mode === "running") {
-      if (this.currStationAroundOnly && p < 0.18) {
+      const useAbsoluteStationRadius = this.segmentTotalDistance >= STATION_AROUND_RADIUS_KM * 2;
+      const nearCurrentStation = useAbsoluteStationRadius
+        ? traveledDistance <= STATION_AROUND_RADIUS_KM
+        : p < SHORT_SEGMENT_AROUND_RATIO;
+      const nearNextStation = useAbsoluteStationRadius
+        ? remainingDistance <= STATION_AROUND_RADIUS_KM
+        : p > 1 - SHORT_SEGMENT_AROUND_RATIO;
+      if (this.currStationAroundOnly && nearCurrentStation) {
         effectiveCurr = this.currStationAroundScenery;
         effectiveNext = baseCurr;
-      } else if (this.nextStationAroundOnly && p > 0.82) {
+      } else if (this.nextStationAroundOnly && nearNextStation) {
         effectiveCurr = baseCurr;
         effectiveNext = this.nextStationAroundScenery;
       }
     }
 
     const currStop = this.activeTrain?.stops?.[this.stopIndex];
+    const currFound = currStop ? this.findStationMeta(currStop.name, currStop.lineId, currStop.lineName) : null;
+    const currTunnelRatio = currStop?.tunnelRatio ?? currFound?.meta?.tunnelRatio ?? null;
     const activeLineName = currStop?.lineName || this.activeLine?.name || "";
-    const traveledDistance = Math.max(0, this.segmentTotalDistance - this.remainingDistance);
+    const passingStation = this.segmentPassStations?.find((station) => station.name === this.currentPassingStationName);
+    const nearbyAroundOnlyPass = (this.segmentPassStations || []).find((station) =>
+      station.stationAroundOnly &&
+      Math.abs(traveledDistance - station.progress * this.segmentTotalDistance) <= STATION_AROUND_RADIUS_KM
+    );
 
     return {
       mode: this.mode,
@@ -881,6 +997,7 @@ export class TrainSimulator {
       nextScenery: effectiveNext,
       currBaseScenery: baseCurr,
       nextBaseScenery: baseNext,
+      currTunnelRatio,
       currStationAroundOnly: this.currStationAroundOnly,
       currStationAroundScenery: this.currStationAroundScenery,
       nextStationAroundOnly: this.nextStationAroundOnly,
@@ -894,6 +1011,8 @@ export class TrainSimulator {
       electrified: this.electrified,
       passingStation: this.currentPassingStationName,
       passingStationRomaji: this.currentPassingStationName ? getStationRomaji(this.currentPassingStationName) : "",
+      passingStationScenery: nearbyAroundOnlyPass?.stationAroundScenery || passingStation?.scenery || null,
+      passingStations: this.segmentPassStations || [],
       activeLineColor: getLineThemeColor(activeLineName)
     };
   }
@@ -940,13 +1059,18 @@ export class TrainSimulator {
       remainingDt -= dt;
       simClock += dt;
       const remTimeSec = Math.max(1, arrSec - simClock);
-      const cruiseSpeed = this.computeScheduledCruiseSpeed(
+      const segmentProgress = this.getSegmentProgress();
+      const currentSpeedLimit = this.getSegmentSpeedLimitAtProgress(segmentProgress);
+      const scheduledCruiseSpeed = this.computeScheduledCruiseSpeed(
         this.remainingDistance,
         remTimeSec,
-        maxSpeed,
+        currentSpeedLimit,
         accelRate,
         decelRate
       );
+      const profileSpeedCap = this.getSegmentSpeedCapWithLookahead(segmentProgress, decelRate);
+      const cruiseSpeed = Math.min(scheduledCruiseSpeed, profileSpeedCap);
+      const enforcingRestriction = profileSpeedCap < scheduledCruiseSpeed || this.currentSpeed > currentSpeedLimit;
       const brakeDistanceKm = (this.currentSpeed * this.currentSpeed) / (7200 * decelRate);
       if (this.remainingDistance <= brakeDistanceKm + 0.008) {
         const minApproachSpeed = simClock >= arrSec ? 15 : 8;
@@ -954,7 +1078,8 @@ export class TrainSimulator {
       } else if (this.currentSpeed < cruiseSpeed) {
         this.currentSpeed = Math.min(cruiseSpeed, this.currentSpeed + accelRate * dt);
       } else {
-        this.currentSpeed = Math.max(cruiseSpeed, this.currentSpeed - decelRate * 0.5 * dt);
+        const brakingRate = enforcingRestriction ? decelRate : decelRate * 0.5;
+        this.currentSpeed = Math.max(cruiseSpeed, this.currentSpeed - brakingRate * dt);
       }
       const movedKm = (this.currentSpeed / 3600) * dt;
       this.remainingDistance = Math.max(0, this.remainingDistance - movedKm);
@@ -962,8 +1087,9 @@ export class TrainSimulator {
     const p = this.getSegmentProgress();
     let passedEvent = null;
     this.currentPassingStationName = null;
+    const traveledKm = p * this.segmentTotalDistance;
     for (const ps of this.segmentPassStations) {
-      if (Math.abs(p - ps.progress) < 0.05) {
+      if (Math.abs(traveledKm - ps.progress * this.segmentTotalDistance) <= PASSING_STATION_DISPLAY_RADIUS_KM) {
         this.currentPassingStationName = ps.name;
       }
       if (!ps.triggered && p >= ps.progress) {
@@ -984,6 +1110,7 @@ export class TrainSimulator {
       this.currentPassingStationName = null;
       const afterStop = this.getNextStop(this.activeTrain, this.stopIndex);
       this.syncEnvironmentFromStops(nextStop, afterStop, currStop);
+      const arrivalProfile = this.getVehicleConditionProfile(this.activeTrain, nextStop);
       const isTerminal = !this.isCircularTrain(this.activeTrain) && this.stopIndex >= this.activeTrain.stops.length - 1;
       if (isTerminal) {
         const finishedTrain = this.activeTrain;
@@ -991,13 +1118,17 @@ export class TrainSimulator {
         return {
           type: "terminal",
           station: nextStop,
-          train: finishedTrain
+          train: finishedTrain,
+          vehicleType: arrivalProfile.vehicleType,
+          fulfillmentBonus: arrivalProfile.stationFulfillmentBonus
         };
       }
       this.mode = "arrived_choice";
       return {
         type: "arrive",
-        station: nextStop
+        station: nextStop,
+        vehicleType: arrivalProfile.vehicleType,
+        fulfillmentBonus: arrivalProfile.stationFulfillmentBonus
       };
     }
     return passedEvent;
@@ -1016,7 +1147,9 @@ export class TrainSimulator {
     }
     const currStop = this.activeTrain.stops[this.stopIndex];
     const nextStop = this.getNextStop(this.activeTrain, this.stopIndex);
-    const maxSpeed = currStop.maxSpeed || 100;
+    const maxSpeed = this.mode === "running"
+      ? this.getSegmentSpeedLimitAtProgress()
+      : (currStop.maxSpeed || 100);
     let displayLineName = currStop.lineName || this.activeLine.name;
     if ((this.mode === "dwelling" || this.mode === "arrived_choice") && nextStop && nextStop.lineName && nextStop.lineName !== displayLineName) {
       displayLineName = nextStop.lineName;

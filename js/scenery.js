@@ -8,7 +8,9 @@ const TUNNEL_THEMES = new Set([
   "hillside_suburban_tunnel",
   "rural_mountain_tunnel",
   "rural_tunnel",
-  "shinkansen_tunnel"
+  "shinkansen_tunnel",
+  "shinkansen_rural_tunnel",
+  "shinkansen_alpine_tunnel"
 ]);
 const MULTI_TUNNEL_THEMES = new Set([
   "hillside_urban_tunnel",
@@ -21,18 +23,24 @@ const MOUNTAIN_STYLE_TUNNELS = new Set([
   "hillside_suburban_tunnel",
   "rural_mountain_tunnel",
   "rural_tunnel",
-  "shinkansen_tunnel"
+  "shinkansen_tunnel",
+  "shinkansen_rural_tunnel",
+  "shinkansen_alpine_tunnel"
 ]);
 const DYNAMIC_OUTDOOR_THEMES = new Set([
   "rural_mountain",
   "rural_tunnel",
   "rural_mountain_tunnel",
   "shinkansen_rural_mountain",
-  "shinkansen_tunnel"
+  "shinkansen_tunnel",
+  "shinkansen_rural_tunnel"
 ]);
 const SHINKANSEN_ELEVATED_THEMES = new Set([
   "shinkansen_rural_mountain",
-  "shinkansen_tunnel"
+  "shinkansen_tunnel",
+  "shinkansen_rural_suburban",
+  "shinkansen_rural_tunnel",
+  "shinkansen_alpine_tunnel"
 ]);
 const CONVENTIONAL_ELEVATED_THEMES = new Set([
   "elevated_urban",
@@ -69,14 +77,20 @@ const POLE_TOTAL_SPAN = POLE_SPAN_WIDTH * POLE_COUNT;
 const TUNNEL_UNIT_SPAN = 160;
 const TUNNEL_UNIT_COUNT = 8;
 const TUNNEL_TOTAL_SPAN = TUNNEL_UNIT_SPAN * TUNNEL_UNIT_COUNT;
-const PLATFORM_VISIBLE_DISTANCE_KM = 0.28;
-
-// 架線柱・電灯の移動速度 (baseVelocity * 1.4 = speed * 0.42 * 1.4 * dt) と
-// 実際の走行距離 (speed / 3600 * dt) の厳密な比率 (px / km)
-const PX_PER_KM = 0.42 * 1.4 * 3600;
-const SLOPE_WIDTH_PX = 360;
-const SLOPE_WIDTH_KM = SLOPE_WIDTH_PX / PX_PER_KM;
+// 遠景の走行距離スケール。近景の設備は視差分だけ追加で速く流す。
+const WORLD_SCROLL_MULTIPLIER = 2.8;
+const TRACKSIDE_SCROLL_MULTIPLIER = 1.5;
+const RIDGE_SCROLL_MULTIPLIER = 0.25;
+const FAR_SCROLL_MULTIPLIER = 0.45;
+const NEAR_SCROLL_MULTIPLIER = 0.7;
+const BASE_SCROLL_PX_PER_KMH = 0.42;
+const PX_PER_KM = BASE_SCROLL_PX_PER_KMH * WORLD_SCROLL_MULTIPLIER * 3600;
+const TRACKSIDE_PX_PER_KM = PX_PER_KM * TRACKSIDE_SCROLL_MULTIPLIER;
+const TUNNEL_PX_PER_KM = TRACKSIDE_PX_PER_KM;
+const SLOPE_WIDTH_PX = 520;
+const SLOPE_WIDTH_KM = SLOPE_WIDTH_PX / TRACKSIDE_PX_PER_KM;
 const PIER_SPACING_PX = 160;
+const WALL_WIDTH_PX = 160;
 
 export class Scenery {
   constructor() {
@@ -106,6 +120,7 @@ export class Scenery {
     this.tunnelPillars = [];
     this.viaductDeck = null;
     this.viaductPiers = [];
+    this.viaductWalls = [];
     this.slopeUpEl = null;
     this.slopeDownEl = null;
     this.initializedTheme = false;
@@ -151,7 +166,8 @@ export class Scenery {
       theme === "rural_tunnel" ||
       theme === "rural_mountain_tunnel" ||
       theme === "shinkansen_rural_mountain" ||
-      theme === "shinkansen_tunnel"
+      theme === "shinkansen_tunnel" ||
+      theme === "shinkansen_rural_tunnel"
     ) {
       return "rural";
     }
@@ -160,29 +176,221 @@ export class Scenery {
 
   getDynamicOutdoorTheme(theme, progress = 0) {
     const p = Number.isFinite(progress) ? progress : 0;
+
+    // 田園・山間：田園 → 山間 → 谷間の田園 → 山間 → 麓の田園 と移り変わる
     if (theme === "rural_mountain" || theme === "shinkansen_rural_mountain") {
-      return p < 0.48 ? "rural" : "alpine";
+      if (p < 0.25) return "rural";
+      if (p < 0.50) return "alpine";
+      if (p < 0.70) return "rural";
+      if (p < 0.90) return "alpine";
+      return "rural";
     }
-    if (theme === "rural_mountain_tunnel" || theme === "shinkansen_tunnel") {
-      return p < 0.36 ? "rural" : "alpine";
+
+    // 田園・山間・トンネル：トンネル合間の明かり区間で山間と田園が交互に現れる
+    if (
+      theme === "rural_mountain_tunnel" ||
+      theme === "shinkansen_tunnel" ||
+      theme === "shinkansen_rural_tunnel"
+    ) {
+      if (p < 0.24) return "rural";
+      if (p < 0.48) return "alpine";
+      if (p < 0.66) return "rural";
+      if (p < 0.88) return "alpine";
+      return "rural";
     }
+
+    // 田園・トンネル：基本は田園で、中盤のトンネル周辺のみ山間になる
     if (theme === "rural_tunnel") {
-      return (p >= 0.35 && p <= 0.84) ? "alpine" : "rural";
+      return (p >= 0.32 && p <= 0.74) ? "alpine" : "rural";
     }
+
+    if (theme === "shinkansen_alpine_tunnel") return "alpine";
+    if (theme === "shinkansen_rural_suburban") return "rural_suburban";
     return this.getOutdoorBaseTheme(theme);
   }
 
-  getTunnelIntervals(theme) {
-    if (theme === "rural_mountain_tunnel" || theme === "shinkansen_tunnel") {
-      return RURAL_MOUNTAIN_TUNNEL_INTERVALS;
+  hasValidTunnelRatio(tunnelRatio) {
+    return (
+      tunnelRatio !== null &&
+      tunnelRatio !== undefined &&
+      tunnelRatio !== "" &&
+      Number.isFinite(Number(tunnelRatio))
+    );
+  }
+
+  buildAlternatingBaseIntervals(theme, segmentKm = null) {
+    let splitCount = 3;
+    if (Number.isFinite(segmentKm) && segmentKm > 0) {
+      if (segmentKm < 1.2) splitCount = 2;
+      else if (segmentKm < 2.8) splitCount = 3;
+      else if (segmentKm < 5.5) splitCount = 4;
+      else splitCount = 5;
     }
+
+    // 後半に向けて山深くなるテーマ
+    if (
+      theme === "rural_mountain_tunnel" ||
+      theme === "shinkansen_tunnel" ||
+      theme === "shinkansen_rural_tunnel"
+    ) {
+      if (splitCount === 2) {
+        return [
+          { enterStart: 0.30, exitStart: 0.54 },
+          { enterStart: 0.66, exitStart: 0.90 }
+        ];
+      }
+      if (splitCount === 4) {
+        return [
+          { enterStart: 0.20, exitStart: 0.33 },
+          { enterStart: 0.41, exitStart: 0.54 },
+          { enterStart: 0.62, exitStart: 0.76 },
+          { enterStart: 0.83, exitStart: 0.95 }
+        ];
+      }
+      if (splitCount === 5) {
+        return [
+          { enterStart: 0.16, exitStart: 0.27 },
+          { enterStart: 0.34, exitStart: 0.45 },
+          { enterStart: 0.52, exitStart: 0.63 },
+          { enterStart: 0.70, exitStart: 0.81 },
+          { enterStart: 0.87, exitStart: 0.96 }
+        ];
+      }
+      return [
+        { enterStart: 0.26, exitStart: 0.42 },
+        { enterStart: 0.52, exitStart: 0.68 },
+        { enterStart: 0.77, exitStart: 0.92 }
+      ];
+    }
+
+    // 中盤中心に山を越えるテーマ
     if (theme === "rural_tunnel") {
-      return RURAL_TUNNEL_INTERVALS;
+      if (splitCount === 2) {
+        return [
+          { enterStart: 0.22, exitStart: 0.44 },
+          { enterStart: 0.56, exitStart: 0.78 }
+        ];
+      }
+      if (splitCount === 4) {
+        return [
+          { enterStart: 0.15, exitStart: 0.27 },
+          { enterStart: 0.36, exitStart: 0.49 },
+          { enterStart: 0.58, exitStart: 0.71 },
+          { enterStart: 0.80, exitStart: 0.91 }
+        ];
+      }
+      if (splitCount === 5) {
+        return [
+          { enterStart: 0.12, exitStart: 0.23 },
+          { enterStart: 0.30, exitStart: 0.41 },
+          { enterStart: 0.48, exitStart: 0.59 },
+          { enterStart: 0.66, exitStart: 0.77 },
+          { enterStart: 0.83, exitStart: 0.93 }
+        ];
+      }
+      return [
+        { enterStart: 0.18, exitStart: 0.33 },
+        { enterStart: 0.44, exitStart: 0.60 },
+        { enterStart: 0.70, exitStart: 0.85 }
+      ];
     }
-    if (MULTI_TUNNEL_THEMES.has(theme)) {
-      return MULTI_TUNNEL_INTERVALS;
+
+    // 標準・都市・丘陵・山岳テーマ（区間全体で均等に交互配置）
+    if (splitCount === 2) {
+      return [
+        { enterStart: 0.15, exitStart: 0.42 },
+        { enterStart: 0.58, exitStart: 0.85 }
+      ];
     }
-    return SINGLE_TUNNEL_INTERVALS;
+    if (splitCount === 4) {
+      return [
+        { enterStart: 0.10, exitStart: 0.22 },
+        { enterStart: 0.34, exitStart: 0.47 },
+        { enterStart: 0.59, exitStart: 0.72 },
+        { enterStart: 0.82, exitStart: 0.93 }
+      ];
+    }
+    if (splitCount === 5) {
+      return [
+        { enterStart: 0.08, exitStart: 0.19 },
+        { enterStart: 0.27, exitStart: 0.38 },
+        { enterStart: 0.46, exitStart: 0.57 },
+        { enterStart: 0.65, exitStart: 0.76 },
+        { enterStart: 0.83, exitStart: 0.93 }
+      ];
+    }
+    return [
+      { enterStart: 0.12, exitStart: 0.28 },
+      { enterStart: 0.43, exitStart: 0.60 },
+      { enterStart: 0.74, exitStart: 0.89 }
+    ];
+  }
+
+  getTunnelIntervals(theme, tunnelRatio = null, segmentKm = null) {
+    const baseIntervals = this.buildAlternatingBaseIntervals(theme, segmentKm);
+
+    if (!this.hasValidTunnelRatio(tunnelRatio)) {
+      return this.isTunnelTheme(theme) ? baseIntervals : [];
+    }
+
+    const ratio = Math.max(0, Math.min(100, Number(tunnelRatio))) / 100;
+    if (ratio <= 0) return [];
+    if (ratio >= 1) return [{ enterStart: 0, exitStart: 1 }];
+
+    // 80%以上は交互分割せず、合計割合そのままの長さの1本トンネルにする
+    if (ratio >= 0.8) {
+      const first = baseIntervals[0];
+      const last = baseIntervals[baseIntervals.length - 1];
+      const origCenter = (first.enterStart + last.exitStart) * 0.5;
+      let enterStart = origCenter - ratio * 0.5;
+      let exitStart = origCenter + ratio * 0.5;
+      if (enterStart < 0) {
+        exitStart -= enterStart;
+        enterStart = 0;
+      }
+      if (exitStart > 1) {
+        enterStart -= exitStart - 1;
+        exitStart = 1;
+      }
+      return [{
+        enterStart: Math.max(0, enterStart),
+        exitStart: Math.min(1, exitStart)
+      }];
+    }
+
+    // 80%未満はトンネル合計=ratio、明かり風景合計=(1-ratio)になるよう厳密に比例配分する
+    const origTunnelTotal = baseIntervals.reduce(
+      (sum, iv) => sum + Math.max(0, iv.exitStart - iv.enterStart),
+      0
+    );
+    const origOpenTotal = Math.max(0, 1 - origTunnelTotal);
+    if (origTunnelTotal <= 0 || origOpenTotal <= 0) {
+      return [{ enterStart: 0, exitStart: ratio }];
+    }
+
+    const tunnelScale = ratio / origTunnelTotal;
+    const openScale = (1 - ratio) / origOpenTotal;
+    const result = [];
+    let cursor = 0;
+
+    for (let i = 0; i < baseIntervals.length; i++) {
+      const iv = baseIntervals[i];
+      const prevEnd = i === 0 ? 0 : baseIntervals[i - 1].exitStart;
+      const openBefore = Math.max(0, iv.enterStart - prevEnd) * openScale;
+      const tunnelLen = Math.max(0, iv.exitStart - iv.enterStart) * tunnelScale;
+
+      const enterStart = cursor + openBefore;
+      const exitStart = enterStart + tunnelLen;
+      if (exitStart > enterStart) {
+        result.push({
+          enterStart,
+          exitStart
+        });
+      }
+      cursor = exitStart;
+    }
+
+    return result;
   }
 
   applyItemTheme(el, baseClass, theme, index = 0) {
@@ -250,14 +458,17 @@ export class Scenery {
   createSlopeSvg(direction, isShinkansen) {
     const svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
+    const slopeHeight = isShinkansen ? 84 : 76;
+    const trackTopY = slopeHeight - 26;
     svg.setAttribute("class", "viaduct-slope-svg");
-    svg.setAttribute("viewBox", "0 0 360 64");
+    svg.setAttribute("viewBox", `0 0 360 ${slopeHeight}`);
     svg.setAttribute("preserveAspectRatio", "none");
 
-    const deckTopHigh = isShinkansen ? 8 : 16;
-    const deckTopLow = 38;
-    const deckBottomHigh = 38;
-    const deckBottomLow = 64;
+    // 高架側の上端を側壁の上端へ、地上側を線路面へ接続する。
+    const deckTopHigh = 0;
+    const deckTopLow = trackTopY;
+    const deckBottomHigh = trackTopY;
+    const deckBottomLow = slopeHeight;
 
     const x0 = 0;
     const x1 = 360;
@@ -365,11 +576,21 @@ export class Scenery {
       this.viaductDeck.className = "viaduct-deck-segment";
       this.viaductLayer.appendChild(this.viaductDeck);
 
+      this.viaductDeck2 = document.createElement("div");
+      this.viaductDeck2.className = "viaduct-deck-segment hidden";
+      this.viaductLayer.appendChild(this.viaductDeck2);
+
       for (let i = 0; i < 8; i++) {
         const pier = document.createElement("div");
         pier.className = "viaduct-pier";
         this.viaductLayer.appendChild(pier);
         this.viaductPiers.push({ el: pier, basePos: i * PIER_SPACING_PX });
+      }
+      for (let i = 0; i < 10; i++) {
+        const wall = document.createElement("div");
+        wall.className = "viaduct-side-wall";
+        this.viaductLayer.appendChild(wall);
+        this.viaductWalls.push({ el: wall, basePos: i * WALL_WIDTH_PX });
       }
 
       this.slopeUpEl = document.createElement("div");
@@ -407,6 +628,209 @@ export class Scenery {
       this.tunnelLights.push({ el: light, basePos: basePos + 55 });
     }
     this.root.appendChild(this.tunnelOverlay);
+
+    const existingStyle = document.getElementById("scenery-smooth-transitions");
+    if (existingStyle) existingStyle.remove();
+
+    const style = document.createElement("style");
+    style.id = "scenery-smooth-transitions";
+    style.textContent = `
+      #scenery {
+        --platform-deck-height: 42px;
+        --platform-roof-top: 26px;
+        --platform-roof-height: 14px;
+      }
+      @media (max-width: 640px) {
+        #scenery {
+          --platform-deck-height: 40px;
+        }
+      }
+      #scenery #ridge-layer,
+      #scenery #far-layer,
+      #scenery #near-layer,
+      #scenery #sea-layer,
+      #scenery #poles,
+      #scenery #catenary-system {
+        transition: transform 0.65s ease-out, bottom 0.65s ease-out, filter 0.5s ease-out, opacity 0.5s ease-out;
+      }
+      #scenery .tunnel-overlay {
+        transition: box-shadow 0.35s ease-out;
+      }
+
+      /* 1. 奥行き（z-index）の統一 */
+      #scenery #sea-layer,
+      #scenery #ridge-layer {
+        z-index: 1 !important;
+      }
+      #scenery #far-layer,
+      #scenery #near-layer {
+        z-index: 2 !important;
+      }
+      #scenery .tunnel-overlay {
+        z-index: 3 !important;
+      }
+      #scenery #catenary-system,
+      #scenery.has-viaduct #catenary-system {
+        z-index: auto !important;
+      }
+      #scenery #catenary-spans {
+        z-index: 4 !important;
+      }
+      #scenery #poles {
+        z-index: 5 !important;
+      }
+      #scenery #viaduct-layer,
+      #scenery .track-bed {
+        z-index: 6 !important;
+      }
+      #scenery #station-train-layer {
+        z-index: 7 !important;
+      }
+      #scenery #pass-effect-layer,
+      #scenery #station-platform {
+        z-index: 8 !important;
+      }
+      #scenery #station-signboard {
+        z-index: 20 !important;
+      }
+
+      /* 2. 停車駅ホームの配置（下端は画面一番下、上端は列車のドア下限、屋根中央はトロリ線） */
+      #scenery #station-platform,
+      #scenery.is-elevated #station-platform,
+      #scenery.is-shinkansen-elevated #station-platform {
+        top: 0 !important;
+        bottom: 0 !important;
+        height: 100% !important;
+        overflow: visible !important;
+      }
+      #scenery #station-platform .platform-deck {
+        top: auto !important;
+        bottom: 0 !important;
+        height: var(--platform-deck-height) !important;
+      }
+      #scenery #station-platform .platform-roof {
+        top: var(--platform-roof-top) !important;
+        bottom: auto !important;
+        height: var(--platform-roof-height) !important;
+      }
+      #scenery #station-platform .platform-pillars {
+        top: calc(var(--platform-roof-top) + var(--platform-roof-height)) !important;
+        bottom: var(--platform-deck-height) !important;
+        height: auto !important;
+      }
+
+      /* 3. 通過駅ホームの配置 */
+      #scenery #pass-effect-layer,
+      #scenery.is-elevated #pass-effect-layer,
+      #scenery.is-shinkansen-elevated #pass-effect-layer,
+      #scenery .pass-station-unit {
+        top: 0 !important;
+        bottom: 0 !important;
+        height: 100% !important;
+        overflow: visible !important;
+      }
+      #scenery .pass-platform-roof {
+        top: calc(var(--platform-roof-top) + 1px) !important;
+        bottom: auto !important;
+        height: 12px !important;
+      }
+      #scenery .pass-platform-pillar {
+        top: calc(var(--platform-roof-top) + 13px) !important;
+        bottom: 26px !important;
+        height: auto !important;
+      }
+      #scenery .pass-signboard {
+        top: calc(var(--platform-roof-top) + 18px) !important;
+        left: 55px !important;
+        bottom: auto !important;
+        overflow: visible !important;
+      }
+      #scenery .pass-signboard::before,
+      #scenery .pass-signboard::after {
+        content: "";
+        position: absolute;
+        top: -8px;
+        width: 3px;
+        height: 8px;
+        background-color: #4a4640;
+      }
+      #scenery .pass-signboard::before {
+        left: 24px;
+      }
+      #scenery .pass-signboard::after {
+        right: 24px;
+      }
+
+      /* 4. トンネル内でも電化区間なら架線・架線柱をトンネルより前に表示し、明かり区間の高架橋も維持 */
+      #scenery.is-in-tunnel #viaduct-layer:not(.hidden) {
+        visibility: visible !important;
+      }
+      #scenery.is-in-tunnel #catenary-system:not(.hidden),
+      #scenery.is-in-tunnel #poles {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+      /* 高架橋の桁の目地線・側壁の縦縞サイズを固定し、幅変化時の点滅・高速移動を防ぐ */
+      #scenery .viaduct-deck-segment::before {
+        background-size: 60px 100% !important;
+      }
+      #scenery .viaduct-deck-segment.is-shinkansen::before {
+        background-size: 48px 100% !important;
+      }
+      #scenery .viaduct-side-wall {
+        width: 160px !important;
+        background-size: 31px 100% !important;
+      }
+      #scenery .viaduct-side-wall.is-shinkansen {
+        width: 160px !important;
+        background-size: 34px 100% !important;
+      }
+    `;
+    document.head.appendChild(style);
+    this.syncPlatformRoofHeight();
+    this.syncPlatformDeckHeight();
+    this.isFullyInsideTunnel = false;
+  }
+
+  syncPlatformRoofHeight() {
+    if (!this.root || !this.catenarySpans?.length) return;
+    const sampleSvg = this.catenarySpans[0].el;
+    const sceneryRect = this.root.getBoundingClientRect();
+    const svgRect = sampleSvg.getBoundingClientRect();
+
+    if (sceneryRect.height <= 0 || svgRect.height <= 0) return;
+
+    // トロリ線（viewBox y=33/60）の画面上端からの位置に、屋根（高さ14px）の中心を合わせる
+    const trolleyFromTop = (svgRect.top - sceneryRect.top) + svgRect.height * (33 / 60);
+    const roofHeight = 14;
+    const targetTop = Math.max(4, Math.round(trolleyFromTop - roofHeight * 0.5));
+
+    if (this.lastPlatformRoofTop !== targetTop) {
+      this.lastPlatformRoofTop = targetTop;
+      this.root.style.setProperty("--platform-roof-top", `${targetTop}px`);
+    }
+  }
+
+  syncPlatformDeckHeight() {
+    if (!this.root || !this.stationTrain || !this.stationTrainLayer) return;
+    if (this.stationTrainLayer.classList.contains("hidden")) return;
+
+    const sceneryRect = this.root.getBoundingClientRect();
+    if (sceneryRect.height <= 0) return;
+
+    const doorEl = this.stationTrain.querySelector(".train-door");
+    if (!doorEl) return;
+
+    const doorRect = doorEl.getBoundingClientRect();
+    if (doorRect.height <= 0) return;
+
+    // 画面一番下（sceneryRect.bottom）から列車ドア下端（doorRect.bottom）までの高さをホーム床面にする
+    const targetDeckHeight = Math.max(20, Math.round(sceneryRect.bottom - doorRect.bottom));
+    if (this.lastPlatformDeckHeight !== targetDeckHeight) {
+      this.lastPlatformDeckHeight = targetDeckHeight;
+      this.root.style.setProperty("--platform-deck-height", `${targetDeckHeight}px`);
+    }
   }
 
   triggerPassStationEffect(stationName, stationRomaji = "", lineColor = "#6b8e78") {
@@ -450,10 +874,14 @@ export class Scenery {
     if (this.trainDestLed) {
       this.trainDestLed.textContent = stationTrain.trainType || "普通";
     }
+
+    this.syncPlatformDeckHeight();
   }
 
   updatePlatform(env) {
     if (!this.stationPlatform) return;
+    this.syncPlatformRoofHeight();
+    this.syncPlatformDeckHeight();
     const frameWidth = this.root.clientWidth || 800;
 
     if (env.mode === "station" || env.mode === "dwelling" || env.mode === "arrived_choice") {
@@ -465,18 +893,17 @@ export class Scenery {
     if (env.mode === "running") {
       const rem = env.remainingDistance ?? Infinity;
       const trav = env.traveledDistance ?? Infinity;
+      const visibleDistanceKm = frameWidth / TRACKSIDE_PX_PER_KM;
 
-      if (rem <= PLATFORM_VISIBLE_DISTANCE_KM && rem <= trav) {
-        const ratio = Math.max(0, Math.min(1, rem / PLATFORM_VISIBLE_DISTANCE_KM));
-        const x = ratio * frameWidth;
+      if (rem <= visibleDistanceKm && rem <= trav) {
+        const x = Math.max(0, Math.min(frameWidth, rem * TRACKSIDE_PX_PER_KM));
         this.stationPlatform.classList.remove("hidden");
         this.stationPlatform.style.transform = `translate3d(${x}px, 0, 0px)`;
         return;
       }
 
-      if (trav <= PLATFORM_VISIBLE_DISTANCE_KM) {
-        const ratio = Math.max(0, Math.min(1, trav / PLATFORM_VISIBLE_DISTANCE_KM));
-        const x = -ratio * frameWidth;
+      if (trav <= visibleDistanceKm) {
+        const x = -Math.max(0, Math.min(frameWidth, trav * TRACKSIDE_PX_PER_KM));
         this.stationPlatform.classList.remove("hidden");
         this.stationPlatform.style.transform = `translate3d(${x}px, 0, 0px)`;
         return;
@@ -506,19 +933,278 @@ export class Scenery {
 
   /**
    * 地上⇔高架の切り替わりスロープと高架橋の描画
-   * 空間スケール (PX_PER_KM) でスクロールさせることで、架線柱・電灯と速度を完全一致させる
+   * 近景用空間スケール (TRACKSIDE_PX_PER_KM) でスロープと高架構造を一緒に動かす
    */
+  getStationAroundTheme(stationObj) {
+    if (!stationObj || !stationObj.stationAroundOnly) return null;
+    return stationObj.stationAroundScenery || stationObj.scenery || null;
+  }
+
+  resolveOutdoorThemeAtKm(env, targetKm, totalKm, isSpawn = false) {
+    const passStations = env.passingStations || [];
+    const startAroundTheme = env.currStationAroundOnly
+      ? (env.currStationAroundScenery || env.currScenery)
+      : null;
+    const endAroundTheme = env.nextStationAroundOnly
+      ? (env.nextStationAroundScenery || env.nextScenery)
+      : null;
+    const runningBaseTheme = env.currBaseScenery || env.currScenery;
+
+    if (env.mode !== "running") {
+      return this.getDynamicOutdoorTheme(startAroundTheme || env.currScenery, 0);
+    }
+
+    if (!isSpawn && env.passingStationScenery) {
+      return this.getDynamicOutdoorTheme(env.passingStationScenery, 0);
+    }
+
+    const frameWidth = this.root?.clientWidth || 800;
+    const viewportKm = frameWidth / TRACKSIDE_PX_PER_KM;
+
+    // 1. 出発駅の「駅周辺のみ」範囲
+    const departSpanKm = Math.min(totalKm * 0.28, viewportKm + 0.03);
+    if (startAroundTheme && targetKm <= departSpanKm) {
+      return this.getDynamicOutdoorTheme(startAroundTheme, 0);
+    }
+
+    // 2. 通過駅の「駅周辺のみ」範囲
+    for (const ps of passStations) {
+      const psAround = this.getStationAroundTheme(ps);
+      if (!psAround) continue;
+      const psKm = ps.progress * totalKm;
+      const halfSpanKm = Math.min(0.45, Math.max(0.28, totalKm * 0.14));
+      if (Math.abs(targetKm - psKm) <= halfSpanKm) {
+        return this.getDynamicOutdoorTheme(psAround, 0);
+      }
+    }
+
+    // 3. 到着駅の「駅周辺のみ」範囲
+    const arriveSpanKm = Math.min(totalKm * 0.28, viewportKm + 0.04);
+    if (endAroundTheme && totalKm - targetKm <= arriveSpanKm) {
+      return this.getDynamicOutdoorTheme(endAroundTheme, 0);
+    }
+
+    // 4. 上記以外の区間本体（通過駅ごとの区間風景を含む）
+    let activeTheme = runningBaseTheme;
+    let subStartKm = 0;
+    let subEndKm = passStations.length > 0 ? passStations[0].progress * totalKm : totalKm;
+
+    for (let i = 0; i < passStations.length; i++) {
+      const psKm = passStations[i].progress * totalKm;
+      if (targetKm < psKm) break;
+      subStartKm = psKm;
+      subEndKm = i + 1 < passStations.length ? passStations[i + 1].progress * totalKm : totalKm;
+      activeTheme = passStations[i].baseScenery || passStations[i].scenery || activeTheme;
+    }
+
+    const localP =
+      subEndKm > subStartKm
+        ? Math.max(0, Math.min(1, (targetKm - subStartKm) / (subEndKm - subStartKm)))
+        : (env.progress ?? 0);
+
+    if (DYNAMIC_OUTDOOR_THEMES.has(activeTheme)) {
+      return this.getDynamicOutdoorTheme(activeTheme, localP);
+    }
+
+    const currOutdoor = this.getDynamicOutdoorTheme(activeTheme, localP);
+    if (passStations.length === 0 && !endAroundTheme) {
+      const nextOutdoor = this.getDynamicOutdoorTheme(env.nextBaseScenery || env.nextScenery, 0);
+      return localP >= 0.45 ? nextOutdoor : currOutdoor;
+    }
+    return currOutdoor;
+  }
+
+  /**
+   * 地上⇔高架の切り替わりスロープと高架橋の描画
+   * 近景用空間スケール (TRACKSIDE_PX_PER_KM) でスロープと高架構造を一緒に動かす
+   */
+  getSegmentTunnelIntervalsKm(env, totalKm, frameWidth = 800) {
+    const baseCurrTheme = env.currBaseScenery || env.currScenery;
+    const hasCurrRatio = this.hasValidTunnelRatio(env.currTunnelRatio);
+    const segHasTunnel = hasCurrRatio
+      ? Number(env.currTunnelRatio) > 0
+      : this.isTunnelTheme(baseCurrTheme);
+
+    const passStations = env.passingStations || [];
+    const intervals = [];
+    const firstSegmentEnd = passStations.length > 0 ? Math.max(0, passStations[0].progress) : 1;
+
+    if (segHasTunnel && firstSegmentEnd > 0) {
+      const firstSegmentKm = totalKm * firstSegmentEnd;
+      const baseIntervals = this.getTunnelIntervals(baseCurrTheme, env.currTunnelRatio, firstSegmentKm);
+      baseIntervals.forEach((interval, index) => {
+        const enterStart = interval.enterStart * firstSegmentEnd;
+        const exitStart = interval.exitStart * firstSegmentEnd;
+        intervals.push({
+          enterStart,
+          exitStart,
+          hasCustomRatio: hasCurrRatio,
+          continuousFromStart: index === 0 && Boolean(env.currStationInTunnel),
+          continuousToEnd: passStations.length === 0 && index === baseIntervals.length - 1 && Boolean(env.nextStationInTunnel)
+        });
+      });
+    }
+
+    passStations.forEach((station, idx) => {
+      const theme = station.baseScenery || station.scenery;
+      const isLastPass = idx === passStations.length - 1;
+      if (station.stationInTunnel) {
+        const radius = Math.min(0.5, totalKm * 0.25) / totalKm;
+        intervals.push({
+          enterStart: Math.max(0, station.progress - radius),
+          exitStart: Math.min(1, station.progress + radius),
+          hasCustomRatio: false,
+          continuousFromStart: false,
+          continuousToEnd: false
+        });
+      }
+      const stationHasRatio = this.hasValidTunnelRatio(station.tunnelRatio);
+      const stationHasTunnel = stationHasRatio
+        ? Number(station.tunnelRatio) > 0
+        : this.isTunnelTheme(theme);
+      if (!stationHasTunnel) return;
+
+      const stationSpan = Math.max(0, station.nextProgress - station.progress);
+      if (stationSpan <= 0) return;
+
+      const passIntervals = this.getTunnelIntervals(theme, station.tunnelRatio, totalKm * stationSpan);
+      passIntervals.forEach((interval, intervalIdx) => {
+        intervals.push({
+          enterStart: station.progress + stationSpan * interval.enterStart,
+          exitStart: station.progress + stationSpan * interval.exitStart,
+          hasCustomRatio: stationHasRatio,
+          continuousFromStart: false,
+          continuousToEnd: isLastPass && intervalIdx === passIntervals.length - 1 && Boolean(env.nextStationInTunnel)
+        });
+      });
+    });
+
+    if (env.currStationInTunnel) {
+      const exitKm = Math.min(totalKm * 0.4, 0.28);
+      intervals.push({
+        enterStart: 0,
+        exitStart: exitKm / totalKm,
+        hasCustomRatio: false,
+        continuousFromStart: true,
+        continuousToEnd: false
+      });
+    }
+    if (env.nextStationInTunnel) {
+      const enterKm = Math.max(totalKm * 0.6, totalKm - 0.28);
+      intervals.push({
+        enterStart: enterKm / totalKm,
+        exitStart: 1,
+        hasCustomRatio: false,
+        continuousFromStart: false,
+        continuousToEnd: true
+      });
+    }
+
+    if (intervals.length === 0) return [];
+
+    intervals.sort((a, b) => a.enterStart - b.enterStart);
+    const mergedIntervals = [];
+    for (const iv of intervals) {
+      if (iv.exitStart <= iv.enterStart && !iv.continuousFromStart && !iv.continuousToEnd) continue;
+      const prev = mergedIntervals[mergedIntervals.length - 1];
+      if (prev && iv.enterStart <= prev.exitStart + 1e-6) {
+        prev.exitStart = Math.max(prev.exitStart, iv.exitStart);
+        prev.hasCustomRatio = prev.hasCustomRatio || iv.hasCustomRatio;
+        prev.continuousFromStart = prev.continuousFromStart || iv.continuousFromStart;
+        prev.continuousToEnd = prev.continuousToEnd || iv.continuousToEnd;
+      } else {
+        mergedIntervals.push({ ...iv });
+      }
+    }
+
+    const minTunnelKm = Math.max(0.45, (frameWidth * 1.15) / TUNNEL_PX_PER_KM);
+    let resolvedIntervals = mergedIntervals.map((iv) => {
+      let enterKm = iv.continuousFromStart ? 0 : iv.enterStart * totalKm;
+      let exitKm = iv.continuousToEnd ? totalKm : iv.exitStart * totalKm;
+
+      if (
+        !iv.hasCustomRatio &&
+        !iv.continuousFromStart &&
+        !iv.continuousToEnd &&
+        exitKm - enterKm < minTunnelKm &&
+        totalKm > minTunnelKm * 1.2
+      ) {
+        const midKm = (enterKm + exitKm) * 0.5;
+        enterKm = Math.max(0.05, midKm - minTunnelKm * 0.5);
+        exitKm = Math.min(totalKm - 0.05, enterKm + minTunnelKm);
+      }
+
+      return {
+        ...iv,
+        enterKm,
+        exitKm
+      };
+    });
+
+    // 通過駅に「駅周辺のみ」の地上・高架風景が設定されている場合、画面幅以上の明かり区間を確保してトンネルが2重に重ならないようにする
+    const minOpenAirHalfKm = Math.max(0.22, ((frameWidth + 140) / TUNNEL_PX_PER_KM) * 0.5);
+    for (const ps of passStations) {
+      if (ps.stationInTunnel) continue;
+      const psAround = this.getStationAroundTheme(ps);
+      if (!psAround) continue;
+
+      const psKm = ps.progress * totalKm;
+      const clearStart = Math.max(0.02, psKm - minOpenAirHalfKm);
+      const clearEnd = Math.min(totalKm - 0.02, psKm + minOpenAirHalfKm);
+      if (clearEnd <= clearStart) continue;
+
+      const nextResolved = [];
+      for (const iv of resolvedIntervals) {
+        if (clearEnd <= iv.enterKm || clearStart >= iv.exitKm) {
+          nextResolved.push(iv);
+        } else {
+          if (clearStart > iv.enterKm + 0.04) {
+            nextResolved.push({
+              ...iv,
+              exitKm: clearStart,
+              exitStart: clearStart / totalKm,
+              continuousToEnd: false
+            });
+          }
+          if (clearEnd < iv.exitKm - 0.04) {
+            nextResolved.push({
+              ...iv,
+              enterKm: clearEnd,
+              enterStart: clearEnd / totalKm,
+              continuousFromStart: false
+            });
+          }
+        }
+      }
+      resolvedIntervals = nextResolved;
+    }
+
+    return resolvedIntervals;
+  }
+
   updateViaduct(env) {
     if (!this.viaductLayer || !this.viaductDeck) return;
+    if (!this.viaductDeck2) {
+      this.viaductDeck2 = document.createElement("div");
+      this.viaductDeck2.className = "viaduct-deck-segment hidden";
+      this.viaductLayer.appendChild(this.viaductDeck2);
+    }
+
     const frameWidth = this.root.clientWidth || 800;
 
     if (env.mode !== "running") {
-      const isElevatedStation = this.isElevatedTheme(env.currScenery);
-      const isShinkansen = this.isShinkansenElevatedTheme(env.currScenery);
+      const stationTheme = env.currStationAroundOnly
+        ? (env.currStationAroundScenery || env.currScenery)
+        : env.currScenery;
+      // トンネル駅に停車中は高架橋を表示しない
+      const isElevatedStation = !env.currStationInTunnel && this.isElevatedTheme(stationTheme);
+      const isShinkansen = this.isShinkansenElevatedTheme(stationTheme);
       this.root.classList.toggle("is-elevated", isElevatedStation);
-      this.root.classList.toggle("is-shinkansen-elevated", isShinkansen);
+      this.root.classList.toggle("is-shinkansen-elevated", isElevatedStation && isShinkansen);
+      this.root.classList.toggle("has-viaduct", isElevatedStation);
       this.slopeUpEl.classList.add("hidden");
       this.slopeDownEl.classList.add("hidden");
+      this.viaductDeck2.classList.add("hidden");
 
       if (!isElevatedStation) {
         this.viaductLayer.classList.add("hidden");
@@ -526,6 +1212,7 @@ export class Scenery {
       }
 
       this.viaductLayer.classList.remove("hidden");
+      this.viaductDeck.classList.remove("hidden");
       this.viaductDeck.classList.toggle("is-shinkansen", isShinkansen);
       this.viaductDeck.style.left = "0px";
       this.viaductDeck.style.width = `${frameWidth}px`;
@@ -534,74 +1221,314 @@ export class Scenery {
         p.el.classList.remove("hidden");
         p.el.style.left = `${idx * PIER_SPACING_PX + 40}px`;
       });
+      this.viaductWalls.forEach((wall) => {
+        wall.el.classList.toggle("is-shinkansen", isShinkansen);
+        wall.el.classList.remove("hidden");
+        wall.el.style.left = `${wall.basePos}px`;
+      });
       return;
     }
 
     const totalKm = Math.max(0.05, env.segmentTotalDistance || 1.0);
     const traveledKm = Math.max(0, Math.min(totalKm, env.traveledDistance ?? (env.progress * totalKm)));
     const baseScenery = env.currBaseScenery || env.currScenery;
-    const segElevated = this.isElevatedTheme(baseScenery);
     const isShinkansen = this.isShinkansenElevatedTheme(baseScenery) ||
       this.isShinkansenElevatedTheme(env.currScenery) ||
       this.isShinkansenElevatedTheme(env.nextScenery);
 
-    // 発車直後の状態（駅周辺が地上かつ区間が高架なら上りスロープ）
-    const startIsElevated = env.currStationAroundOnly
-      ? this.isElevatedTheme(env.currStationAroundScenery)
-      : (env.prevScenery ? this.isElevatedTheme(env.prevScenery) : false);
+    // 出発駅・到着駅がトンネル駅の場合は駅側を高架扱いにしない
+    const startIsElevated = env.currStationInTunnel
+      ? false
+      : (env.currStationAroundOnly
+          ? this.isElevatedTheme(env.currStationAroundScenery || env.currScenery)
+          : this.isElevatedTheme(baseScenery));
 
-    // 次駅進入時の状態（次駅周辺が地上かつ区間が高架なら下りスロープ）
-    const endIsElevated = env.nextStationAroundOnly
-      ? this.isElevatedTheme(env.nextStationAroundScenery)
-      : this.isElevatedTheme(env.nextBaseScenery || env.nextScenery);
+    const endIsElevated = env.nextStationInTunnel
+      ? false
+      : (env.nextStationAroundOnly
+          ? this.isElevatedTheme(env.nextStationAroundScenery || env.nextScenery)
+          : this.isElevatedTheme(env.nextBaseScenery || env.nextScenery));
 
-    const hasUpSlope = !startIsElevated && segElevated;
-    const hasDownSlope = segElevated && !endIsElevated;
-    const hasPrevDownSlope = startIsElevated && !segElevated;
+    const viewportKm = frameWidth / TRACKSIDE_PX_PER_KM;
+    const passStations = env.passingStations || [];
+    const tunnelIntervals = this.getSegmentTunnelIntervalsKm(env, totalKm, frameWidth);
+    const hasTunnels = tunnelIntervals.length > 0;
+    const firstTunnelKm = hasTunnels ? tunnelIntervals[0].enterKm : totalKm;
+    const lastTunnelKm = hasTunnels ? tunnelIntervals[tunnelIntervals.length - 1].exitKm : 0;
 
-    const minSlopeSpanKm = SLOPE_WIDTH_KM;
-    const upStartKm = Math.min(totalKm * 0.25, Math.max(0.06, totalKm * 0.08));
-    const upEndKm = upStartKm + minSlopeSpanKm;
+    const segElevated = this.isElevatedTheme(baseScenery);
+    const rawElevatedSpans = [];
 
-    const downEndKm = Math.max(totalKm * 0.75, totalKm - Math.max(0.06, totalKm * 0.08));
-    const downStartKm = Math.max(upEndKm + 0.05, downEndKm - minSlopeSpanKm);
+    if (passStations.length === 0) {
+      const startMarginKm = Math.min(totalKm * 0.28, viewportKm + 0.03);
+      const endMarginKm = Math.min(totalKm * 0.28, viewportKm + 0.04);
+      const usableKm = Math.max(0.02, totalKm - startMarginKm - endMarginKm);
 
-    const prevDownStartKm = Math.min(totalKm * 0.2, 0.05);
-    const prevDownEndKm = prevDownStartKm + minSlopeSpanKm;
+      if (!startIsElevated && !segElevated && endIsElevated) {
+        const slopeKm = Math.min(SLOPE_WIDTH_KM, usableKm * 0.85);
+        rawElevatedSpans.push({
+          startKm: totalKm - endMarginKm,
+          endKm: totalKm,
+          hasUpSlope: true,
+          upSlopeKm: slopeKm,
+          hasDownSlope: false,
+          downSlopeKm: 0
+        });
+      } else if (startIsElevated && !segElevated && !endIsElevated) {
+        const slopeKm = Math.min(SLOPE_WIDTH_KM, usableKm * 0.85);
+        rawElevatedSpans.push({
+          startKm: 0,
+          endKm: startMarginKm,
+          hasUpSlope: false,
+          upSlopeKm: 0,
+          hasDownSlope: true,
+          downSlopeKm: slopeKm
+        });
+      } else if (startIsElevated && !segElevated && endIsElevated) {
+        const slopeKm = Math.min(SLOPE_WIDTH_KM, usableKm * 0.42);
+        rawElevatedSpans.push({
+          startKm: 0,
+          endKm: startMarginKm,
+          hasUpSlope: false,
+          upSlopeKm: 0,
+          hasDownSlope: true,
+          downSlopeKm: slopeKm
+        });
+        rawElevatedSpans.push({
+          startKm: totalKm - endMarginKm,
+          endKm: totalKm,
+          hasUpSlope: true,
+          upSlopeKm: slopeKm,
+          hasDownSlope: false,
+          downSlopeKm: 0
+        });
+      } else if (segElevated) {
+        const needUp = !startIsElevated;
+        const needDown = !endIsElevated;
+        const slopeLimitFactor = needUp && needDown ? 0.42 : 0.85;
+        let upSlopeKm = needUp ? Math.min(SLOPE_WIDTH_KM, usableKm * slopeLimitFactor) : 0;
+        let downSlopeKm = needDown ? Math.min(SLOPE_WIDTH_KM, usableKm * slopeLimitFactor) : 0;
 
-    let elevStartPx = -10000;
-    let elevEndPx = frameWidth + 10000;
+        let elevStartKm = needUp ? startMarginKm + upSlopeKm : 0;
+        let elevEndKm = needDown ? totalKm - endMarginKm - downSlopeKm : totalKm;
+
+        if (hasTunnels) {
+          const leadKm = Math.min(0.22, totalKm * 0.08);
+          if (needUp && !env.currStationInTunnel && elevStartKm > firstTunnelKm - leadKm) {
+            elevStartKm = Math.max(0.04, firstTunnelKm - leadKm);
+            upSlopeKm = Math.max(0.02, Math.min(upSlopeKm, elevStartKm * 0.85));
+          }
+          if (needDown && !env.nextStationInTunnel && elevEndKm < lastTunnelKm + leadKm) {
+            elevEndKm = Math.min(totalKm - 0.04, lastTunnelKm + leadKm);
+            downSlopeKm = Math.max(0.02, Math.min(downSlopeKm, (totalKm - elevEndKm) * 0.85));
+          }
+          // トンネル駅発着の場合はトンネルを抜けてから高架へ接続する
+          if (env.currStationInTunnel) {
+            const minStartAfterPortal = tunnelIntervals[0].exitKm + upSlopeKm + 0.04;
+            if (elevStartKm < minStartAfterPortal) {
+              elevStartKm = minStartAfterPortal;
+            }
+          }
+          if (env.nextStationInTunnel) {
+            const maxEndBeforePortal = tunnelIntervals[tunnelIntervals.length - 1].enterKm - downSlopeKm - 0.04;
+            if (elevEndKm > maxEndBeforePortal) {
+              elevEndKm = maxEndBeforePortal;
+            }
+          }
+        }
+
+        if (elevEndKm >= elevStartKm) {
+          rawElevatedSpans.push({
+            startKm: elevStartKm,
+            endKm: elevEndKm,
+            hasUpSlope: needUp,
+            upSlopeKm,
+            hasDownSlope: needDown,
+            downSlopeKm
+          });
+        }
+      }
+    } else {
+      let subSegments = [];
+      let prevKm = 0;
+      let prevTheme = baseScenery;
+
+      for (const ps of passStations) {
+        const boundaryKm = Math.max(prevKm, Math.min(totalKm, ps.progress * totalKm));
+        if (boundaryKm > prevKm) {
+          subSegments.push({
+            startKm: prevKm,
+            endKm: boundaryKm,
+            elevated: this.isElevatedTheme(prevTheme)
+          });
+        }
+        prevKm = boundaryKm;
+        prevTheme = ps.baseScenery || ps.scenery || prevTheme;
+      }
+      if (totalKm > prevKm) {
+        subSegments.push({
+          startKm: prevKm,
+          endKm: totalKm,
+          elevated: this.isElevatedTheme(prevTheme)
+        });
+      }
+
+      // 通過駅の「駅周辺のみ」の高架／地上設定を駅の前後に反映する
+      for (const ps of passStations) {
+        const aroundTheme = this.getStationAroundTheme(ps);
+        if (!aroundTheme) continue;
+        const aroundElevated = this.isElevatedTheme(aroundTheme);
+        const centerKm = ps.progress * totalKm;
+        const halfSpanKm = Math.min(0.45, Math.max(0.28, totalKm * 0.14));
+        const aStart = Math.max(0.02, centerKm - halfSpanKm);
+        const aEnd = Math.min(totalKm - 0.02, centerKm + halfSpanKm);
+        if (aEnd <= aStart) continue;
+
+        const nextSubs = [];
+        for (const seg of subSegments) {
+          if (aEnd <= seg.startKm || aStart >= seg.endKm) {
+            nextSubs.push(seg);
+          } else {
+            if (aStart > seg.startKm) {
+              nextSubs.push({ startKm: seg.startKm, endKm: aStart, elevated: seg.elevated });
+            }
+            nextSubs.push({ startKm: aStart, endKm: aEnd, elevated: aroundElevated });
+            if (aEnd < seg.endKm) {
+              nextSubs.push({ startKm: aEnd, endKm: seg.endKm, elevated: seg.elevated });
+            }
+          }
+        }
+        subSegments = nextSubs;
+      }
+
+      // 通過駅が「トンネル駅」の場合は、その駅周辺を高架対象から除外する
+      for (const ps of passStations) {
+        if (!ps.stationInTunnel) continue;
+        const centerKm = ps.progress * totalKm;
+        const radiusKm = Math.min(0.5, totalKm * 0.25);
+        const tStart = Math.max(0, centerKm - radiusKm);
+        const tEnd = Math.min(totalKm, centerKm + radiusKm);
+        if (tEnd <= tStart) continue;
+
+        const nextSubs = [];
+        for (const seg of subSegments) {
+          if (tEnd <= seg.startKm || tStart >= seg.endKm) {
+            nextSubs.push(seg);
+          } else {
+            if (tStart > seg.startKm) {
+              nextSubs.push({ startKm: seg.startKm, endKm: tStart, elevated: seg.elevated });
+            }
+            nextSubs.push({ startKm: tStart, endKm: tEnd, elevated: false });
+            if (tEnd < seg.endKm) {
+              nextSubs.push({ startKm: tEnd, endKm: seg.endKm, elevated: seg.elevated });
+            }
+          }
+        }
+        subSegments = nextSubs;
+      }
+
+      if (subSegments.length > 0 && startIsElevated !== subSegments[0].elevated) {
+        const cutKm = Math.min(subSegments[0].endKm * 0.6, viewportKm + 0.03);
+        if (cutKm > 0.01) {
+          subSegments.unshift({ startKm: 0, endKm: cutKm, elevated: startIsElevated });
+          subSegments[1].startKm = cutKm;
+        }
+      }
+      if (subSegments.length > 0 && endIsElevated !== subSegments[subSegments.length - 1].elevated) {
+        const last = subSegments[subSegments.length - 1];
+        const cutKm = Math.max(last.startKm + (last.endKm - last.startKm) * 0.4, totalKm - (viewportKm + 0.04));
+        if (cutKm < totalKm - 0.01) {
+          last.endKm = cutKm;
+          subSegments.push({ startKm: cutKm, endKm: totalKm, elevated: endIsElevated });
+        }
+      }
+
+      // 極端に短い区間（スロープ幅未満）を隣接区間へ統合してスロープ崩れを防ぐ
+      const minSubKm = SLOPE_WIDTH_KM * 1.25;
+      const mergedSubs = [];
+      for (const seg of subSegments) {
+        if (seg.endKm <= seg.startKm + 1e-5) continue;
+        const prev = mergedSubs[mergedSubs.length - 1];
+        if (prev && prev.elevated === seg.elevated) {
+          prev.endKm = seg.endKm;
+        } else if (prev && seg.endKm - seg.startKm < minSubKm && seg.endKm < totalKm - 0.01) {
+          prev.endKm = seg.endKm;
+        } else {
+          mergedSubs.push({ ...seg });
+        }
+      }
+
+      for (const seg of mergedSubs) {
+        if (!seg.elevated) continue;
+        const prev = rawElevatedSpans[rawElevatedSpans.length - 1];
+        if (prev && Math.abs(prev.endKm - seg.startKm) < 1e-5) {
+          prev.endKm = seg.endKm;
+        } else {
+          rawElevatedSpans.push({ startKm: seg.startKm, endKm: seg.endKm });
+        }
+      }
+
+      rawElevatedSpans.forEach((span) => {
+        const spanLen = Math.max(0.01, span.endKm - span.startKm);
+        const hasUpSlope = span.startKm > 0.001;
+        const hasDownSlope = span.endKm < totalKm - 0.001;
+        const factor = hasUpSlope && hasDownSlope ? 0.42 : 0.85;
+        const upSlopeKm = hasUpSlope ? Math.min(SLOPE_WIDTH_KM, spanLen * factor) : 0;
+        const downSlopeKm = hasDownSlope ? Math.min(SLOPE_WIDTH_KM, spanLen * factor) : 0;
+
+        if (hasUpSlope) span.startKm += upSlopeKm * 0.5;
+        if (hasDownSlope) span.endKm -= downSlopeKm * 0.5;
+        span.hasUpSlope = hasUpSlope;
+        span.upSlopeKm = upSlopeKm;
+        span.hasDownSlope = hasDownSlope;
+        span.downSlopeKm = downSlopeKm;
+      });
+    }
+    // 複数の高架区間が同時に画面内に映ってもすべて描画できるよう収集する
+    const visibleDeckRanges = [];
+    let isCurrentlyOnElevated = false;
+    const viewerX = frameWidth * 0.25;
 
     let showUpSlope = false;
     let upSlopeLeftPx = 0;
+    let upSlopeWidthPx = SLOPE_WIDTH_PX;
+
     let showDownSlope = false;
     let downSlopeLeftPx = 0;
+    let downSlopeWidthPx = SLOPE_WIDTH_PX;
 
-    if (segElevated) {
-      if (hasUpSlope) {
-        upSlopeLeftPx = (upStartKm - traveledKm) * PX_PER_KM;
-        elevStartPx = upSlopeLeftPx + SLOPE_WIDTH_PX;
-        if (upSlopeLeftPx < frameWidth && elevStartPx > 0) {
+    for (const span of rawElevatedSpans) {
+      const sPx = span.startKm === 0 ? -10000 : (span.startKm - traveledKm) * TRACKSIDE_PX_PER_KM;
+      const ePx = span.endKm >= totalKm ? frameWidth + 10000 : (span.endKm - traveledKm) * TRACKSIDE_PX_PER_KM;
+      const upW = (span.upSlopeKm || 0) * TRACKSIDE_PX_PER_KM;
+      const downW = (span.downSlopeKm || 0) * TRACKSIDE_PX_PER_KM;
+      const upLeft = span.hasUpSlope ? sPx - upW : sPx;
+      const downRight = span.hasDownSlope ? ePx + downW : ePx;
+
+      const slopeMidStartPx = span.hasUpSlope ? sPx - upW * 0.5 : sPx;
+      const slopeMidEndPx = span.hasDownSlope ? ePx + downW * 0.5 : ePx;
+      if (slopeMidStartPx <= viewerX && slopeMidEndPx >= viewerX) {
+        isCurrentlyOnElevated = true;
+      }
+
+      if (downRight > 0 && upLeft < frameWidth) {
+        const dLeft = Math.max(0, sPx);
+        const dRight = Math.min(frameWidth, ePx);
+        if (dRight > dLeft) {
+          visibleDeckRanges.push({ left: dLeft, right: dRight });
+        }
+
+        if (!showUpSlope && span.hasUpSlope && upLeft < frameWidth && sPx > 0) {
           showUpSlope = true;
+          upSlopeLeftPx = upLeft;
+          upSlopeWidthPx = upW;
         }
-      }
-      if (hasDownSlope) {
-        downSlopeLeftPx = (downStartKm - traveledKm) * PX_PER_KM;
-        elevEndPx = downSlopeLeftPx;
-        if (downSlopeLeftPx < frameWidth && downSlopeLeftPx + SLOPE_WIDTH_PX > 0) {
+        if (!showDownSlope && span.hasDownSlope && ePx < frameWidth && downRight > 0) {
           showDownSlope = true;
+          downSlopeLeftPx = ePx;
+          downSlopeWidthPx = downW;
         }
       }
-    } else if (hasPrevDownSlope) {
-      downSlopeLeftPx = (prevDownStartKm - traveledKm) * PX_PER_KM;
-      elevStartPx = -10000;
-      elevEndPx = downSlopeLeftPx;
-      if (downSlopeLeftPx < frameWidth && downSlopeLeftPx + SLOPE_WIDTH_PX > 0) {
-        showDownSlope = true;
-      }
-    } else {
-      elevStartPx = frameWidth + 10000;
-      elevEndPx = -10000;
     }
 
     if (showUpSlope) {
@@ -611,6 +1538,8 @@ export class Scenery {
         this.slopeUpEl.innerHTML = "";
         this.slopeUpEl.appendChild(this.createSlopeSvg("up", isShinkansen));
       }
+      this.slopeUpEl.style.width = `${upSlopeWidthPx.toFixed(1)}px`;
+      this.slopeUpEl.style.height = `${isShinkansen ? 84 : 76}px`;
       this.slopeUpEl.classList.remove("hidden");
       this.slopeUpEl.style.transform = `translate3d(${upSlopeLeftPx.toFixed(1)}px, 0, 0px)`;
     } else {
@@ -624,85 +1553,166 @@ export class Scenery {
         this.slopeDownEl.innerHTML = "";
         this.slopeDownEl.appendChild(this.createSlopeSvg("down", isShinkansen));
       }
+      this.slopeDownEl.style.width = `${downSlopeWidthPx.toFixed(1)}px`;
+      this.slopeDownEl.style.height = `${isShinkansen ? 84 : 76}px`;
       this.slopeDownEl.classList.remove("hidden");
       this.slopeDownEl.style.transform = `translate3d(${downSlopeLeftPx.toFixed(1)}px, 0, 0px)`;
     } else {
       this.slopeDownEl.classList.add("hidden");
     }
 
-    const deckLeft = Math.max(0, elevStartPx);
-    const deckRight = Math.min(frameWidth, elevEndPx);
-    const deckWidth = Math.max(0, deckRight - deckLeft);
+    // 画面内でトンネルになっていない明かり区間を算出
+    let openAirIntervals = [{ left: 0, right: frameWidth }];
+    for (const iv of tunnelIntervals) {
+      const tLeft = iv.continuousFromStart ? -10000 : (iv.enterKm - traveledKm) * TUNNEL_PX_PER_KM;
+      const tRight = iv.continuousToEnd ? frameWidth + 10000 : (iv.exitKm - traveledKm) * TUNNEL_PX_PER_KM;
+      if (tRight <= tLeft) continue;
 
-    const isCurrentlyOnElevated = deckWidth > frameWidth * 0.35;
+      const nextIntervals = [];
+      for (const seg of openAirIntervals) {
+        if (tRight <= seg.left || tLeft >= seg.right) {
+          nextIntervals.push(seg);
+        } else {
+          if (tLeft > seg.left) {
+            nextIntervals.push({ left: seg.left, right: tLeft });
+          }
+          if (tRight < seg.right) {
+            nextIntervals.push({ left: tRight, right: seg.right });
+          }
+        }
+      }
+      openAirIntervals = nextIntervals;
+    }
+    openAirIntervals = openAirIntervals.filter((seg) => seg.right - seg.left > 0.5);
+
+    const hasViaduct = (visibleDeckRanges.length > 0 || showUpSlope || showDownSlope) && openAirIntervals.length > 0;
     this.root.classList.toggle("is-elevated", isCurrentlyOnElevated);
     this.root.classList.toggle("is-shinkansen-elevated", isCurrentlyOnElevated && isShinkansen);
+    this.root.classList.toggle("has-viaduct", hasViaduct);
 
-    if (deckWidth <= 0 && !showUpSlope && !showDownSlope) {
+    if (!hasViaduct) {
       this.viaductLayer.classList.add("hidden");
+      this.viaductLayer.style.clipPath = "none";
+      this.viaductDeck.classList.add("hidden");
+      this.viaductDeck2.classList.add("hidden");
       return;
     }
 
     this.viaductLayer.classList.remove("hidden");
-    if (deckWidth > 0) {
-      this.viaductDeck.classList.remove("hidden");
-      this.viaductDeck.classList.toggle("is-shinkansen", isShinkansen);
-      this.viaductDeck.style.left = `${deckLeft.toFixed(1)}px`;
-      this.viaductDeck.style.width = `${deckWidth.toFixed(1)}px`;
 
-      const worldScrollPx = traveledKm * PX_PER_KM;
+    if (
+      openAirIntervals.length === 1 &&
+      openAirIntervals[0].left <= 0.1 &&
+      openAirIntervals[0].right >= frameWidth - 0.1
+    ) {
+      this.viaductLayer.style.clipPath = "none";
+    } else {
+      const polyPoints = [];
+      for (const seg of openAirIntervals) {
+        const l = seg.left.toFixed(1);
+        const r = seg.right.toFixed(1);
+        polyPoints.push(`${l}px 0px`, `${r}px 0px`, `${r}px 100%`, `${l}px 100%`, `${l}px 0px`);
+      }
+      this.viaductLayer.style.clipPath = `polygon(${polyPoints.join(", ")})`;
+    }
+
+    const worldScrollPx = traveledKm * TRACKSIDE_PX_PER_KM;
+    const deckJointSpan = isShinkansen ? 48 : 60;
+
+    const applyDeckRange = (deckEl, range) => {
+      if (!deckEl) return;
+      if (!range) {
+        deckEl.classList.add("hidden");
+        return;
+      }
+      deckEl.classList.remove("hidden");
+      deckEl.classList.toggle("is-shinkansen", isShinkansen);
+      deckEl.style.left = `${range.left.toFixed(1)}px`;
+      deckEl.style.width = `${(range.right - range.left).toFixed(1)}px`;
+      const deckWorldOriginPx = worldScrollPx + range.left;
+      const deckJointOffset = -((deckWorldOriginPx % deckJointSpan + deckJointSpan) % deckJointSpan);
+      deckEl.style.setProperty("--deck-pattern-offset", `${deckJointOffset.toFixed(1)}px`);
+    };
+
+    applyDeckRange(this.viaductDeck, visibleDeckRanges[0] || null);
+    applyDeckRange(this.viaductDeck2, visibleDeckRanges[1] || null);
+
+    if (visibleDeckRanges.length > 0) {
+      const pierWidth = isShinkansen ? 28 : 22;
       const pierTotalSpan = PIER_SPACING_PX * this.viaductPiers.length;
       this.viaductPiers.forEach((p) => {
         p.el.classList.toggle("is-shinkansen", isShinkansen);
         let relX = (p.basePos - worldScrollPx) % pierTotalSpan;
         if (relX < -40) relX += pierTotalSpan;
-        if (relX >= deckLeft - 10 && relX <= deckRight - 14) {
+        const inRange = visibleDeckRanges.some(
+          (r) => relX >= r.left && relX + pierWidth <= r.right
+        );
+        if (inRange) {
           p.el.classList.remove("hidden");
           p.el.style.left = `${relX.toFixed(1)}px`;
         } else {
           p.el.classList.add("hidden");
         }
       });
+
+      const wallTotalSpan = WALL_WIDTH_PX * this.viaductWalls.length;
+      this.viaductWalls.forEach((wall) => {
+        wall.el.classList.toggle("is-shinkansen", isShinkansen);
+        let relX = (wall.basePos - worldScrollPx) % wallTotalSpan;
+        if (relX < -WALL_WIDTH_PX) relX += wallTotalSpan;
+        const inRange = visibleDeckRanges.some(
+          (r) => relX + WALL_WIDTH_PX >= r.left && relX <= r.right
+        );
+        if (inRange) {
+          wall.el.classList.remove("hidden");
+          wall.el.style.width = "";
+          wall.el.style.backgroundPositionX = "";
+          wall.el.style.left = `${relX.toFixed(1)}px`;
+        } else {
+          wall.el.classList.add("hidden");
+        }
+      });
     } else {
-      this.viaductDeck.classList.add("hidden");
       this.viaductPiers.forEach((p) => p.el.classList.add("hidden"));
+      this.viaductWalls.forEach((wall) => wall.el.classList.add("hidden"));
     }
   }
 
   /**
    * トンネル枠（左右入口・出口）および内部電灯・支柱の更新
-   * 両者とも同一の空間スケール (PX_PER_KM = 2116.8 px/km) でスクロールするため、
+   * 入口・出口・内部設備を架線柱と同じ TUNNEL_PX_PER_KM で配置するため、
    * 枠と電灯が完全に同じ速度で流れてくる
    */
   computeTunnelBoundsByDistance(traveledKm, totalKm, intervals, currStationInTunnel, nextStationInTunnel, frameWidth) {
-    const minTunnelKm = Math.max(0.45, (frameWidth * 1.15) / PX_PER_KM);
+    const portalFramePx = 18;
 
     for (let i = 0; i < intervals.length; i++) {
       const iv = intervals[i];
       const isFirst = i === 0;
       const isLast = i === intervals.length - 1;
-      const continuousFromStart = isFirst && currStationInTunnel;
-      const continuousToEnd = isLast && nextStationInTunnel;
+      const continuousFromStart = iv.continuousFromStart ?? (isFirst && currStationInTunnel);
+      const continuousToEnd = iv.continuousToEnd ?? (isLast && nextStationInTunnel);
 
-      let enterKm = continuousFromStart ? 0 : iv.enterStart * totalKm;
-      let exitKm = continuousToEnd ? totalKm : iv.exitStart * totalKm;
+      const enterKm = iv.enterKm ?? (continuousFromStart ? 0 : iv.enterStart * totalKm);
+      const exitKm = iv.exitKm ?? (continuousToEnd ? totalKm : iv.exitStart * totalKm);
 
-      if (!continuousFromStart && !continuousToEnd && exitKm - enterKm < minTunnelKm && totalKm > minTunnelKm * 1.2) {
-        const midKm = (enterKm + exitKm) * 0.5;
-        enterKm = Math.max(0.05, midKm - minTunnelKm * 0.5);
-        exitKm = Math.min(totalKm - 0.05, enterKm + minTunnelKm);
-      }
+      const rawLeftPx = continuousFromStart ? -10000 : (enterKm - traveledKm) * TUNNEL_PX_PER_KM;
+      const rawRightPx = continuousToEnd ? frameWidth + 10000 : (exitKm - traveledKm) * TUNNEL_PX_PER_KM;
 
-      const rawLeftPx = continuousFromStart ? -10000 : (enterKm - traveledKm) * PX_PER_KM;
-      const rawRightPx = continuousToEnd ? frameWidth + 10000 : (exitKm - traveledKm) * PX_PER_KM;
+      if (rawRightPx > -portalFramePx && rawLeftPx < frameWidth + portalFramePx) {
+        const minLeftPx = continuousFromStart ? 0 : -portalFramePx;
+        const maxRightPx = continuousToEnd ? frameWidth : frameWidth + portalFramePx;
+        const leftPx = Math.max(minLeftPx, rawLeftPx);
+        const rightPx = Math.min(maxRightPx, rawRightPx);
 
-      if (rawRightPx > 0 && rawLeftPx < frameWidth) {
         return {
           rawLeftPx,
           rawRightPx,
-          leftPx: Math.max(0, rawLeftPx),
-          rightPx: Math.min(frameWidth, rawRightPx),
-          tunnelOriginPx: continuousFromStart ? -traveledKm * PX_PER_KM : rawLeftPx
+          leftPx,
+          rightPx,
+          continuousFromStart,
+          continuousToEnd,
+          tunnelOriginPx: continuousFromStart ? -traveledKm * TUNNEL_PX_PER_KM : rawLeftPx
         };
       }
     }
@@ -712,20 +1722,32 @@ export class Scenery {
       rawRightPx: frameWidth,
       leftPx: frameWidth,
       rightPx: frameWidth,
+      continuousFromStart: false,
+      continuousToEnd: false,
       tunnelOriginPx: frameWidth
     };
   }
 
   updateTunnel(env) {
-    const segHasTunnel = this.isTunnelTheme(env.currScenery);
-    const isMountainStyle = MOUNTAIN_STYLE_TUNNELS.has(env.currScenery);
+    const baseCurrTheme = env.currBaseScenery || env.currScenery;
+    const passStations = env.passingStations || [];
+
+    const isMountainStyle =
+      MOUNTAIN_STYLE_TUNNELS.has(baseCurrTheme) ||
+      passStations.some((station) => {
+        const theme = station.baseScenery || station.scenery;
+        return MOUNTAIN_STYLE_TUNNELS.has(theme);
+      });
     this.tunnelOverlay.classList.toggle("tunnel-mountain", isMountainStyle);
 
     const frameWidth = this.root.clientWidth || 800;
+    const portalFramePx = 18;
     let rawLeftPx = frameWidth;
     let rawRightPx = frameWidth;
     let leftPx = frameWidth;
     let rightPx = frameWidth;
+    let continuousFromStart = false;
+    let continuousToEnd = false;
     let tunnelOriginPx = frameWidth;
 
     if (env.mode !== "running") {
@@ -734,59 +1756,67 @@ export class Scenery {
         rawRightPx = frameWidth + 10000;
         leftPx = 0;
         rightPx = frameWidth;
+        continuousFromStart = true;
+        continuousToEnd = true;
         tunnelOriginPx = 0;
       }
-    } else if (segHasTunnel || env.currStationInTunnel || env.nextStationInTunnel) {
+    } else {
       const totalKm = Math.max(0.05, env.segmentTotalDistance || 1.0);
       const traveledKm = Math.max(0, Math.min(totalKm, env.traveledDistance ?? (env.progress * totalKm)));
+      const mergedIntervals = this.getSegmentTunnelIntervalsKm(env, totalKm, frameWidth);
 
-      if (segHasTunnel) {
-        const intervals = this.getTunnelIntervals(env.currScenery);
+      if (mergedIntervals.length > 0) {
         const bounds = this.computeTunnelBoundsByDistance(
           traveledKm,
           totalKm,
-          intervals,
-          env.currStationInTunnel,
-          env.nextStationInTunnel,
+          mergedIntervals,
+          false,
+          false,
           frameWidth
         );
         rawLeftPx = bounds.rawLeftPx;
         rawRightPx = bounds.rawRightPx;
         leftPx = bounds.leftPx;
         rightPx = bounds.rightPx;
+        continuousFromStart = bounds.continuousFromStart;
+        continuousToEnd = bounds.continuousToEnd;
         tunnelOriginPx = bounds.tunnelOriginPx;
-      } else if (env.currStationInTunnel) {
-        const exitKm = Math.min(totalKm * 0.4, 0.28);
-        rawLeftPx = -10000;
-        rawRightPx = (exitKm - traveledKm) * PX_PER_KM;
-        leftPx = 0;
-        rightPx = Math.max(0, Math.min(frameWidth, rawRightPx));
-        tunnelOriginPx = -traveledKm * PX_PER_KM;
-      } else if (env.nextStationInTunnel) {
-        const enterKm = Math.max(totalKm * 0.6, totalKm - 0.28);
-        rawLeftPx = (enterKm - traveledKm) * PX_PER_KM;
-        rawRightPx = frameWidth + 10000;
-        leftPx = Math.max(0, Math.min(frameWidth, rawLeftPx));
-        rightPx = frameWidth;
-        tunnelOriginPx = rawLeftPx;
       }
     }
 
     const widthPx = Math.max(0, rightPx - leftPx);
+    const viewerX = frameWidth * 0.25;
+    const isViewerInTunnel = widthPx > 1 && rawLeftPx <= viewerX && rawRightPx >= viewerX;
+    this.isFullyInsideTunnel =
+      widthPx > 1 && rawLeftPx <= -portalFramePx && rawRightPx >= frameWidth + portalFramePx;
+    this.root.classList.toggle("is-in-tunnel", isViewerInTunnel);
+
     if (widthPx <= 1) {
       this.tunnelOverlay.classList.add("hidden");
+      this.tunnelOverlay.style.boxShadow = "none";
       return;
     }
 
+    // トンネル通過中はボーダー幅を途中で 0px に切り替えない（padding-box基準点の18pxワープを防ぐ）
+    const hasEntrancePortal = !continuousFromStart;
+    const hasExitPortal = !continuousToEnd;
+    const minBorderWidth = (hasEntrancePortal ? portalFramePx : 0) + (hasExitPortal ? portalFramePx : 0);
+
     this.tunnelOverlay.classList.remove("hidden");
     this.tunnelOverlay.style.left = `${leftPx.toFixed(1)}px`;
-    this.tunnelOverlay.style.width = `${widthPx.toFixed(1)}px`;
+    this.tunnelOverlay.style.width = `${Math.max(widthPx, minBorderWidth).toFixed(1)}px`;
+    this.tunnelOverlay.style.borderLeftWidth = hasEntrancePortal ? `${portalFramePx}px` : "0px";
+    this.tunnelOverlay.style.borderRightWidth = hasExitPortal ? `${portalFramePx}px` : "0px";
 
-    this.tunnelOverlay.style.borderLeftWidth = rawLeftPx > 0 ? "18px" : "0px";
-    this.tunnelOverlay.style.borderRightWidth = rawRightPx < frameWidth ? "18px" : "0px";
+    const portalShadows = [];
+    if (hasEntrancePortal && rawLeftPx > -portalFramePx) {
+      portalShadows.push("inset 36px 0 32px -12px rgba(0, 0, 0, 0.65)");
+    }
+    if (hasExitPortal && rawRightPx < frameWidth + portalFramePx) {
+      portalShadows.push("inset -42px 0 36px -10px rgba(255, 250, 235, 0.28)");
+    }
+    this.tunnelOverlay.style.boxShadow = portalShadows.length > 0 ? portalShadows.join(", ") : "none";
 
-    // トンネル入口基準座標 (tunnelOriginPx) から現在のオーバーレイ左端 (leftPx) までの距離を位相に使うことで、
-    // 入口枠・電灯・支柱・出口枠が1pxのズレもなく完全同一速度でスクロールする
     const insideOffsetPx = leftPx - tunnelOriginPx;
     const phase = ((insideOffsetPx % TUNNEL_TOTAL_SPAN) + TUNNEL_TOTAL_SPAN) % TUNNEL_TOTAL_SPAN;
 
@@ -805,17 +1835,43 @@ export class Scenery {
 
   update(speed, gameDeltaSeconds, env, stationTrain = null) {
     this.catenarySystem.classList.toggle("hidden", !env.electrified);
-    const p = env.progress ?? 0;
-    const isCurrDynamic = DYNAMIC_OUTDOOR_THEMES.has(env.currScenery);
-    const currOutdoor = this.getDynamicOutdoorTheme(env.currScenery, p);
-    const nextOutdoor = this.getDynamicOutdoorTheme(env.nextScenery, 0);
-    this.syncInitialThemeOnce(currOutdoor);
-    const isSeaActive = currOutdoor === "coastal" || (nextOutdoor === "coastal" && p > 0.45);
+    const totalKm = Math.max(0.05, env.segmentTotalDistance || 1.0);
+    const traveledKm = Math.max(0, Math.min(totalKm, env.traveledDistance ?? ((env.progress ?? 0) * totalKm)));
+    const spawnLookaheadKm = 0.18;
+
+    const currentOutdoor = this.resolveOutdoorThemeAtKm(env, traveledKm, totalKm, false);
+    const spawnOutdoor = this.resolveOutdoorThemeAtKm(
+      env,
+      Math.min(totalKm, traveledKm + spawnLookaheadKm),
+      totalKm,
+      true
+    );
+
+    this.syncInitialThemeOnce(currentOutdoor);
+    if (this.activeOutdoorTheme !== currentOutdoor) {
+      this.activeOutdoorTheme = currentOutdoor;
+      // 駅停車中またはトンネルで完全に外が見えないときだけ即時反映し、走行中は画面外から順次切り替える
+      if (env.mode !== "running" || this.isFullyInsideTunnel) {
+        this.ridgeItems.forEach((item) => {
+          item.theme = currentOutdoor;
+          this.applyItemTheme(item.el, "ridge-item", currentOutdoor, item.index);
+        });
+        this.farItems.forEach((item) => {
+          item.theme = currentOutdoor;
+          this.applyItemTheme(item.el, "far-item", currentOutdoor, item.index);
+        });
+        this.nearItems.forEach((item) => {
+          item.theme = currentOutdoor;
+          this.applyItemTheme(item.el, "near-item", currentOutdoor, item.index);
+        });
+      }
+    }
+
+    const isSeaActive = currentOutdoor === "coastal" || spawnOutdoor === "coastal";
     this.seaLayer.classList.toggle("hidden", !isSeaActive);
 
     this.updatePlatform(env);
     this.updateStationTrain(stationTrain);
-    this.updateViaduct(env);
 
     if (env.passingStation && env.passingStation !== this.lastPassingStation) {
       this.triggerPassStationEffect(env.passingStation, env.passingStationRomaji, env.activeLineColor);
@@ -824,15 +1880,20 @@ export class Scenery {
 
     if (speed <= 0 || gameDeltaSeconds <= 0) {
       this.updateTunnel(env);
+      this.updateViaduct(env);
       return;
     }
 
-    const baseVelocity = speed * 0.42 * gameDeltaSeconds;
+    const baseVelocity = speed * BASE_SCROLL_PX_PER_KMH * gameDeltaSeconds;
+    const worldVelocity = baseVelocity * WORLD_SCROLL_MULTIPLIER;
+    const tracksideVelocity = worldVelocity * TRACKSIDE_SCROLL_MULTIPLIER;
     this.updateTunnel(env);
+    this.updateViaduct(env);
 
     for (let i = this.passUnits.length - 1; i >= 0; i--) {
       const u = this.passUnits[i];
-      u.x -= baseVelocity * 1.35;
+      // 通過駅設備は線路脇の実距離物なので、架線柱と同じ空間速度で流す。
+      u.x -= tracksideVelocity;
       if (u.x < -400) {
         u.el.remove();
         this.passUnits.splice(i, 1);
@@ -842,51 +1903,42 @@ export class Scenery {
     }
 
     this.ridgeItems.forEach((item) => {
-      item.x -= baseVelocity * 0.1;
+      item.x -= worldVelocity * RIDGE_SCROLL_MULTIPLIER;
       while (item.x < -260) {
         item.x += 1140;
-        const chosenTheme = isCurrDynamic
-          ? (p >= 0.92 ? nextOutdoor : currOutdoor)
-          : (p >= 0.4 ? nextOutdoor : currOutdoor);
-        if (item.theme !== chosenTheme) {
-          item.theme = chosenTheme;
-          this.applyItemTheme(item.el, "ridge-item", chosenTheme, item.index);
+        if (item.theme !== spawnOutdoor) {
+          item.theme = spawnOutdoor;
+          this.applyItemTheme(item.el, "ridge-item", spawnOutdoor, item.index);
         }
       }
       item.el.style.transform = `translate3d(${item.x}px, 0, -90px) scale(1.18)`;
     });
 
     this.farItems.forEach((item) => {
-      item.x -= baseVelocity * 0.28;
+      item.x -= worldVelocity * FAR_SCROLL_MULTIPLIER;
       while (item.x < -120) {
         item.x += 900;
-        const chosenTheme = isCurrDynamic
-          ? (p >= 0.94 ? nextOutdoor : currOutdoor)
-          : (p >= 0.45 ? nextOutdoor : currOutdoor);
-        if (item.theme !== chosenTheme) {
-          item.theme = chosenTheme;
-          this.applyItemTheme(item.el, "far-item", chosenTheme, item.index);
+        if (item.theme !== spawnOutdoor) {
+          item.theme = spawnOutdoor;
+          this.applyItemTheme(item.el, "far-item", spawnOutdoor, item.index);
         }
       }
       item.el.style.transform = `translate3d(${item.x}px, 0, -40px) scale(1.08)`;
     });
 
     this.nearItems.forEach((item) => {
-      item.x -= baseVelocity * 0.68;
+      item.x -= worldVelocity * NEAR_SCROLL_MULTIPLIER;
       while (item.x < -120) {
         item.x += 950;
-        const chosenTheme = isCurrDynamic
-          ? (p >= 0.96 ? nextOutdoor : currOutdoor)
-          : (p >= 0.5 ? nextOutdoor : currOutdoor);
-        if (item.theme !== chosenTheme) {
-          item.theme = chosenTheme;
-          this.applyItemTheme(item.el, "near-item", chosenTheme, item.index);
+        if (item.theme !== spawnOutdoor) {
+          item.theme = spawnOutdoor;
+          this.applyItemTheme(item.el, "near-item", spawnOutdoor, item.index);
         }
       }
       item.el.style.transform = `translate3d(${item.x}px, 0, 0px)`;
     });
 
-    const poleStep = baseVelocity * 1.4;
+    const poleStep = tracksideVelocity;
     this.poles.forEach((pole) => {
       pole.x -= poleStep;
       while (pole.x < -40) {

@@ -77,6 +77,11 @@ header h1 {
   font-size: 0.82rem;
   font-weight: bold;
 }
+.day-counter {
+  color: var(--accent-dark);
+  font-weight: 800;
+  white-space: nowrap;
+}
 .time-controls {
   display: flex;
   align-items: center;
@@ -149,6 +154,72 @@ button.active,
 .btn-skip {
   background-color: var(--card-bg);
   font-weight: 600;
+}
+.btn-rest {
+  background: #edf4eb;
+  border-color: #b9cdb5;
+  color: #355d3b;
+  font-weight: 700;
+}
+.journey-panel {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(100px, 1fr));
+  gap: 12px;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.journey-panel-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--text-sub);
+  font-size: 0.78rem;
+}
+.journey-panel-heading strong,
+.journey-panel-heading b {
+  color: var(--text-main);
+}
+.journey-metric {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 8px;
+  color: var(--text-sub);
+  font-size: 0.78rem;
+}
+.journey-metric progress {
+  grid-column: 1;
+  width: 100%;
+  height: 9px;
+  accent-color: #4d8b5a;
+}
+#condition-fatigue {
+  accent-color: #bd7151;
+}
+#condition-fulfillment {
+  accent-color: #bb9441;
+}
+.journey-metric output {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--text-main);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.journey-visits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-sub);
+  font-size: 0.78rem;
+}
+.journey-visits strong {
+  color: var(--text-main);
+  font-size: 1rem;
 }
 .window-frame {
   position: relative;
@@ -929,7 +1000,7 @@ button.active,
 .sign-hiragana {
   font-size: 1rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: -0.04em;
   color: #1f2226;
   line-height: 1.1;
   margin-top: 2px;
@@ -990,10 +1061,10 @@ button.active,
   text-overflow: ellipsis;
 }
 .sign-side-right .sign-neighbor-kanji {
-  margin-right: 0.9em;
+  margin-right: 0.8em;
 }
 .sign-side-left .sign-neighbor-kanji {
-  margin-left: 0.9em;
+  margin-left: 0.8em;
 }
 .sign-line-square {
   width: var(--band-height);
@@ -1042,11 +1113,11 @@ button.active,
 }
 .sign-neighbor-romaji {
   display: block;
-  font-size: calc((var(--band-height) - 2px) / 2);
-  font-weight: 700;
+  font-size: calc((var(--band-height) - 3px) / 2);
+  font-weight: 500;
   line-height: 1.05;
   color: #181a1c;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1072,7 +1143,7 @@ button.active,
   font-weight: 800;
   line-height: 1;
   color: #181a1c;
-  letter-spacing: 0.04em;
+  letter-spacing: 0em!important;
   white-space: nowrap;
 }
 .info-panel {
@@ -1259,6 +1330,18 @@ span.stops-preview {
   display: none !important;
 }
 @media (max-width: 640px) {
+  .journey-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+    padding: 9px 10px;
+  }
+  .status-bar {
+    flex-wrap: wrap;
+    gap: 6px 9px;
+  }
+  .btn-rest {
+    padding-inline: 7px;
+  }
   .info-panel {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1454,6 +1537,7 @@ span.stops-preview {
     rgba(82, 88, 95, 0.45) 58px,
     rgba(82, 88, 95, 0.45) 60px
   );
+  background-position-x: var(--deck-pattern-offset, 0px);
 }
 .viaduct-deck-segment.is-shinkansen {
   height: 30px;
@@ -1479,6 +1563,31 @@ span.stops-preview {
     rgba(95, 105, 115, 0.35) 46px,
     rgba(95, 105, 115, 0.35) 48px
   );
+  background-position-x: var(--deck-pattern-offset, 0px);
+}
+.viaduct-side-wall {
+  position: absolute;
+  bottom: 48px;
+  width: 160px;
+  height: 28px;
+  box-sizing: border-box;
+  background: repeating-linear-gradient(to right, #8f969e 0 28px, #7d858e 28px 31px);
+  border-top: 3px solid #d5d9de;
+  border-bottom: 2px solid #626970;
+  z-index: 2;
+}
+.viaduct-side-wall.is-shinkansen {
+  height: 36px;
+  bottom: 48px;
+  background: repeating-linear-gradient(to right, #aeb8c2 0 30px, #82909d 30px 34px);
+  border-top: 3px solid #f4f6f8;
+  border-bottom: 2px solid #65717c;
+}
+.scenery.is-in-tunnel .viaduct-layer {
+  visibility: hidden;
+}
+.scenery.has-viaduct .catenary-system {
+  z-index: 2;
 }
 .viaduct-pier {
   position: absolute;
