@@ -2,6 +2,7 @@ import { parseTimeToSeconds, formatSecondsToTime, registerStationInfo } from "./
 import { TrainSimulator } from "./train.js";
 import { Scenery } from "./scenery.js";
 import { UI } from "./ui.js";
+import { SoundEffects } from "./sound.js";
 
 function getInitialGameTimeSeconds(startTime) {
   const value = typeof startTime === "string" ? startTime.trim() : "";
@@ -828,10 +829,18 @@ function buildHotelCheckoutOptions(currentSec) {
 async function init() {
   const response = await fetch("data/timetable.json");
   const stationData = await response.json();
+  let stationCoordinateData = { lines: {} };
+  try {
+    const coordinateResponse = await fetch("data/station-coordinates.json");
+    if (coordinateResponse.ok) stationCoordinateData = await coordinateResponse.json();
+  } catch (error) {
+    console.warn("駅位置データを読み込めませんでした。地図機能のみ利用できません。", error);
+  }
   registerStationInfo(stationData.lines.flatMap((line) => line.stations || []));
   const sim = new TrainSimulator(stationData);
   const scenery = new Scenery();
   const ui = new UI();
+  const sound = new SoundEffects();
   const initialGameTimeSeconds = getInitialGameTimeSeconds(stationData.startTime);
   let gameTimeSeconds = initialGameTimeSeconds;
   const startServiceDay = Math.floor(gameTimeSeconds / 86400);
@@ -947,6 +956,194 @@ async function init() {
   const hudStationEl = document.getElementById("hud-station-name");
   const hudWeatherEl = document.getElementById("hud-weather-text");
   const hudTimeEl = document.getElementById("hud-clock-time");
+
+  const journeyMapToggle = document.getElementById("btn-toggle-journey-map");
+  const journeyMapContent = document.getElementById("journey-map-content");
+  const journeyMapView = document.getElementById("journey-map-view");
+  const journeyMapRouteLabel = document.getElementById("journey-map-route");
+  const journeyMapPositionLabel = document.getElementById("journey-map-position");
+  let journeyMapOpen = false;
+  let lastJourneyMapKey = "";
+
+  function normalizeMapStationName(name) {
+    return String(name || "").normalize("NFKC")
+      .replace(/[ケヶ]/g, "ヶ")
+      .replace(/[ 　・‐‑‒–—-]/g, "")
+      .replace(/駅$/g, "")
+      .toLowerCase();
+  }
+
+  function findStationCoordinate(stationName, lineId) {
+    const lineData = stationCoordinateData?.lines?.[lineId];
+    const target = normalizeMapStationName(stationName);
+    if (!lineData?.stations || !target) return null;
+    const station = lineData.stations.find((item) => normalizeMapStationName(item.name) === target);
+    return station && Number.isFinite(station.lat) && Number.isFinite(station.lng) ? station : null;
+  }
+
+  function updateJourneyMap(force = false) {
+    if (!journeyMapOpen || !journeyMapView) return;
+
+    let routeName = "";
+    let routePoints = [];
+    let currentPosition = null;
+    let currentPointIndex = -1;
+    let nextPointIndex = -1;
+    let positionText = "";
+
+    if (sim.activeTrain && sim.mode !== "station") {
+      const rawStops = sim.activeTrain.stops || [];
+      const fallbackLineId = sim.activeLine?.id || selectedLineId;
+      routeName = sim.activeLine?.name || stationCoordinateData?.lines?.[fallbackLineId]?.name || "乗車中の路線";
+      routePoints = rawStops.map((stop, index) => {
+        const lineId = stop.lineId || fallbackLineId;
+        const coordinate = findStationCoordinate(stop.name, lineId);
+        return coordinate ? { name: stop.name, lat: coordinate.lat, lng: coordinate.lng, rawIndex: index } : null;
+      }).filter(Boolean);
+
+      const currentStop = rawStops[sim.stopIndex];
+      const nextStop = typeof sim.getNextStop === "function"
+        ? sim.getNextStop(sim.activeTrain, sim.stopIndex)
+        : rawStops[sim.stopIndex + 1];
+      const currentLineId = currentStop?.lineId || fallbackLineId;
+      const nextLineId = nextStop?.lineId || currentLineId;
+      const currentCoord = currentStop ? findStationCoordinate(currentStop.name, currentLineId) : null;
+      const nextCoord = nextStop ? findStationCoordinate(nextStop.name, nextLineId) : null;
+      currentPointIndex = routePoints.findIndex((point) => point.rawIndex === sim.stopIndex);
+      nextPointIndex = routePoints.findIndex((point) => point.rawIndex === sim.stopIndex + 1);
+
+      if (currentCoord && nextCoord && sim.mode === "running") {
+        const progress = Math.max(0, Math.min(1, Number(sim.getSegmentProgress?.() || 0)));
+        currentPosition = {
+          lat: currentCoord.lat + (nextCoord.lat - currentCoord.lat) * progress,
+          lng: currentCoord.lng + (nextCoord.lng - currentCoord.lng) * progress
+        };
+        positionText = currentStop.name + "駅 → " + nextStop.name + "駅の間";
+      } else if (currentCoord) {
+        currentPosition = currentCoord;
+        positionText = currentStop.name + "駅";
+      }
+      if (sim.mode === "running" && nextStop) {
+        positionText += "（次駅まで " + Number(sim.remainingDistance || 0).toFixed(1) + " km）";
+      }
+    } else {
+      const availableLines = sim.getAvailableLinesAtCurrentStation();
+      const mapLineId = selectedLineId || availableLines[0]?.id;
+      const lineData = stationCoordinateData?.lines?.[mapLineId];
+      routeName = lineData?.name || availableLines.find((line) => line.id === mapLineId)?.name || "現在地";
+      if (lineData?.stations) {
+        routePoints = lineData.stations.map((station, index) => ({
+          name: station.name,
+          lat: station.lat,
+          lng: station.lng,
+          rawIndex: index
+        }));
+        currentPointIndex = routePoints.findIndex((point) =>
+          normalizeMapStationName(point.name) === normalizeMapStationName(sim.currentStation)
+        );
+        if (currentPointIndex >= 0) currentPosition = routePoints[currentPointIndex];
+      }
+      positionText = sim.currentStation + "駅";
+    }
+
+    const progressBucket = sim.mode === "running"
+      ? Math.floor(Math.max(0, Math.min(1, Number(sim.getSegmentProgress?.() || 0))) * 100)
+      : 0;
+    const mapKey = [
+      sim.mode, sim.currentStation, sim.activeTrain?.id || "", sim.stopIndex,
+      selectedLineId || "", progressBucket, routeName
+    ].join("|");
+    if (!force && mapKey === lastJourneyMapKey) return;
+    lastJourneyMapKey = mapKey;
+
+    if (journeyMapRouteLabel) journeyMapRouteLabel.textContent = routeName;
+    if (journeyMapPositionLabel) journeyMapPositionLabel.textContent = positionText || "位置データなし";
+
+    if (!routePoints.length || !currentPosition) {
+      journeyMapView.innerHTML = '<div class="journey-map-empty">この駅・路線の位置データはまだありません。</div>';
+      return;
+    }
+
+    const width = 900;
+    const height = 380;
+    const padding = 64;
+    const minLat = Math.min(...routePoints.map((point) => point.lat));
+    const maxLat = Math.max(...routePoints.map((point) => point.lat));
+    const midLat = (minLat + maxLat) / 2;
+    const longitudeScale = Math.cos(midLat * Math.PI / 180);
+    const projected = routePoints.map((point) => ({
+      ...point,
+      gx: point.lng * longitudeScale,
+      gy: point.lat
+    }));
+    const minX = Math.min(...projected.map((point) => point.gx));
+    const maxX = Math.max(...projected.map((point) => point.gx));
+    const minY = Math.min(...projected.map((point) => point.gy));
+    const maxY = Math.max(...projected.map((point) => point.gy));
+    const spanX = Math.max(0.002, maxX - minX);
+    const spanY = Math.max(0.002, maxY - minY);
+    const scale = Math.min((width - padding * 2) / spanX, (height - padding * 2) / spanY);
+    const drawnWidth = spanX * scale;
+    const drawnHeight = spanY * scale;
+    const offsetX = (width - drawnWidth) / 2;
+    const offsetY = (height - drawnHeight) / 2;
+    const project = (point) => ({
+      x: offsetX + (point.gx - minX) * scale,
+      y: height - offsetY - (point.gy - minY) * scale
+    });
+    const mapPoints = projected.map((point) => ({ ...point, ...project(point) }));
+    const currentProjected = project({
+      gx: currentPosition.lng * longitudeScale,
+      gy: currentPosition.lat
+    });
+    const path = mapPoints.map((point, index) =>
+      (index === 0 ? "M" : "L") + point.x.toFixed(1) + " " + point.y.toFixed(1)
+    ).join(" ");
+    const labelEvery = Math.max(1, Math.ceil(mapPoints.length / 9));
+    const labels = mapPoints.map((point, index) => {
+      const important = index === 0 || index === mapPoints.length - 1 ||
+        index === currentPointIndex || index === nextPointIndex || index % labelEvery === 0;
+      if (!important) return "";
+      const safeName = escapeSvgText(point.name);
+      const anchor = point.x > width - 110 ? "end" : "start";
+      const labelX = point.x + (anchor === "end" ? -9 : 9);
+      const labelY = Math.max(20, Math.min(height - 10, point.y - 10));
+      return '<text x="' + labelX.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" font-weight="700" fill="#4a4238" stroke="#f8f3e9" stroke-width="3.5" paint-order="stroke" textLength="68" lengthAdjust="spacingAndGlyphs">' + safeName + '</text>';
+    }).join("");
+    const stationDots = mapPoints.map((point, index) => {
+      const isCurrent = index === currentPointIndex;
+      const isNext = index === nextPointIndex;
+      const radius = isCurrent ? 7 : isNext ? 5.5 : 3.1;
+      const fill = isCurrent ? "#b66c4d" : isNext ? "#a98b55" : "#6c8b73";
+      return '<circle cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="' + radius + '" fill="' + fill + '" stroke="#fffaf0" stroke-width="2"/>';
+    }).join("");
+
+    journeyMapView.innerHTML =
+      '<svg class="journey-map-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' + escapeSvgText(routeName) + 'の概略路線地図">' +
+        '<defs>' +
+          '<pattern id="journeyMapGrid" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#d9cfbd" stroke-width="1" opacity=".55"/></pattern>' +
+          '<radialGradient id="journeyMapGlow"><stop offset="0%" stop-color="#c17b58" stop-opacity=".35"/><stop offset="100%" stop-color="#c17b58" stop-opacity="0"/></radialGradient>' +
+        '</defs>' +
+        '<rect width="900" height="380" rx="12" fill="#f1eadc"/>' +
+        '<rect width="900" height="380" rx="12" fill="url(#journeyMapGrid)"/>' +
+        '<path d="' + path + '" fill="none" stroke="#d5c5a9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="' + path + '" fill="none" stroke="#65856e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
+        stationDots +
+        labels +
+        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="31" fill="url(#journeyMapGlow)"/>' +
+        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="10" fill="#b95e42" stroke="#fffaf0" stroke-width="4"/>' +
+        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="3" fill="#fffaf0"/>' +
+        '<text x="' + Math.max(12, Math.min(width - 12, currentProjected.x)) + '" y="' + Math.max(22, currentProjected.y - 22) + '" text-anchor="middle" font-size="12" font-weight="900" fill="#8b4b36" stroke="#fffaf0" stroke-width="4" paint-order="stroke">現在地</text>' +
+      '</svg>';
+  }
+
+  journeyMapToggle?.addEventListener("click", () => {
+    journeyMapOpen = !journeyMapOpen;
+    journeyMapContent?.classList.toggle("hidden", !journeyMapOpen);
+    journeyMapToggle.setAttribute("aria-expanded", String(journeyMapOpen));
+    journeyMapToggle.textContent = journeyMapOpen ? "地図を閉じる" : "地図を表示";
+    if (journeyMapOpen) updateJourneyMap(true);
+  });
 
   function syncWeatherBadges(weather) {
     const label = WEATHER_LABELS[weather] || "晴れ";
@@ -1924,7 +2121,17 @@ async function init() {
     ui.setAnnouncement(`${sim.currentStation}駅の改札に入りました。`);
   });
 
+  const outsideActionSounds = {
+    stamp: "stamp",
+    eat_meal: "meal",
+    eat_ekiben: "meal",
+    rest: "rest",
+    photo: "camera",
+    souvenir: "purchase",
+    hotel: "hotel"
+  };
   document.querySelectorAll("[data-outside-action]").forEach((btn) => {
+    btn.dataset.sound = outsideActionSounds[btn.dataset.outsideAction] || "ui";
     btn.addEventListener("click", () => {
       performOutsideAction(btn.dataset.outsideAction);
     });
@@ -2052,13 +2259,17 @@ async function init() {
     lastConditionTime = gameTimeSeconds;
     if (event) {
       if (event.type === "depart") {
+        sound.play("depart");
         ui.setAnnouncement(`${event.station.name}を発車しました。次は ${event.nextStation.name}（${event.nextStation.arrival}着）です。`);
       } else if (event.type === "pass") {
+        sound.play("pass");
         ui.setAnnouncement(`${event.stationName}駅を通過しました。`);
       } else if (event.type === "arrive") {
+        sound.play("arrive");
         ui.showChoicePanel(event.station.name, event.station.departure);
         ui.setAnnouncement(`${event.station.name}駅に到着しました。降りるか乗り続けるか選択してください。`);
       } else if (event.type === "terminal") {
+        sound.play("arrive");
         setOutsideGateState(false);
         recordStationVisit(event.station.name, event.fulfillmentBonus);
         lastRenderedStateKey = "";
@@ -2091,6 +2302,7 @@ async function init() {
     const env = sim.getEnvironmentContext(selectedLineId);
     const stationTrain = sim.getStationTrainVisualState(gameTimeSeconds, selectedLineId, selectedDirId);
     scenery.update(sim.currentSpeed, gameDeltaSeconds, env, stationTrain);
+    updateJourneyMap();
     maybeTriggerWindowDiscovery(env, gameDeltaSeconds);
     syncWeatherBadges(currentWeather);
     const canSkip = sim.getNextTargetTime(gameTimeSeconds, selectedLineId, selectedDirId) !== null && sim.mode !== "arrived_choice";
