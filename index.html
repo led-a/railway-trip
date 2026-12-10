@@ -57,6 +57,7 @@
       </div>
       <div class="journey-visits"><span>訪問駅</span><strong id="condition-visits">1駅</strong></div>
       <div class="journey-visits"><span>総走行距離</span><strong id="condition-distance">0.0 km</strong></div>
+      <div class="journey-visits"><span>車窓の発見</span><strong id="condition-discoveries">0件</strong></div>
     </section>
     <main>
       <div class="window-frame">
@@ -182,6 +183,14 @@
           <div class="label">速度 / 制限</div>
           <div class="value" id="speed-display">0 / - km/h</div>
         </div>
+      </div>
+      <div id="journey-event" class="journey-event hidden" aria-live="polite">
+        <span class="journey-event-kicker">🚃 車窓の発見</span>
+        <div class="journey-event-copy">
+          <strong id="journey-event-title"></strong>
+          <p id="journey-event-description"></p>
+        </div>
+        <span id="journey-event-reward" class="journey-event-reward"></span>
       </div>
       <div class="log-box" id="announcement">
         路線と方面を選び、ホームに入線している列車に乗車してください。
