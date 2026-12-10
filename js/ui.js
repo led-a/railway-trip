@@ -229,7 +229,7 @@ export class UI {
         buttonLabel = "発車済";
       }
       tr.innerHTML = `
-        <td><span class="badge ${badgeClass}">${departureType}</span></td>
+        <td><span class="badge ${badgeClass}">${departureType}</span>${item.train.isTemporary ? '<span class="badge-temporary" title="臨時列車">臨時</span>' : ""}</td>
         <td><strong>${item.departureDisplay || item.departure}</strong></td>
         <td><span class="platform-num">${item.platform}</span></td>
         <td>${originLabel}${item.train.destination}行</td>
