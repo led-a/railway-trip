@@ -99,6 +99,33 @@ export class UI {
   hideChoicePanel() {
     this.choicePanel.classList.add("hidden");
   }
+  fitSignText(element, baseSize, minSize, availableWidth) {
+    if (!element) return;
+    const value = element.textContent || "";
+    const width = Math.max(40, Math.floor(availableWidth));
+    const cacheKey = value + "|" + width + "|" + baseSize;
+    if (element.dataset.signFitKey === cacheKey) return;
+    element.dataset.signFitKey = cacheKey;
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const style = window.getComputedStyle(element);
+    const family = style.fontFamily || "sans-serif";
+    const weight = style.fontWeight || "700";
+    const letterSpacing = Number.parseFloat(style.letterSpacing) || 0;
+    const characters = Array.from(value).length;
+    let size = baseSize;
+    context.font = weight + " " + size + "px " + family;
+    const measured = context.measureText(value).width + Math.max(0, characters - 1) * letterSpacing;
+    if (measured > width) {
+      size = Math.max(minSize, baseSize * width / Math.max(1, measured));
+    }
+    element.style.fontSize = size.toFixed(2) + "px";
+    element.style.maxWidth = width + "px";
+    element.style.whiteSpace = "nowrap";
+  }
+
   updateSignboard(info) {
     if (!info || !info.visible) {
       this.signboard.classList.add("hidden");
@@ -115,6 +142,10 @@ export class UI {
     if (this.signRomaji) {
       this.signRomaji.textContent = info.stationRomaji || "";
     }
+    const signWidth = this.signboard.clientWidth || 460;
+    this.fitSignText(this.signName, 40, 11, signWidth - 48);
+    this.fitSignText(this.signHiragana, 16, 8, signWidth - 48);
+    this.fitSignText(this.signRomaji, 17, 8, signWidth - 48);
     if (this.signLineSquare) {
       const currentColor = info.lineColor || getLineThemeColor(info.lineName);
       this.signLineSquare.style.background = info.previousLineColor
