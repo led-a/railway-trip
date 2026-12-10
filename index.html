@@ -30,8 +30,8 @@
             <input id="time-scale-range" type="range" min="0" max="1000" step="1" value="474" aria-label="時間の進行倍率（0.25倍から600倍）">
             <span class="time-scale-range-labels"><span>0.25倍</span><span>600倍</span></span>
           </label>
-          <button type="button" id="btn-skip" class="btn-skip">次の発着までスキップ</button>
-          <button type="button" id="btn-rest" class="btn-rest">駅で30分休憩</button>
+          <button type="button" id="btn-skip" class="btn-skip" data-sound="ui">次の発着までスキップ</button>
+          <button type="button" id="btn-rest" class="btn-rest" data-sound="rest">駅で30分休憩</button>
           <button type="button" id="btn-sound-toggle" class="sound-toggle" aria-pressed="true">🔊 音 ON</button>
         </div>
       </div>
@@ -199,7 +199,7 @@
             <span id="journey-map-position">現在地を表示します</span>
           </div>
           <div id="journey-map-view" class="journey-map-view" role="img" aria-label="列車の現在位置を示す概略路線図"></div>
-          <p class="journey-map-note">駅の位置を結んだ概略図です。地図画像やタイルの外部読み込みは行いません。</p>
+          <p class="journey-map-note">駅の位置を結んだ概略図です。位置データ：国土数値情報「鉄道データ」（2024）。駅間は概略線で、外部タイルや写真素材は読み込みません。</p>
         </div>
       </section>
       <div id="journey-event" class="journey-event hidden" aria-live="polite">
@@ -216,13 +216,13 @@
       <div id="choice-panel" class="choice-panel hidden">
         <p id="choice-message" class="choice-message"></p>
         <div class="choice-buttons">
-          <button type="button" id="btn-stay" class="btn-primary">このまま乗り続ける</button>
-          <button type="button" id="btn-alight" class="btn-secondary">この駅で降りる（乗り換え）</button>
+          <button type="button" id="btn-stay" class="btn-primary" data-sound="board">このまま乗り続ける</button>
+          <button type="button" id="btn-alight" class="btn-secondary" data-sound="gate">この駅で降りる（乗り換え）</button>
         </div>
       </div>
       <div id="station-gate-controls" class="station-gate-controls">
-        <button type="button" id="btn-exit-gate" class="gate-btn gate-btn-primary">改札を出る（駅前へ）</button>
-        <button type="button" id="btn-enter-gate" class="gate-btn gate-btn-accent hidden">改札に入る（ホームへ戻る）</button>
+        <button type="button" id="btn-exit-gate" class="gate-btn gate-btn-primary" data-sound="gate">改札を出る（駅前へ）</button>
+        <button type="button" id="btn-enter-gate" class="gate-btn gate-btn-accent hidden" data-sound="gate">改札に入る（ホームへ戻る）</button>
         <button type="button" id="btn-open-stamp-book" class="gate-btn">旅の記録帳（スタンプ <span id="stamp-count">0</span> / 写真 <span id="photo-count">0</span> / お土産 <span id="souvenir-count">0</span>）</button>
       </div>
       <section id="timetable-board" class="timetable-board">
