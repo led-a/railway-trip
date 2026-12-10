@@ -1421,17 +1421,6 @@ async function init() {
   }, { passive: false });
 
   syncJourneyMapZoomControls();
-    updateJourneyMap(true);
-  }
-
-  mapZoomOutButton?.addEventListener("click", () => changeJourneyMapZoom(-0.5));
-  mapZoomInButton?.addEventListener("click", () => changeJourneyMapZoom(0.5));
-  mapZoomResetButton?.addEventListener("click", () => {
-    journeyMapZoom = 1;
-    syncJourneyMapZoomControls();
-    updateJourneyMap(true);
-  });
-  syncJourneyMapZoomControls();
 
   function syncWeatherBadges(weather) {
     const label = WEATHER_LABELS[weather] || "晴れ";
