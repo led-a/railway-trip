@@ -3022,3 +3022,161 @@ span.stops-preview {
   }
 
 }
+
+
+/* 駅前・記録帳UIを本来のベージュ配色に統一 */
+.floating-clock-hud {
+  background: rgba(255, 253, 249, .98) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 0 3px 12px rgba(90, 72, 48, .14) !important;
+}
+.floating-clock-hud .hud-station,
+.floating-clock-hud .hud-weather {
+  color: var(--text-main) !important;
+  background: var(--panel-bg) !important;
+  border-color: var(--border-color) !important;
+}
+.floating-clock-hud .hud-time { color: var(--text-main) !important; }
+
+#station-gate-controls .gate-btn {
+  color: var(--text-main) !important;
+  background: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 0 1px 2px rgba(90, 72, 48, .06);
+}
+#station-gate-controls .gate-btn:hover {
+  background: #f1e9d9 !important;
+  border-color: #bcae96 !important;
+}
+#station-gate-controls .gate-btn-primary {
+  color: #fffdf8 !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+#station-gate-controls .gate-btn-primary:hover { background: var(--accent-dark) !important; }
+#station-gate-controls .gate-btn-accent {
+  color: #fffdf8 !important;
+  background: var(--accent-dark) !important;
+  border-color: var(--accent-dark) !important;
+}
+#btn-open-stamp-book {
+  background: var(--panel-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+  font-weight: 700;
+}
+
+#outside-gate-panel {
+  color: var(--text-main) !important;
+  background: var(--panel-bg) !important;
+  border-color: var(--border-color) !important;
+}
+#outside-gate-panel .board-header h2 { color: var(--text-main) !important; }
+.outside-status-tag {
+  color: var(--accent-dark) !important;
+  background: #f7f1e5 !important;
+  border-color: var(--border-color) !important;
+}
+.outside-station-desc { color: var(--text-sub) !important; }
+.outside-action-btn {
+  color: var(--text-main) !important;
+  background: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 0 1px 3px rgba(90, 72, 48, .06);
+}
+.outside-action-btn:hover {
+  background: #f1e9d9 !important;
+  border-color: #bcae96 !important;
+}
+.outside-action-btn:active { background: #e9decb !important; }
+.outside-action-btn .action-title { color: var(--text-main) !important; }
+.outside-action-btn .action-meta { color: var(--text-sub) !important; }
+.outside-result-area {
+  background: var(--card-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+  border-left-color: var(--accent) !important;
+}
+.outside-result-area.is-warning {
+  background: #f7f0e3 !important;
+  border-left-color: #b77945 !important;
+}
+.outside-result-title { color: var(--text-main) !important; }
+.outside-result-desc { color: var(--text-sub) !important; }
+.stat-badge {
+  color: var(--text-main) !important;
+  background: var(--panel-bg) !important;
+}
+.stat-badge.plus { color: #49634c !important; background: #e7ecdf !important; }
+.stat-badge.minus { color: #8a5a44 !important; background: #f1e4d8 !important; }
+.stat-badge.time {
+  color: var(--text-sub) !important;
+  background: #f7f1e5 !important;
+  border-color: var(--border-color) !important;
+}
+
+.stamp-book-modal { background: rgba(74, 66, 56, .48) !important; }
+.stamp-book-content {
+  color: var(--text-main) !important;
+  background: var(--bg-color) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 0 14px 44px rgba(68, 54, 37, .24);
+}
+.stamp-book-header { border-bottom-color: var(--border-color) !important; }
+.stamp-book-header h3 { color: var(--text-main) !important; }
+.stamp-book-content .btn-reset {
+  color: var(--text-main) !important;
+  background: var(--panel-bg) !important;
+  border-color: var(--border-color) !important;
+}
+.stamp-book-content .btn-reset:hover { background: #e5dac6 !important; }
+.book-section-title {
+  color: var(--accent-dark) !important;
+  border-left-color: var(--accent) !important;
+}
+.station-stamp-card {
+  background: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+}
+.stamp-stamped-date { color: var(--text-sub) !important; }
+.photo-book-card {
+  color: var(--text-main) !important;
+  background: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+}
+.photo-book-card.is-zoomed {
+  background: #fffdf8 !important;
+  border-color: var(--accent) !important;
+}
+.photo-book-meta { color: var(--text-sub) !important; }
+.souvenir-item-card {
+  color: var(--text-main) !important;
+  background: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+}
+.souvenir-item-card strong { color: var(--text-main) !important; }
+.souvenir-item-card span { color: var(--text-sub) !important; }
+
+.hotel-plan-btn,
+.hotel-time-picker-box {
+  color: var(--text-main) !important;
+  background: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+}
+.hotel-plan-btn:hover {
+  background: #f1e9d9 !important;
+  border-color: #bcae96 !important;
+}
+.hotel-plan-btn strong { color: var(--accent-dark) !important; }
+.hotel-plan-btn span { color: var(--text-sub) !important; }
+.hotel-time-picker-label { color: var(--text-main) !important; }
+.hotel-time-picker-label input[type="time"] {
+  color: var(--text-main) !important;
+  background: #fffdf8 !important;
+  border-color: var(--border-color) !important;
+}
+.hotel-checkout-preview {
+  color: var(--text-main) !important;
+  background: var(--panel-bg) !important;
+}
