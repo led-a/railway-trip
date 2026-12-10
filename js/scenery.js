@@ -840,14 +840,20 @@ export class Scenery {
     const unit = document.createElement("div");
     unit.className = "pass-station-unit";
     const hiragana = getStationHiragana(stationName);
-    const romajiHtml = stationRomaji ? `<div class="pass-sign-romaji">${stationRomaji}</div>` : "";
+    const escapeHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const safeName = escapeHtml(stationName);
+    const safeHiragana = escapeHtml(hiragana);
+    const safeRomaji = escapeHtml(stationRomaji);
+    const nameFontSize = Math.max(8.5, Math.min(21, 212 / Math.max(1, Array.from(stationName).length * 1.08)));
+    const romajiHtml = stationRomaji ? `<div class="pass-sign-romaji">${safeRomaji}</div>` : "";
     unit.innerHTML = `
       <div class="pass-platform-roof"></div>
       <div class="pass-platform-pillar" style="left:45px;"></div>
       <div class="pass-platform-pillar" style="left:285px;"></div>
-      <div class="pass-signboard">
-        <div class="pass-sign-name">${stationName}</div>
-        <div class="pass-sign-hiragana">${hiragana}</div>
+      <div class="pass-signboard" aria-label="${safeName}駅">
+        <div class="pass-sign-name" style="font-size:${nameFontSize.toFixed(1)}px;">${safeName}</div>
+        <div class="pass-sign-hiragana">${safeHiragana}</div>
         <div class="pass-sign-band" style="--pass-line-color:${lineColor};"><span class="pass-sign-line-square"></span></div>
         ${romajiHtml}
       </div>
