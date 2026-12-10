@@ -1147,18 +1147,26 @@ async function init() {
       gy: currentPosition.lat
     });
     journeyMapPivot = currentProjected;
+
+    // ズームしても文字や線が巨大化しないよう、画面上の見た目サイズを補正する。
+    // 拡大時は少しだけ大きく、縮小時は少しだけ小さくし、上限を設ける。
+    const mapDetailScale = Math.max(0.82, Math.min(1.55, Math.sqrt(journeyMapZoom)));
+    const mapUnitScale = mapDetailScale / journeyMapZoom;
+
     const path = mapPoints.map((point, index) =>
       (index === 0 ? "M" : "L") + point.x.toFixed(1) + " " + point.y.toFixed(1)
     ).join(" ");
-    const labelEvery = Math.max(1, Math.ceil(mapPoints.length / 9));
+    const labelTargetCount = Math.min(mapPoints.length, Math.round(9 + journeyMapZoom * 3));
+    const labelEvery = Math.max(1, Math.ceil(mapPoints.length / Math.max(1, labelTargetCount)));
     const labels = mapPoints.map((point, index) => {
       const important = index === 0 || index === mapPoints.length - 1 ||
         index === currentPointIndex || index === nextPointIndex || index % labelEvery === 0;
       if (!important) return "";
       const safeName = escapeSvgText(point.name);
       const labelX = Math.max(44, Math.min(width - 44, point.x));
-      const labelY = Math.max(22, Math.min(height - 10, point.y - 13));
-      return '<text x="' + labelX.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" font-size="' + fitSvgTextFontSize(point.name, 11, 78, 8) + '" font-weight="700" fill="#4a4238" stroke="#fffaf0" stroke-width="4" paint-order="stroke">' + safeName + '</text>';
+      const labelY = Math.max(22, Math.min(height - 10, point.y - 13 * mapUnitScale));
+      const labelFontSize = fitSvgTextFontSize(point.name, 11, 78, 8) * mapUnitScale;
+      return '<text x="' + labelX.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" font-size="' + labelFontSize.toFixed(2) + '" font-weight="700" fill="#3d493f" stroke="#fffaf0" stroke-width="' + (4 * mapUnitScale).toFixed(2) + '" paint-order="stroke">' + safeName + '</text>';
     }).join("");
 
     // 47都道府県の外周線を、駅と同じ投影・縮尺で重ねる。
@@ -1185,13 +1193,15 @@ async function init() {
     const stationDots = mapPoints.map((point, index) => {
       const isCurrent = index === currentPointIndex;
       const isNext = index === nextPointIndex;
-      const radius = isCurrent ? 7 : isNext ? 5.5 : 3.1;
+      const radius = (isCurrent ? 7 : isNext ? 5.5 : 3.1) * mapUnitScale;
       const fill = isCurrent ? "#b66c4d" : isNext ? "#a98b55" : "#6c8b73";
-      return '<circle cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="' + radius + '" fill="' + fill + '" stroke="#fffaf0" stroke-width="2"/>';
+      return '<circle cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="' + radius.toFixed(2) + '" fill="' + fill + '" stroke="#fffaf0" stroke-width="' + (2 * mapUnitScale).toFixed(2) + '"/>';
     }).join("");
 
-    const markerLabelX = Math.max(8, Math.min(width - 104, currentProjected.x - 48));
-    const markerLabelY = Math.max(8, Math.min(height - 38, currentProjected.y - 58));
+    const markerLabelWidth = 96 * mapUnitScale;
+    const markerLabelHeight = 28 * mapUnitScale;
+    const markerLabelX = Math.max(8, Math.min(width - markerLabelWidth - 8, currentProjected.x - markerLabelWidth / 2));
+    const markerLabelY = Math.max(8, Math.min(height - markerLabelHeight - 8, currentProjected.y - 58 * mapUnitScale));
     journeyMapView.innerHTML =
       '<svg class="journey-map-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' + escapeSvgText(routeName) + 'の概略路線地図">' +
         '<defs>' +
@@ -1202,16 +1212,16 @@ async function init() {
         '<rect width="900" height="380" rx="12" fill="url(#journeyMapGrid)"/>' +
         '<g class="journey-map-transform" transform="translate(' + journeyMapPanX.toFixed(1) + ' ' + journeyMapPanY.toFixed(1) + ') translate(' + currentProjected.x.toFixed(1) + ' ' + currentProjected.y.toFixed(1) + ') scale(' + journeyMapZoom.toFixed(2) + ') translate(' + (-currentProjected.x).toFixed(1) + ' ' + (-currentProjected.y).toFixed(1) + ')">' +
           prefectureBoundaryPaths +
-          '<path d="' + path + '" fill="none" stroke="#d5c5a9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>' +
-          '<path d="' + path + '" fill="none" stroke="#65856e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<path d="' + path + '" fill="none" stroke="#d5c5a9" stroke-width="' + (13 * mapUnitScale).toFixed(2) + '" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<path d="' + path + '" fill="none" stroke="#527b63" stroke-width="' + (5 * mapUnitScale).toFixed(2) + '" stroke-linecap="round" stroke-linejoin="round"/>' +
           stationDots +
           labels +
-          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="34" fill="url(#journeyMapGlow)"/>' +
-          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="19" fill="#fffaf0" stroke="#9d4936" stroke-width="3"/>' +
-          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="12" fill="#c34e34" stroke="#fffaf0" stroke-width="2.5"/>' +
-          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="4" fill="#fffaf0"/>' +
-          '<rect x="' + markerLabelX.toFixed(1) + '" y="' + markerLabelY.toFixed(1) + '" width="96" height="28" rx="14" fill="#943d2c" stroke="#fffaf0" stroke-width="2"/>' +
-          '<text x="' + (markerLabelX + 48).toFixed(1) + '" y="' + (markerLabelY + 19).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="900" fill="#ffffff">● 現在地</text>' +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="' + (34 * mapUnitScale).toFixed(2) + '" fill="url(#journeyMapGlow)"/>' +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="' + (19 * mapUnitScale).toFixed(2) + '" fill="#fffaf0" stroke="#9d4936" stroke-width="' + (3 * mapUnitScale).toFixed(2) + '"/>' +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="' + (12 * mapUnitScale).toFixed(2) + '" fill="#c34e34" stroke="#fffaf0" stroke-width="' + (2.5 * mapUnitScale).toFixed(2) + '"/>' +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="' + (4 * mapUnitScale).toFixed(2) + '" fill="#fffaf0"/>' +
+          '<rect x="' + markerLabelX.toFixed(1) + '" y="' + markerLabelY.toFixed(1) + '" width="' + markerLabelWidth.toFixed(2) + '" height="' + markerLabelHeight.toFixed(2) + '" rx="' + (14 * mapUnitScale).toFixed(2) + '" fill="#943d2c" stroke="#fffaf0" stroke-width="' + (2 * mapUnitScale).toFixed(2) + '"/>' +
+          '<text x="' + (markerLabelX + markerLabelWidth / 2).toFixed(1) + '" y="' + (markerLabelY + 19 * mapUnitScale).toFixed(1) + '" text-anchor="middle" font-size="' + (12 * mapUnitScale).toFixed(2) + '" font-weight="900" fill="#ffffff">● 現在地</text>' +
         '</g>' +
       '</svg>';
   }
