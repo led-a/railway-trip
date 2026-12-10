@@ -3,11 +3,15 @@ export class SoundEffects {
     this.enabled = true;
     this.context = null;
     this.button = document.getElementById("btn-sound-toggle");
+    this.ambienceSource = null;
+    this.ambienceGain = null;
+    this.ambienceFilter = null;
 
     this.button?.addEventListener("click", (event) => {
       event.stopPropagation();
       this.enabled = !this.enabled;
       this.syncButton();
+      if (!this.enabled) this.stopTrainAmbience();
       if (this.enabled) {
         this.ensureContext();
         this.play("on");
@@ -103,6 +107,79 @@ export class SoundEffects {
     gain.connect(context.destination);
     source.start();
     source.stop(context.currentTime + duration + 0.01);
+  }
+
+  createTrainAmbienceBuffer(context) {
+    const sampleRate = context.sampleRate;
+    const seconds = 2.4;
+    const frameCount = Math.floor(sampleRate * seconds);
+    const buffer = context.createBuffer(1, frameCount, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < frameCount; i++) {
+      const time = i / sampleRate;
+      const beat = time % 0.4;
+      const clackEnvelope = beat < 0.014 ? 1 - beat / 0.014 : 0;
+      const rumble = Math.sin(time * Math.PI * 2 * 43) * 0.025
+        + Math.sin(time * Math.PI * 2 * 71) * 0.012;
+      const clack = clackEnvelope * (Math.random() * 2 - 1) * 0.23;
+      const noise = (Math.random() * 2 - 1) * 0.045;
+      const fade = Math.min(1, i / (sampleRate * 0.035), (frameCount - i) / (sampleRate * 0.035));
+      data[i] = (rumble + clack + noise) * Math.max(0, fade);
+    }
+    return buffer;
+  }
+
+  setTrainRunning(isRunning, speed = 0, isInTunnel = false) {
+    if (!this.enabled || !isRunning || speed < 3) {
+      this.stopTrainAmbience();
+      return;
+    }
+    const context = this.ensureContext();
+    if (!context) return;
+
+    if (!this.ambienceSource) {
+      const source = context.createBufferSource();
+      const filter = context.createBiquadFilter();
+      const gain = context.createGain();
+      source.buffer = this.createTrainAmbienceBuffer(context);
+      source.loop = true;
+      filter.type = "lowpass";
+      filter.frequency.value = isInTunnel ? 380 : 950;
+      filter.Q.value = 0.65;
+      gain.gain.value = 0.0001;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(context.destination);
+      source.start();
+      this.ambienceSource = source;
+      this.ambienceFilter = filter;
+      this.ambienceGain = gain;
+    }
+
+    const volume = Math.min(0.043, 0.008 + Math.min(360, speed) / 11000);
+    this.ambienceGain.gain.setTargetAtTime(volume, context.currentTime, 0.42);
+    this.ambienceFilter.frequency.setTargetAtTime(isInTunnel ? 380 : 950, context.currentTime, 0.32);
+  }
+
+  stopTrainAmbience() {
+    if (!this.ambienceSource) return;
+    const source = this.ambienceSource;
+    const gain = this.ambienceGain;
+    const context = this.context;
+    this.ambienceSource = null;
+    this.ambienceGain = null;
+    this.ambienceFilter = null;
+    if (gain && context) {
+      gain.gain.setTargetAtTime(0.0001, context.currentTime, 0.06);
+      try {
+        source.stop(context.currentTime + 0.28);
+      } catch {
+        // The source may already be stopping.
+      }
+    } else {
+      try { source.stop(); } catch {}
+    }
   }
 
   play(kind = "ui") {
