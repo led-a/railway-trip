@@ -979,6 +979,9 @@ async function init() {
   const journeyMapPositionLabel = document.getElementById("journey-map-position");
   let journeyMapOpen = false;
   let journeyMapZoom = 1;
+  let journeyMapPanX = 0;
+  let journeyMapPanY = 0;
+  let journeyMapPivot = { x: 450, y: 190 };
   let lastJourneyMapKey = "";
   let prefectureBoundaryData = null;
   let prefectureBoundaryPromise = null;
@@ -1143,6 +1146,7 @@ async function init() {
       gx: currentPosition.lng * longitudeScale,
       gy: currentPosition.lat
     });
+    journeyMapPivot = currentProjected;
     const path = mapPoints.map((point, index) =>
       (index === 0 ? "M" : "L") + point.x.toFixed(1) + " " + point.y.toFixed(1)
     ).join(" ");
@@ -1196,7 +1200,7 @@ async function init() {
         '</defs>' +
         '<rect width="900" height="380" rx="12" fill="#f1eadc"/>' +
         '<rect width="900" height="380" rx="12" fill="url(#journeyMapGrid)"/>' +
-        '<g transform="translate(' + currentProjected.x.toFixed(1) + ' ' + currentProjected.y.toFixed(1) + ') scale(' + journeyMapZoom.toFixed(2) + ') translate(' + (-currentProjected.x).toFixed(1) + ' ' + (-currentProjected.y).toFixed(1) + ')">' +
+        '<g class="journey-map-transform" transform="translate(' + journeyMapPanX.toFixed(1) + ' ' + journeyMapPanY.toFixed(1) + ') translate(' + currentProjected.x.toFixed(1) + ' ' + currentProjected.y.toFixed(1) + ') scale(' + journeyMapZoom.toFixed(2) + ') translate(' + (-currentProjected.x).toFixed(1) + ' ' + (-currentProjected.y).toFixed(1) + ')">' +
           prefectureBoundaryPaths +
           '<path d="' + path + '" fill="none" stroke="#d5c5a9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>' +
           '<path d="' + path + '" fill="none" stroke="#65856e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
@@ -1225,16 +1229,198 @@ async function init() {
   const mapZoomResetButton = document.getElementById("btn-map-zoom-reset");
   const mapZoomValue = document.getElementById("journey-map-zoom-value");
 
+  const MAP_VIEW_WIDTH = 900;
+  const MAP_VIEW_HEIGHT = 380;
+  const MAP_MIN_ZOOM = 0.75;
+  const MAP_MAX_ZOOM = 3.5;
+  const mapPointers = new Map();
+  let mapGesture = null;
+
+  function clampMapZoom(value) {
+    return Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, value));
+  }
+
   function syncJourneyMapZoomControls() {
     if (mapZoomValue) mapZoomValue.textContent = Math.round(journeyMapZoom * 100) + "%";
-    if (mapZoomOutButton) mapZoomOutButton.disabled = journeyMapZoom <= 1;
-    if (mapZoomInButton) mapZoomInButton.disabled = journeyMapZoom >= 3.5;
-    if (mapZoomResetButton) mapZoomResetButton.disabled = journeyMapZoom === 1;
+    if (mapZoomOutButton) mapZoomOutButton.disabled = journeyMapZoom <= MAP_MIN_ZOOM;
+    if (mapZoomInButton) mapZoomInButton.disabled = journeyMapZoom >= MAP_MAX_ZOOM;
+    if (mapZoomResetButton) {
+      mapZoomResetButton.disabled = journeyMapZoom === 1 && journeyMapPanX === 0 && journeyMapPanY === 0;
+    }
+  }
+
+  function getJourneyMapSvgPoint(clientX, clientY) {
+    const svg = journeyMapView?.querySelector(".journey-map-svg");
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: (clientX - rect.left) / rect.width * MAP_VIEW_WIDTH,
+      y: (clientY - rect.top) / rect.height * MAP_VIEW_HEIGHT
+    };
+  }
+
+  function applyJourneyMapTransform() {
+    const group = journeyMapView?.querySelector(".journey-map-transform");
+    if (group) {
+      group.setAttribute(
+        "transform",
+        "translate(" + journeyMapPanX.toFixed(1) + " " + journeyMapPanY.toFixed(1) + ")" +
+        " translate(" + journeyMapPivot.x.toFixed(1) + " " + journeyMapPivot.y.toFixed(1) + ")" +
+        " scale(" + journeyMapZoom.toFixed(3) + ")" +
+        " translate(" + (-journeyMapPivot.x).toFixed(1) + " " + (-journeyMapPivot.y).toFixed(1) + ")"
+      );
+    }
+    syncJourneyMapZoomControls();
+  }
+
+  function setJourneyMapZoomAtPoint(nextZoom, focalPoint, baseZoom = journeyMapZoom, basePanX = journeyMapPanX, basePanY = journeyMapPanY) {
+    const zoom = clampMapZoom(nextZoom);
+    const pivot = journeyMapPivot;
+    const worldX = pivot.x + (focalPoint.x - basePanX - pivot.x) / baseZoom;
+    const worldY = pivot.y + (focalPoint.y - basePanY - pivot.y) / baseZoom;
+    journeyMapZoom = zoom;
+    journeyMapPanX = focalPoint.x - pivot.x - zoom * (worldX - pivot.x);
+    journeyMapPanY = focalPoint.y - pivot.y - zoom * (worldY - pivot.y);
+    applyJourneyMapTransform();
   }
 
   function changeJourneyMapZoom(delta) {
-    journeyMapZoom = Math.max(1, Math.min(3.5, Number((journeyMapZoom + delta).toFixed(2))));
-    syncJourneyMapZoomControls();
+    journeyMapZoom = clampMapZoom(Number((journeyMapZoom + delta).toFixed(2)));
+    applyJourneyMapTransform();
+  }
+
+  mapZoomOutButton?.addEventListener("click", () => changeJourneyMapZoom(-0.5));
+  mapZoomInButton?.addEventListener("click", () => changeJourneyMapZoom(0.5));
+  mapZoomResetButton?.addEventListener("click", () => {
+    journeyMapZoom = 1;
+    journeyMapPanX = 0;
+    journeyMapPanY = 0;
+    applyJourneyMapTransform();
+  });
+
+  function beginMapGesture() {
+    const active = Array.from(mapPointers.values());
+    if (active.length >= 2) {
+      const first = active[0];
+      const second = active[1];
+      const dx = second.clientX - first.clientX;
+      const dy = second.clientY - first.clientY;
+      const centerX = (first.clientX + second.clientX) / 2;
+      const centerY = (first.clientY + second.clientY) / 2;
+      const center = getJourneyMapSvgPoint(centerX, centerY);
+      if (!center) return;
+      mapGesture = {
+        type: "pinch",
+        startDistance: Math.max(1, Math.hypot(dx, dy)),
+        startZoom: journeyMapZoom,
+        startPanX: journeyMapPanX,
+        startPanY: journeyMapPanY,
+        startCenter: center
+      };
+      journeyMapView?.classList.add("is-gesturing");
+      return;
+    }
+
+    if (active.length === 1) {
+      const point = active[0];
+      const start = getJourneyMapSvgPoint(point.clientX, point.clientY);
+      if (!start) return;
+      mapGesture = {
+        type: "drag",
+        startPoint: start,
+        startPanX: journeyMapPanX,
+        startPanY: journeyMapPanY
+      };
+      journeyMapView?.classList.add("is-gesturing");
+      return;
+    }
+
+    mapGesture = null;
+    journeyMapView?.classList.remove("is-gesturing");
+  }
+
+  journeyMapView?.addEventListener("pointerdown", (event) => {
+    if (!journeyMapView.querySelector(".journey-map-svg")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    mapPointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+    try {
+      journeyMapView.setPointerCapture(event.pointerId);
+    } catch (_) {
+      // 古いブラウザーでは Pointer Capture が使えない場合がある。
+    }
+    beginMapGesture();
+  });
+
+  journeyMapView?.addEventListener("pointermove", (event) => {
+    if (!mapPointers.has(event.pointerId) || !mapGesture) return;
+    event.preventDefault();
+    mapPointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+
+    if (mapGesture.type === "drag" && mapPointers.size === 1) {
+      const pointer = mapPointers.get(event.pointerId);
+      const point = getJourneyMapSvgPoint(pointer.clientX, pointer.clientY);
+      if (!point) return;
+      journeyMapPanX = mapGesture.startPanX + point.x - mapGesture.startPoint.x;
+      journeyMapPanY = mapGesture.startPanY + point.y - mapGesture.startPoint.y;
+      applyJourneyMapTransform();
+      return;
+    }
+
+    if (mapGesture.type === "pinch" && mapPointers.size >= 2) {
+      const active = Array.from(mapPointers.values()).slice(0, 2);
+      const dx = active[1].clientX - active[0].clientX;
+      const dy = active[1].clientY - active[0].clientY;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      const center = getJourneyMapSvgPoint(
+        (active[0].clientX + active[1].clientX) / 2,
+        (active[0].clientY + active[1].clientY) / 2
+      );
+      if (!center) return;
+      const nextZoom = clampMapZoom(mapGesture.startZoom * distance / mapGesture.startDistance);
+      setJourneyMapZoomAtPoint(
+        nextZoom,
+        center,
+        mapGesture.startZoom,
+        mapGesture.startPanX,
+        mapGesture.startPanY
+      );
+    }
+  });
+
+  function finishMapPointer(event) {
+    if (!mapPointers.has(event.pointerId)) return;
+    mapPointers.delete(event.pointerId);
+    try {
+      if (journeyMapView.hasPointerCapture(event.pointerId)) {
+        journeyMapView.releasePointerCapture(event.pointerId);
+      }
+    } catch (_) {
+      // ブラウザー側で既に解放されている場合は何もしない。
+    }
+    beginMapGesture();
+  }
+
+  journeyMapView?.addEventListener("pointerup", finishMapPointer);
+  journeyMapView?.addEventListener("pointercancel", finishMapPointer);
+  journeyMapView?.addEventListener("lostpointercapture", (event) => {
+    if (mapPointers.has(event.pointerId)) {
+      mapPointers.delete(event.pointerId);
+      beginMapGesture();
+    }
+  });
+
+  journeyMapView?.addEventListener("wheel", (event) => {
+    if (!journeyMapView.querySelector(".journey-map-svg")) return;
+    event.preventDefault();
+    const focal = getJourneyMapSvgPoint(event.clientX, event.clientY);
+    if (!focal) return;
+    const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+    setJourneyMapZoomAtPoint(journeyMapZoom * factor, focal);
+  }, { passive: false });
+
+  syncJourneyMapZoomControls();
     updateJourneyMap(true);
   }
 
