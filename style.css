@@ -2952,62 +2952,6 @@ span.stops-preview {
     align-items: center;
   }
 
-  /* 駅名標全体を幅に連動させ、上部・帯・ローマ字部の縦比率を固定 */
-  .station-signboard {
-    container-type: inline-size;
-    --band-height: 6.7cqw;
-    --arrow-width: 5.5cqw;
-    display: grid;
-    grid-template-rows: 1.55fr 0.92fr 0.62fr;
-    gap: 0;
-    height: auto;
-    min-height: 0;
-    aspect-ratio: 3.3 / 1;
-    padding: 4px 0;
-    overflow: visible;
-  }
-
-  .sign-top {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-    padding: 0 2.5cqw;
-  }
-
-  .sign-main-name {
-    max-width: 100%;
-    font-size: clamp(1rem, 6.9cqw, 1.5rem);
-    line-height: 1.02;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-  }
-
-  .sign-hiragana {
-    font-size: 3.8cqw;
-    line-height: 1.05;
-    margin-top: 1px;
-  }
-
-  .sign-band-row {
-    height: 100%;
-    min-height: 0;
-    margin: 0 2.5cqw;
-  }
-
-  .sign-romaji-row {
-    height: 100%;
-    min-height: 0;
-    margin: 0 2.5cqw;
-    padding: 0 var(--arrow-width);
-  }
-
-  .sign-main-romaji {
-    font-size: 3.9cqw;
-    line-height: 1;
-  }
-
   /* 架線・架線柱の親レイヤーを近景より前に置く。
      子要素だけの z-index に頼らず、iOS Safariでも重なり順を安定させる。 */
   #scenery #catenary-system,
@@ -3298,26 +3242,19 @@ span.stops-preview {
 }
 .sign-top {
   min-width: 0;
-  overflow: hidden;
 }
 .sign-main-name,
 .sign-hiragana,
 .sign-main-romaji {
-  display: block;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: clip;
   white-space: nowrap;
   box-sizing: border-box;
 }
 .sign-main-name {
-  width: 100%;
-  letter-spacing: .06em;
-  line-height: 1.12;
+  max-width: 100%;
 }
 .sign-hiragana {
-  width: 100%;
-  line-height: 1.12;
+  max-width: 100%;
 }
 .sign-romaji-center {
   max-width: 86%;
@@ -3513,17 +3450,6 @@ span.stops-preview {
 }
 
 @media (max-width: 640px) {
-  .station-signboard {
-    width: 94%;
-    max-width: 460px;
-    padding: 6px 0 6px;
-  }
-  .sign-top {
-    padding-inline: 8px;
-  }
-  .sign-main-name {
-    letter-spacing: .025em;
-  }
   .pass-signboard {
     max-width: 230px;
   }
