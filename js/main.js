@@ -1274,11 +1274,18 @@ async function init() {
     syncJourneyMapZoomControls();
   }
 
-  function setJourneyMapZoomAtPoint(nextZoom, focalPoint, baseZoom = journeyMapZoom, basePanX = journeyMapPanX, basePanY = journeyMapPanY) {
+  function setJourneyMapZoomAtPoint(
+    nextZoom,
+    focalPoint,
+    baseZoom = journeyMapZoom,
+    basePanX = journeyMapPanX,
+    basePanY = journeyMapPanY,
+    baseFocalPoint = focalPoint
+  ) {
     const zoom = clampMapZoom(nextZoom);
     const pivot = journeyMapPivot;
-    const worldX = pivot.x + (focalPoint.x - basePanX - pivot.x) / baseZoom;
-    const worldY = pivot.y + (focalPoint.y - basePanY - pivot.y) / baseZoom;
+    const worldX = pivot.x + (baseFocalPoint.x - basePanX - pivot.x) / baseZoom;
+    const worldY = pivot.y + (baseFocalPoint.y - basePanY - pivot.y) / baseZoom;
     journeyMapZoom = zoom;
     journeyMapPanX = focalPoint.x - pivot.x - zoom * (worldX - pivot.x);
     journeyMapPanY = focalPoint.y - pivot.y - zoom * (worldY - pivot.y);
@@ -1384,7 +1391,8 @@ async function init() {
         center,
         mapGesture.startZoom,
         mapGesture.startPanX,
-        mapGesture.startPanY
+        mapGesture.startPanY,
+        mapGesture.startCenter
       );
     }
   });
