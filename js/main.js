@@ -639,38 +639,51 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
 
   const hh = String(hour).padStart(2, "0");
   const mm = String(Math.floor((gameTimeSeconds % 3600) / 60)).padStart(2, "0");
-  const shortStation = stationName.length > 8 ? stationName.slice(0, 8) : stationName;
-  const gradId = `photoSkyGrad_${uid}`;
+  const svgStation = escapeSvgText(stationName);
+  const gradId = 'photoSkyGrad_' + uid;
+  const shadeId = 'photoShade_' + uid;
   const weatherLabel = WEATHER_LABELS[weather] || "晴れ";
-  const groundColor = weather === "snow" ? "#f1f5f9" : isNight ? "#1e293b" : "#94a3b8";
+  const groundColor = weather === "snow" ? "#e8edf0" : isNight ? "#20352d" : "#8a9b69";
+  const dateText = calendarDate.month + "/" + calendarDate.day;
+  const timeText = String(hour).padStart(2, "0") + ":" + String(Math.floor((gameTimeSeconds % 3600) / 60)).padStart(2, "0");
 
   return {
-    svg: `
-      <svg width="240" height="148" viewBox="0 0 240 148" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 2px 5px rgba(15,23,42,0.14));">
-        <defs>
-          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${atmo.top}"/>
-            <stop offset="56%" stop-color="${atmo.mid}"/>
-            <stop offset="100%" stop-color="${atmo.bot}"/>
-          </linearGradient>
-        </defs>
-        <rect x="4" y="4" width="232" height="140" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
-        <rect x="14" y="12" width="212" height="100" fill="url(#${gradId})"/>
-        ${sunMoonSvg}
-        ${backdropSvg}
-        <rect x="14" y="92" width="212" height="20" fill="${groundColor}"/>
-        <line x1="14" y1="95" x2="226" y2="95" stroke="#facc15" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <polygon points="18,76 48,64 78,76" fill="${weather === "snow" ? "#e2e8f0" : "#1e3a5f"}"/>
-        <rect x="22" y="76" width="52" height="22" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
-        <rect x="30" y="79" width="36" height="9" rx="1" fill="#1e3a5f"/>
-        <text x="48" y="85.5" text-anchor="middle" font-size="6.2" font-weight="bold" fill="#ffffff">${shortStation}駅</text>
-        <line x1="198" y1="74" x2="198" y2="98" stroke="#334155" stroke-width="2"/>
-        <circle cx="198" cy="73" r="3.5" fill="${isNight ? "#fef08a" : "#e2e8f0"}"/>
-        ${weatherOverlaySvg}
-        <text x="18" y="131" font-size="10.5" font-weight="bold" fill="#1e293b">${shortStation}駅前</text>
-        <text x="222" y="131" text-anchor="end" font-size="8.2" font-weight="600" fill="#64748b">${calendarDate.month}/${calendarDate.day} ${hh}:${mm} (${weatherLabel})</text>
-      </svg>
-    `,
+    svg: '<svg width="320" height="244" viewBox="0 0 320 244" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + svgStation + '駅前の旅の記念写真">' +
+      '<defs>' +
+        '<linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + atmo.top + '"/><stop offset="56%" stop-color="' + atmo.mid + '"/><stop offset="100%" stop-color="' + atmo.bot + '"/></linearGradient>' +
+        '<linearGradient id="' + shadeId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10212b" stop-opacity="0"/><stop offset="100%" stop-color="#10212b" stop-opacity=".28"/></linearGradient>' +
+      '</defs>' +
+      '<rect x="4" y="4" width="312" height="236" rx="11" fill="#fffdf8" stroke="#bcae96" stroke-width="1.5"/>' +
+      '<rect x="10" y="10" width="300" height="180" rx="8" fill="#e9e3d8"/>' +
+      '<g transform="translate(-3.04 -0.32) scale(1.36)">' +
+        '<rect x="14" y="12" width="212" height="100" fill="url(#' + gradId + ')"/>' +
+        sunMoonSvg +
+        backdropSvg +
+        '<rect x="14" y="92" width="212" height="20" fill="' + groundColor + '"/>' +
+        '<line x1="14" y1="95" x2="226" y2="95" stroke="#facc15" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+        '<polygon points="18,76 48,64 78,76" fill="' + (weather === "snow" ? "#e2e8f0" : "#1e3a5f") + '"/>' +
+        '<rect x="22" y="76" width="52" height="22" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>' +
+        '<rect x="30" y="79" width="36" height="9" rx="1" fill="#1e3a5f"/>' +
+        '<text x="48" y="85.5" text-anchor="middle" font-size="6.2" font-weight="bold" fill="#ffffff" textLength="32" lengthAdjust="spacingAndGlyphs">' + svgStation + '</text>' +
+        '<line x1="198" y1="74" x2="198" y2="98" stroke="#334155" stroke-width="2"/>' +
+        '<circle cx="198" cy="73" r="3.5" fill="' + (isNight ? "#fef08a" : "#e2e8f0") + '"/>' +
+        weatherOverlaySvg +
+      '</g>' +
+      '<rect x="16" y="16" width="288" height="168" rx="5" fill="url(#' + shadeId + ')" opacity=".48"/>' +
+      '<rect x="16" y="16" width="288" height="168" rx="5" fill="none" stroke="#fffdf8" stroke-width="2"/>' +
+      '<rect x="25" y="24" width="94" height="19" rx="9.5" fill="#fffaf0" fill-opacity=".92"/>' +
+      '<text x="72" y="36.5" text-anchor="middle" font-size="8" font-weight="900" letter-spacing="1.2" fill="#4a4238">JOURNEY SNAP</text>' +
+      '<rect x="245" y="24" width="49" height="19" rx="9.5" fill="#fffaf0" fill-opacity=".92"/>' +
+      '<text x="269.5" y="36.5" text-anchor="middle" font-size="8" font-weight="800" fill="#4a4238">' + escapeSvgText(weatherLabel) + '</text>' +
+      '<path d="M23 174 L31 174 L31 182 M297 174 L289 174 L289 182" fill="none" stroke="#fffdf8" stroke-width="2.2" opacity=".9"/>' +
+      '<rect x="16" y="194" width="288" height="38" rx="4" fill="#f5eedf" stroke="#d8cbb4" stroke-width="1"/>' +
+      '<path d="M25 202 H295" stroke="#c7b89f" stroke-width=".7"/>' +
+      '<text x="27" y="209" font-size="6.8" font-weight="800" letter-spacing="1.2" fill="#8b7658">STATION MEMORY  /  ' + String(uid).replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase() + '</text>' +
+      '<text x="27" y="225" font-size="13.5" font-weight="900" fill="#3f4d43" textLength="168" lengthAdjust="spacingAndGlyphs">' + svgStation + '</text>' +
+      '<text x="292" y="216" text-anchor="end" font-size="8" font-weight="800" fill="#766b59">' + dateText + '  ' + timeText + '</text>' +
+      '<text x="292" y="226" text-anchor="end" font-size="7" font-weight="600" fill="#8c806e">RAILWAY POSTCARD</text>' +
+      '<circle cx="293" cy="205" r="2" fill="' + (weather === "snow" ? "#7c9ca9" : weather === "rain" ? "#527d91" : "#b68d4d") + '"/>' +
+    '</svg>',
     weatherLabel
   };
 }
