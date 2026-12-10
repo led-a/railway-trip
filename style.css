@@ -1330,45 +1330,7 @@ span.stops-preview {
 .hidden {
   display: none !important;
 }
-@media (max-width: 640px) {
-  .journey-panel {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 10px;
-    padding: 9px 10px;
-  }
-  .status-bar {
-    flex-wrap: wrap;
-    gap: 6px 9px;
-  }
-  .btn-rest {
-    padding-inline: 7px;
-  }
-  .info-panel {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .header-right {
-    align-items: flex-start;
-  }
-  .timetable-board {
-    padding: 12px 10px;
-  }
-  .mobile-scroll-hint {
-    display: block;
-  }
-  .table-wrapper {
-    margin-top: 4px;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-  }
-  .station-train {
-    width: 96%;
-    height: 94px;
-  }
-  .train-door {
-    width: 36px;
-    height: 58px;
-  }
-}
+
 .line-tab-btn {
   display: inline-flex;
   align-items: center;
@@ -1970,131 +1932,6 @@ span.stops-preview {
 }
 
 /* =========================================
-   スマホ用レスポンシブCSS (768px以下)
-   ========================================= */
-@media (max-width: 768px) {
-  body {
-    font-size: 14px;
-    padding: 0;
-    margin: 0;
-  }
-
-  .container {
-    width: 100%;
-    max-width: 100%;
-    padding: 8px 8px 16px;
-    box-sizing: border-box;
-  }
-
-  .floating-clock-hud {
-    top: 6px;
-    right: 8px;
-    padding: 4px 10px;
-    gap: 6px;
-  }
-
-  .floating-clock-hud .hud-station {
-    font-size: 0.72rem;
-    padding: 1px 6px;
-  }
-
-  .floating-clock-hud .hud-time {
-    font-size: 0.85rem;
-  }
-
-  #scenery {
-    height: 185px !important;
-    min-height: 170px;
-  }
-
-  .journey-panel {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px 10px;
-    padding: 8px;
-    font-size: 0.82rem;
-  }
-
-  .journey-panel-heading {
-    grid-column: 1 / -1;
-  }
-
-  .journey-metric {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .journey-metric progress {
-    width: 52px;
-    flex: 1;
-  }
-
-  .info-panel {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-
-  button {
-    min-height: 38px;
-    font-size: 13px;
-  }
-
-  .time-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .tab-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  table {
-    width: 100%;
-    font-size: 0.8rem;
-  }
-
-  th, td {
-    padding: 6px 4px;
-    white-space: nowrap;
-  }
-
-  .station-gate-controls {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-
-  #btn-open-stamp-book {
-    grid-column: 1 / -1;
-  }
-
-  .outside-actions-grid {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .outside-action-btn {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px;
-  }
-
-  .stamp-book-list {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-
-  .souvenir-book-list {
-    grid-template-columns: 1fr;
-  }
-}
-/* =========================================
    ステータスバー天気バッジ＆HUD天気表示
    ========================================= */
 .weather-badge {
@@ -2497,4 +2334,464 @@ span.stops-preview {
 
 .hotel-checkout-preview strong {
   color: #0f172a;
+}
+
+/* =========================================
+   スマホ・タブレット用レスポンシブCSS (768px以下)
+   ========================================= */
+@media (max-width: 768px) {
+  body {
+    font-size: 14px;
+    padding: 0;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom, 16px);
+  }
+
+  .container {
+    width: 100%;
+    max-width: 100%;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 20px;
+  }
+
+  /* 右上フローティング時計HUD（ノッチ対応・コンパクト化） */
+  .floating-clock-hud {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    right: 8px;
+    padding: 4px 8px;
+    gap: 5px;
+    max-width: calc(100vw - 16px);
+  }
+
+  .floating-clock-hud .hud-station,
+  .floating-clock-hud .hud-weather {
+    font-size: 0.7rem;
+    padding: 1px 5px;
+  }
+
+  .floating-clock-hud .hud-time {
+    font-size: 0.82rem;
+  }
+
+  /* ヘッダー・ステータスバー・時間操作パネル */
+  header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  header h1 {
+    font-size: 1.12rem;
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+
+  .data-disclaimer {
+    margin-top: -2px;
+    font-size: 0.72rem;
+  }
+
+  .header-right {
+    width: 100%;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    font-size: 0.82rem;
+  }
+
+  .location-badge,
+  .weather-badge {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+  }
+
+  /* 速度ボタン・スライダー・スキップ/休憩を押しやすく整理 */
+  .time-controls {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+
+  .time-controls button {
+    min-height: 38px;
+    padding: 6px 4px;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .time-scale-slider {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 4px 6px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+  }
+
+  .time-scale-slider input {
+    height: 22px;
+  }
+
+  #btn-skip,
+  #btn-rest {
+    grid-column: span 2;
+    font-size: 0.8rem;
+  }
+
+  /* 旅の記録（2列グリッド・プログレスバー幅統一） */
+  .journey-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 9px 10px;
+    margin-bottom: 10px;
+  }
+
+  .journey-panel-heading {
+    grid-column: 1 / -1;
+    font-size: 0.76rem;
+  }
+
+  .journey-metric {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px 6px;
+    font-size: 0.76rem;
+  }
+
+  .journey-metric progress {
+    grid-column: 1;
+    width: 100%;
+    height: 8px;
+  }
+
+  .journey-metric output {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    font-size: 0.84rem;
+  }
+
+  .journey-visits {
+    font-size: 0.76rem;
+    padding-top: 2px;
+    border-top: 1px dashed var(--border-color);
+  }
+
+  .journey-visits strong {
+    font-size: 0.9rem;
+  }
+
+  /* 車窓フレームと中身の高さ一致（下の隙間防止） */
+  .window-frame {
+    height: 195px;
+    border-width: 6px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+
+  #scenery,
+  .scenery {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  /* 駅名標（長い駅名でもはみ出さないサイズ調整） */
+  .station-signboard {
+    --band-height: 22px;
+    --arrow-width: 18px;
+    top: 12px;
+    width: 90%;
+    max-width: 340px;
+    border-width: 3px;
+    padding: 5px 0 5px;
+  }
+
+  .station-signboard::before,
+  .station-signboard::after {
+    top: -14px;
+    height: 14px;
+    width: 3px;
+  }
+
+  .station-signboard::before {
+    left: 22px;
+  }
+
+  .station-signboard::after {
+    right: 22px;
+  }
+
+  .sign-top {
+    padding: 0 8px 1px;
+  }
+
+  .sign-main-name {
+    font-size: clamp(1.35rem, 6vw, 1.85rem);
+    letter-spacing: 0.06em;
+  }
+
+  .sign-hiragana {
+    font-size: 0.78rem;
+  }
+
+  .sign-band-row {
+    margin: 2px 8px 0;
+  }
+
+  .sign-side-right .sign-neighbor-kanji {
+    margin-right: 0.5em;
+  }
+
+  .sign-side-left .sign-neighbor-kanji {
+    margin-left: 0.5em;
+  }
+
+  .sign-romaji-row {
+    margin: 3px 8px 0;
+  }
+
+  .sign-romaji-right .sign-neighbor-romaji {
+    margin-right: 10px;
+  }
+
+  .sign-romaji-left .sign-neighbor-romaji {
+    margin-left: 10px;
+  }
+
+  .sign-main-romaji {
+    font-size: 0.82rem;
+  }
+
+  /* 通過駅看板 */
+  .pass-signboard {
+    width: 185px;
+    padding: 3px 5px;
+  }
+
+  .pass-sign-name {
+    font-size: 1.05rem;
+  }
+
+  /* 駅停車中の列車サイズ調整 */
+  .station-train {
+    width: 96%;
+    height: 86px;
+  }
+
+  .train-door {
+    width: 34px;
+    height: 52px;
+  }
+
+  .train-bogie {
+    width: 54px;
+  }
+
+  /* 運行状況パネル・アナウンス */
+  .info-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 9px 8px;
+    margin-bottom: 10px;
+  }
+
+  .label {
+    font-size: 0.7rem;
+  }
+
+  .value {
+    font-size: 0.86rem;
+    word-break: break-word;
+  }
+
+  .log-box {
+    padding: 9px 11px;
+    font-size: 0.84rem;
+    margin-bottom: 12px;
+  }
+
+  /* 到着時の乗り換え選択パネル */
+  .choice-panel {
+    padding: 12px 10px;
+    margin-bottom: 12px;
+  }
+
+  .choice-message {
+    font-size: 0.88rem;
+  }
+
+  .choice-buttons {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .choice-buttons button {
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.88rem;
+  }
+
+  /* 改札内外コントロール */
+  .station-gate-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 10px 0;
+  }
+
+  .gate-btn {
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    text-align: center;
+  }
+
+  #btn-open-stamp-book {
+    grid-column: 1 / -1;
+  }
+
+  /* 発車時刻表ボード・タブ・横スクロール表 */
+  .timetable-board {
+    padding: 12px 10px;
+  }
+
+  .board-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .board-header h2 {
+    font-size: 0.98rem;
+  }
+
+  .selector-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+
+  .tab-list {
+    width: 100%;
+    gap: 5px;
+  }
+
+  .tab-btn {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 0.8rem;
+  }
+
+  .mobile-scroll-hint {
+    display: block;
+    font-size: 0.72rem;
+    margin-top: 2px;
+  }
+
+  .table-wrapper {
+    margin-top: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+  }
+
+  table {
+    min-width: 600px;
+    font-size: 0.78rem;
+  }
+
+  th,
+  td {
+    padding: 7px 6px;
+  }
+
+  td.stops-preview {
+    min-width: 210px;
+    font-size: 0.73rem;
+  }
+
+  /* 右端の「乗車する」ボタンを横スクロール中も常に固定表示 */
+  th:last-child,
+  td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    box-shadow: -3px 0 6px rgba(0, 0, 0, 0.06);
+  }
+
+  th:last-child {
+    background-color: var(--panel-bg);
+  }
+
+  td:last-child {
+    background-color: var(--card-bg);
+  }
+
+  .btn-board {
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
+
+  /* 改札外アクション */
+  .outside-actions-grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .outside-action-btn {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    min-height: 46px;
+  }
+
+  .outside-action-btn .action-title {
+    font-size: 0.85rem;
+  }
+
+  .outside-action-btn .action-meta {
+    font-size: 0.72rem;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* iOS Safariの自動ズーム防止のため時刻入力は16px以上 */
+  .hotel-time-picker-label input[type="time"] {
+    font-size: 16px;
+  }
+
+  /* 旅の記録帳モーダル */
+  .stamp-book-modal {
+    padding: 8px;
+  }
+
+  .stamp-book-content {
+    max-height: 88vh;
+    padding: 12px;
+  }
+
+  .stamp-book-header h3 {
+    font-size: 0.94rem;
+  }
+
+  .stamp-book-list,
+  .photo-book-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .souvenir-book-list {
+    grid-template-columns: 1fr;
+  }
 }
