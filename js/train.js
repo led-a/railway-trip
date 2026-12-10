@@ -102,7 +102,8 @@ export class TrainSimulator {
 
   isTemporaryTrainOperating(train, daysAhead = 0) {
     if (!train?.isTemporary) return true;
-    const rate = Math.max(0, Math.min(100, Number(train.temporaryOperatingDayRate ?? 10)));
+    const rawRate = Number(train.temporaryOperatingDayRate ?? 10);
+    const rate = Number.isFinite(rawRate) ? Math.max(0, Math.min(100, rawRate)) : 10;
     if (rate <= 0) return false;
     if (rate >= 100) return true;
 
