@@ -2795,3 +2795,237 @@ span.stops-preview {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================
+   スマートフォン表示の整理・駅名標の比率固定
+   ========================================= */
+@media (max-width: 768px) {
+  /* 状態表示を2×2にまとめ、情報の位置を固定 */
+  .status-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 6px;
+    padding: 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+  }
+
+  .status-bar > span {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 32px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--panel-bg);
+    line-height: 1.3;
+  }
+
+  .status-bar .location-badge,
+  .status-bar .weather-badge {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
+
+  .status-bar > span:last-child {
+    justify-content: space-between;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: 0.78rem;
+  }
+
+  /* 時間操作をひとまとまりにし、スライダーの二重カード感をなくす */
+  .time-controls {
+    gap: 7px;
+    padding: 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+  }
+
+  .time-controls button {
+    min-height: 40px;
+    border-radius: 7px;
+  }
+
+  .time-scale-slider {
+    padding: 2px 4px 0;
+    background: transparent;
+    border: 0;
+  }
+
+  /* 旅の記録は各項目を小さなカードにして区切る */
+  .journey-panel {
+    gap: 7px;
+    padding: 9px;
+    border-radius: 9px;
+  }
+
+  .journey-metric {
+    min-width: 0;
+    padding: 7px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+  }
+
+  .journey-visits {
+    padding: 5px 4px 2px;
+    border-top: 0;
+  }
+
+  /* 車窓と運行情報の間隔を統一 */
+  .window-frame {
+    margin-bottom: 10px;
+  }
+
+  .info-panel {
+    gap: 7px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .info-item {
+    min-width: 0;
+    padding: 9px 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+  }
+
+  .label {
+    margin-bottom: 4px;
+  }
+
+  .value {
+    line-height: 1.35;
+  }
+
+  /* 路線・方面タブを折り返さず横スクロールにして縦の圧迫を防止 */
+  .selector-group {
+    display: grid;
+    grid-template-columns: 3.2em minmax(0, 1fr);
+    align-items: start;
+    gap: 7px;
+    margin-bottom: 9px;
+  }
+
+  .selector-label {
+    min-width: 0;
+    padding-top: 9px;
+  }
+
+  .tab-list {
+    width: auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0 1px 5px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .tab-btn {
+    flex: 0 0 auto;
+    min-height: 36px;
+    border-radius: 7px;
+  }
+
+  .tab-list::-webkit-scrollbar {
+    height: 3px;
+  }
+
+  .timetable-board {
+    margin-top: 10px;
+    border-radius: 9px;
+  }
+
+  .board-header {
+    align-items: center;
+  }
+
+  /* 駅名標全体を幅に連動させ、上部・帯・ローマ字部の縦比率を固定 */
+  .station-signboard {
+    container-type: inline-size;
+    --band-height: 6.7cqw;
+    --arrow-width: 5.5cqw;
+    display: grid;
+    grid-template-rows: 1.55fr 0.92fr 0.62fr;
+    gap: 0;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 3.3 / 1;
+    padding: 4px 0;
+    overflow: visible;
+  }
+
+  .sign-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 0 2.5cqw;
+  }
+
+  .sign-main-name {
+    max-width: 100%;
+    font-size: clamp(1rem, 6.9cqw, 1.5rem);
+    line-height: 1.02;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .sign-hiragana {
+    font-size: 3.8cqw;
+    line-height: 1.05;
+    margin-top: 1px;
+  }
+
+  .sign-band-row {
+    height: 100%;
+    min-height: 0;
+    margin: 0 2.5cqw;
+  }
+
+  .sign-romaji-row {
+    height: 100%;
+    min-height: 0;
+    margin: 0 2.5cqw;
+    padding: 0 var(--arrow-width);
+  }
+
+  .sign-main-romaji {
+    font-size: 3.9cqw;
+    line-height: 1;
+  }
+
+  /* 架線・架線柱の親レイヤーを近景より前に置く。
+     子要素だけの z-index に頼らず、iOS Safariでも重なり順を安定させる。 */
+  #scenery #catenary-system,
+  #scenery.has-viaduct #catenary-system {
+    position: absolute !important;
+    z-index: 4 !important;
+  }
+
+  #scenery #near-layer,
+  #scenery #far-layer {
+    z-index: 2 !important;
+  }
+
+  #scenery #catenary-spans {
+    z-index: 1 !important;
+  }
+
+  #scenery #poles {
+    z-index: 2 !important;
+  }
+}
