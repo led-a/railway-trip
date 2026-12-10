@@ -2305,6 +2305,11 @@ async function init() {
     const env = sim.getEnvironmentContext(selectedLineId);
     const stationTrain = sim.getStationTrainVisualState(gameTimeSeconds, selectedLineId, selectedDirId);
     scenery.update(sim.currentSpeed, gameDeltaSeconds, env, stationTrain);
+    sound.setTrainRunning(
+      sim.mode === "running",
+      sim.currentSpeed,
+      Boolean(sceneryEl?.classList.contains("is-in-tunnel"))
+    );
     updateJourneyMap();
     maybeTriggerWindowDiscovery(env, gameDeltaSeconds);
     syncWeatherBadges(currentWeather);
