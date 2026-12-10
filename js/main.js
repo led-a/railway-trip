@@ -46,11 +46,14 @@ function createRandomStartDate() {
 function getCalendarDate(startDate, elapsedDays) {
   let mIdx = startDate.month - 1;
   let day = startDate.day + Math.max(0, elapsedDays);
+  let yearOffset = 0;
   while (day > DAYS_IN_MONTH[mIdx]) {
     day -= DAYS_IN_MONTH[mIdx];
     mIdx = (mIdx + 1) % 12;
+    if (mIdx === 0) yearOffset++;
   }
-  return { month: mIdx + 1, day };
+  const dayOfYear = DAYS_IN_MONTH.slice(0, mIdx).reduce((sum, days) => sum + days, 0) + day - 1;
+  return { month: mIdx + 1, day, yearOffset, dayOfYear };
 }
 
 function isSnowyRegion(stationName = "", lineName = "") {
@@ -864,6 +867,7 @@ async function init() {
   // 裏日付（ゲーム開始時にランダムで月日を決定）と時間帯別天気スケジュール
   let startCalendarDate = createRandomStartDate();
   let currentCalendarDate = getCalendarDate(startCalendarDate, 0);
+  sim.setServiceDate(currentCalendarDate.yearOffset, currentCalendarDate.dayOfYear, true);
   let dailyWeatherSchedule = createDailyWeatherSchedule(
     currentCalendarDate.month,
     isSnowyRegion(sim.currentStation, "")
@@ -1949,6 +1953,7 @@ async function init() {
       lastResetServiceDay = currentServiceDay;
       const elapsedDays = currentServiceDay - startServiceDay;
       currentCalendarDate = getCalendarDate(startCalendarDate, elapsedDays);
+      sim.setServiceDate(currentCalendarDate.yearOffset, currentCalendarDate.dayOfYear);
       const lineName = sim.getAvailableLinesAtCurrentStation().find((l) => l.id === selectedLineId)?.name || "";
       dailyWeatherSchedule = createDailyWeatherSchedule(
         currentCalendarDate.month,
@@ -2580,6 +2585,7 @@ async function init() {
     lastConditionTime = gameTimeSeconds;
     startCalendarDate = createRandomStartDate();
     currentCalendarDate = getCalendarDate(startCalendarDate, 0);
+    sim.setServiceDate(currentCalendarDate.yearOffset, currentCalendarDate.dayOfYear, true);
     dailyWeatherSchedule = createDailyWeatherSchedule(currentCalendarDate.month, isSnowyRegion(sim.currentStation, ""));
     currentWeather = getWeatherAtTime(dailyWeatherSchedule, gameTimeSeconds);
     applyWeatherVisuals(currentWeather);
