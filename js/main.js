@@ -296,23 +296,100 @@ function computeAtmosphereStyle(gameTimeSeconds, weather) {
   };
 }
 
+
+const STATION_SPECIAL_STAMPS = Object.freeze({
+  "東京":"丸の内駅舎|赤煉瓦の駅舎から旅立つ|station|city|#963f35",
+  "上野":"上野の森|緑と文化に出会う北の玄関|tree|city|#39734e",
+  "大宮":"鉄道のまち|列車の歴史が集う街|train|city|#315b78",
+  "熊谷":"花と風の駅|旅路に咲く季節の彩り|flower|town|#a94e65",
+  "本庄早稲田":"本と知のまち|新しい旅のページを開く|book|town|#6b527f",
+  "高崎":"だるまの駅|願いを乗せて走り出す|daruma|town|#a64036",
+  "上毛高原":"上州の山並み|山の空気を感じる高原駅|mountain|mountain|#55735b",
+  "越後湯沢":"雪国の玄関|白い山々と湯けむりの旅|snow|mountain|#47758c",
+  "浦佐":"魚沼の実り|田園に実る豊かな季節|rice|rural|#6c7540",
+  "長岡":"夜空の花火|夏の夜空に広がる光|fireworks|town|#57518b",
+  "燕三条":"ものづくりの街|磨かれた技と旅の出会い|craft|town|#596c79",
+  "新潟":"信濃川と港|水辺から広がる日本海の旅|port|sea|#326d80",
+  "小山":"花咲く乗換駅|路線が交わる旅の分岐点|flower|town|#9b586d",
+  "宇都宮":"餃子の街|街の味に出会う途中下車|dumpling|town|#9b6537",
+  "那須塩原":"那須の森|高原の風と緑に包まれて|tree|mountain|#47704d",
+  "新白河":"白河の城下|歴史をたどるみちのくの旅|castle|historic|#87543d",
+  "郡山":"星降る街|音楽と光がつなぐ旅|star|city|#55598a",
+  "福島":"くだものの里|季節の実りをたずさえて|fruit|town|#a9564e",
+  "白石蔵王":"蔵王の峰|山並みを越えて北へ|mountain|mountain|#58765d",
+  "仙台":"杜の都|けやき並木に迎えられて|tree|city|#397052",
+  "古川":"大崎の田園|広い空と稲穂の風景|rice|rural|#687742",
+  "くりこま高原":"高原の稜線|山々を望む静かな駅|mountain|mountain|#55745d",
+  "一ノ関":"渓谷を渡る|川の流れが刻む旅の道|bridge|town|#527282",
+  "水沢江刺":"星空のまち|北の空に思いを馳せて|star|town|#525b83",
+  "北上":"桜色の旅路|春風に揺れる花の道|flower|town|#9b586d",
+  "新花巻":"銀河の入口|星と物語に出会う駅|star|town|#5b568c",
+  "盛岡":"岩手山を望む街|山並みと街並みが出会う|mountain|city|#4f6f6d",
+  "いわて沼宮内":"高原の風|牧草地を渡る風を感じて|tree|mountain|#587653",
+  "二戸":"北の城下町|歴史の面影をたどる旅|castle|town|#87543d",
+  "八戸":"海風の港町|潮の香りに誘われて|port|sea|#326d80",
+  "七戸十和田":"北の実り|大地の恵みを乗せて|rice|rural|#6b7846",
+  "新青森":"祭りの灯|北国の夜を彩るあかり|lantern|city|#a34b37",
+  "奥津軽いまべつ":"津軽の海峡|海峡を越える旅のしるし|bridge|rural|#477184",
+  "木古内":"海峡の駅|海と山に囲まれた道のり|sea|sea|#34748a",
+  "新函館北斗":"北斗の旅印|北の大地へ続く線路|train|town|#3e647d"
+});
+
+function createSpecialStationStampSvg(stationName, data) {
+  const [title, phrase, type, motif, ink] = data.split("|");
+  const gold = "#d6b77b";
+  const icons = {
+    station:'<path d="M42 104 V57 H118 V104 L80 38 Z M72 104 V88 Q80 78 88 88 V104" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>',
+    tree:'<path d="M80 111 V80 M50 109 V82 M110 109 V82" stroke="' + ink + '" stroke-width="5"/><circle cx="80" cy="61" r="25" fill="' + gold + '" stroke="' + ink + '" stroke-width="2"/><circle cx="50" cy="72" r="18" fill="' + gold + '" stroke="' + ink + '" stroke-width="2"/><circle cx="110" cy="72" r="18" fill="' + gold + '" stroke="' + ink + '" stroke-width="2"/>',
+    train:'<rect x="42" y="57" width="76" height="44" rx="9" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/><rect x="52" y="66" width="20" height="14" fill="#fffaf0"/><rect x="80" y="66" width="25" height="14" fill="#fffaf0"/><circle cx="60" cy="104" r="7" fill="' + ink + '"/><circle cx="101" cy="104" r="7" fill="' + ink + '"/>',
+    flower:'<path d="M80 76 C52 45 46 72 73 83 C45 93 66 112 80 90 C96 112 116 93 87 83 C114 72 108 45 80 76 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2"/><path d="M80 91 V113" stroke="' + ink + '" stroke-width="3"/>',
+    book:'<path d="M36 58 Q60 51 80 65 Q100 51 124 58 V107 Q100 99 80 113 Q60 99 36 107 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/><path d="M80 65 V113" fill="none" stroke="' + ink + '" stroke-width="2"/>',
+    daruma:'<path d="M80 50 C53 50 44 70 49 94 Q55 116 80 116 Q105 116 111 94 C116 70 107 50 80 50 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/><circle cx="67" cy="79" r="3" fill="' + ink + '"/><circle cx="93" cy="79" r="3" fill="' + ink + '"/><path d="M67 96 Q80 105 93 96" fill="none" stroke="' + ink + '" stroke-width="2"/>',
+    mountain:'<path d="M27 109 L63 53 L82 81 L102 44 L135 109 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/><path d="M52 70 L63 53 L74 70 M91 62 L102 44 L113 64" fill="none" stroke="#fffaf0" stroke-width="5"/>',
+    snow:'<path d="M28 110 L65 50 L83 78 L105 42 L135 110 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/><path d="M54 68 L65 50 L77 69 M94 59 L105 42 L116 61" fill="none" stroke="#fffaf0" stroke-width="5"/>',
+    rice:'<path d="M80 113 V54 M80 76 Q56 62 50 51 M80 87 Q104 70 111 57 M80 99 Q58 88 49 78" fill="none" stroke="' + ink + '" stroke-width="2.8"/><path d="M50 51 l-8 -4 M111 57 l8 -5 M49 78 l-8 -4" stroke="' + gold + '" stroke-width="5"/>',
+    fireworks:'<circle cx="80" cy="78" r="20" fill="none" stroke="' + gold + '" stroke-width="4"/><circle cx="80" cy="78" r="5" fill="' + gold + '"/><path d="M80 39 V27 M80 117 V105 M41 78 H29 M131 78 H119 M53 51 L44 42 M116 114 L107 105 M107 51 L116 42" stroke="' + ink + '" stroke-width="3"/>',
+    craft:'<circle cx="80" cy="80" r="29" fill="' + gold + '" stroke="' + ink + '" stroke-width="3"/><circle cx="80" cy="80" r="10" fill="#fffaf0"/><path d="M80 42 V30 M80 130 V118 M42 80 H30 M130 80 H118 M53 53 L44 44 M116 116 L107 107" stroke="' + ink + '" stroke-width="3"/>',
+    port:'<path d="M40 82 H120 L108 102 H53 Z M61 82 V58 H96 V82 M73 58 V48 H84 V58" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/><path d="M28 110 Q45 101 62 110 T96 110 T132 110" fill="none" stroke="' + ink + '" stroke-width="2.5"/>',
+    dumpling:'<path d="M38 96 Q80 31 122 96 Q114 112 80 112 Q46 112 38 96 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/><path d="M49 88 Q80 74 111 88 M59 76 L64 84 M80 67 V81 M101 76 L96 84" fill="none" stroke="' + ink + '" stroke-width="2"/>',
+    castle:'<path d="M40 108 V78 H54 V65 H68 V78 H92 V65 H106 V78 H120 V108 Z M61 78 V54 L80 42 L99 54 V78" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>',
+    star:'<path d="M80 43 L90 69 L118 70 L96 87 L104 115 L80 98 L56 115 L64 87 L42 70 L70 69 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>',
+    fruit:'<path d="M80 57 C57 39 39 67 50 94 C62 122 98 122 110 94 C121 67 103 39 80 57 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>',
+    bridge:'<path d="M28 108 H132 M40 108 V76 M120 108 V76 M40 77 Q80 121 120 77 M40 77 H120" fill="none" stroke="' + ink + '" stroke-width="3"/>',
+    lantern:'<path d="M64 48 H96 L104 61 V98 L96 111 H64 L56 98 V61 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>',
+    sea:'<path d="M25 84 Q43 74 61 84 T97 84 T133 84 M25 103 Q43 93 61 103 T97 103 T133 103" fill="none" stroke="' + ink + '" stroke-width="2.5"/><path d="M57 77 L80 48 L103 77 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>'
+  };
+  const frame = hashStationName(stationName) % 2
+    ? '<polygon points="80,7 145,44 145,116 80,153 15,116 15,44" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/>'
+    : '<circle cx="80" cy="80" r="73" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/><circle cx="80" cy="80" r="66" fill="none" stroke="' + gold + '" stroke-width="1.5" stroke-dasharray="3 2"/>';
+  return '<svg width="144" height="144" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">' + frame +
+    '<text x="80" y="27" text-anchor="middle" font-size="8" font-weight="bold" letter-spacing="1" fill="' + ink + '">RAILWAY JOURNEY</text>' +
+    '<text x="80" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="' + ink + '">' + title + '</text>' + (icons[type] || icons.train) +
+    '<text x="80" y="128" text-anchor="middle" font-size="13" font-weight="bold" fill="' + ink + '">' + stationName + '駅</text>' +
+    '<text x="80" y="141" text-anchor="middle" font-size="7.5" fill="' + ink + '">' + phrase + '</text>' +
+    '<text x="80" y="151" text-anchor="middle" font-size="6.5" fill="' + ink + '">駅限定・特別記念印</text></svg>';
+}
 function getStationMotif(stationName, sceneryHint = "") {
-  if (/海|浜|港|湾|浦|岬|島|海岸/.test(stationName) || /sea|ocean|coast/.test(sceneryHint)) {
-    return "sea";
-  }
-  if (/山|岳|峰|峠|高原|森|渓|川/.test(stationName) || /mountain|forest/.test(sceneryHint)) {
-    return "mountain";
-  }
-  if (/東京|新宿|渋谷|品川|梅田|大阪|名古屋|博多|札幌|仙台|横浜|大宮/.test(stationName) || /city|urban/.test(sceneryHint)) {
-    return "city";
-  }
-  if (/温泉|湯|寺|社|城|宮|古都|観光/.test(stationName)) {
-    return "historic";
-  }
+  const special = STATION_SPECIAL_STAMPS[stationName];
+  if (special) return special.split("|")[3];
+  const theme = String(sceneryHint || "").toLowerCase().replace(/[ -]+/g, "_");
+  if (/sea|ocean|coast|coastal/.test(theme)) return "sea";
+  if (/mountain|alpine|hillside/.test(theme)) return "mountain";
+  if (/historic/.test(theme)) return "historic";
+  if (/rural_suburban/.test(theme)) return "town";
+  if (/rural/.test(theme)) return "rural";
+  if (/mid_urban|suburban/.test(theme)) return "town";
+  if (/(^|_)urban(_|$)/.test(theme)) return "city";
+  const name = String(stationName || "");
+  if (/港|湾|岬|島|海岸|海辺|浜|磯/.test(name)) return "sea";
+  if (/山|岳|峰|峠|高原|森|渓/.test(name)) return "mountain";
+  if (/温泉|湯|寺|社|城|宮|古都|観光/.test(name)) return "historic";
+  if (/東京|新宿|渋谷|品川|池袋|札幌|仙台|盛岡|青森|新潟|長野|金沢|富山|名古屋|京都|大阪|岡山|広島|博多|小倉|熊本|鹿児島|横浜|川崎|千葉/.test(name)) return "city";
+  if (/高崎|宇都宮|水戸|甲府|郡山|福島|静岡|浜松|高松|松山|大宮|八戸|長岡|高岡/.test(name)) return "town";
   return "train";
 }
 
-function createStationStampSvg(stationName, sceneryHint = "") {
+function createStationStampSvg(stationName, sceneryHint = "") {\n  const special = STATION_SPECIAL_STAMPS[stationName];\n  if (special) return createSpecialStationStampSvg(stationName, special);
   const h = hashStationName(stationName);
   const colors = ["#c93a2b", "#1f4e78", "#236b48", "#6b3582", "#8c4a27"];
   const color = colors[h % colors.length];
@@ -322,7 +399,7 @@ function createStationStampSvg(stationName, sceneryHint = "") {
   const catchphrases = {
     sea: "潮風と波音の旅情",
     mountain: "緑と清流のふるさと",
-    city: "人と鉄道が行き交う街",
+    city: "人と鉄道が行き交う街",\n    town: "商店街と暮らしが息づく街",\n    rural: "田畑と山並みが広がる駅",
     historic: "歴史と文化が息づく駅",
     train: "鉄路がつなぐ思い出の駅"
   };
@@ -370,6 +447,10 @@ function createStationStampSvg(stationName, sceneryHint = "") {
       <rect x="80" y="54" width="22" height="30" fill="none" stroke="${color}" stroke-width="2"/>
       <line x1="28" y1="84" x2="112" y2="84" stroke="${color}" stroke-width="2"/>
     `;
+  } else if (motif === "town") {
+    centerArt = '<path d="M28 84 H118 M34 84 V58 H58 V84 M64 84 V48 H92 V84 M98 84 V62 H118 V84 M30 58 L46 46 L62 58 M60 48 L78 36 L96 48" fill="none" stroke="' + color + '" stroke-width="2.2"/>';
+  } else if (motif === "rural") {
+    centerArt = '<path d="M24 82 Q46 65 68 82 T112 82 M24 94 H116 M34 77 L42 55 M58 78 L66 51 M84 78 L92 55 M30 103 H112" fill="none" stroke="' + color + '" stroke-width="2.4"/>';
   } else if (motif === "historic") {
     centerArt = `
       <path d="M36 46 H104 M42 54 H98 M50 54 V84 M90 54 V84" stroke="${color}" stroke-width="2.5" fill="none"/>
@@ -421,6 +502,18 @@ function getStationSouvenirCatalog(stationName, sceneryHint = "") {
       { name: `${stationName}老舗銘菓・黄金カステラ`, category: "老舗和洋菓子", color: "#b45309" },
       { name: `${stationName}発・復刻レトロ駅名標マグネット`, category: "鉄道グッズ", color: "#1d4ed8" },
       { name: `${stationName}名店監修・特製レトルトカレー箱`, category: "ご当地グルメ土産", color: "#b91c1c" }
+    ],
+    town: [
+      { name: `${stationName}駅前商店街の焼き菓子セット`, category: "街のお菓子", color: "#9a633c" },
+      { name: `${stationName}老舗ベーカリーの限定ラスク`, category: "ご当地パン", color: "#b77945" },
+      { name: `${stationName}駅名入りマグカップ`, category: "駅限定グッズ", color: "#52705d" },
+      { name: `${stationName}商店街デザインの手ぬぐい`, category: "街の雑貨", color: "#8b5e83" }
+    ],
+    rural: [
+      { name: `${stationName}産こしひかり小袋`, category: "地域の農産品", color: "#8a7a3d" },
+      { name: `${stationName}季節の果実ジャム`, category: "農産加工品", color: "#a35b48" },
+      { name: `${stationName}里山のはちみつ瓶`, category: "自然の恵み", color: "#b7791f" },
+      { name: `${stationName}棚田風景のポストカード`, category: "旅の記念品", color: "#5f8061" }
     ],
     historic: [
       { name: `${stationName}門前名物・薄皮こしあん饅頭`, category: "老舗和菓子", color: "#991b1b" },
@@ -1207,7 +1300,9 @@ async function init() {
     if (sim.mode !== "station" || !isOutsideGate) return;
     const station = sim.currentStation;
     const env = sim.getEnvironmentContext(selectedLineId);
-    const sceneryHint = env?.currBaseScenery || env?.currScenery || "";
+    const sceneryHint = env?.mode === "station"
+      ? (env.currScenery || env.currBaseScenery || "")
+      : (env?.currScenery || env?.currBaseScenery || "");
 
     const advanceMinutes = (mins) => {
       const deltaSec = mins * 60;
