@@ -669,9 +669,13 @@ export class Scenery {
       #scenery .tunnel-overlay {
         z-index: 3 !important;
       }
+      /* 架線レイヤー自体を近景より前に固定する。
+         親が auto だと、モバイルSafariで子レイヤーの3D合成順が
+         近景より後ろに回ることがある。 */
       #scenery #catenary-system,
       #scenery.has-viaduct #catenary-system {
-        z-index: auto !important;
+        position: absolute !important;
+        z-index: 4 !important;
       }
       #scenery #catenary-spans {
         z-index: 4 !important;
