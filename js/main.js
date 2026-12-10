@@ -1056,10 +1056,10 @@ async function init() {
       poolName = "mountain";
     } else if (/rural/.test(theme)) {
       poolName = "rural";
-    } else if (/urban/.test(theme)) {
-      poolName = "city";
     } else if (/suburban|mid_urban/.test(theme)) {
       poolName = "town";
+    } else if (/urban/.test(theme)) {
+      poolName = "city";
     }
 
     const isRare = Math.random() < 0.08;
