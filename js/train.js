@@ -654,7 +654,8 @@ export class TrainSimulator {
       lineColor,
       trainType: train.type,
       destination: train.destination,
-      departure: stop.departure
+      departure: stop.departure,
+      vehicleType: this.getVehicleConditionProfile(train, stop).vehicleType
     };
   }
 
@@ -1147,18 +1148,33 @@ export class TrainSimulator {
       const profileSpeedCap = this.getSegmentSpeedCapWithLookahead(segmentProgress, decelRate);
       const cruiseSpeed = Math.min(scheduledCruiseSpeed, profileSpeedCap);
       const enforcingRestriction = profileSpeedCap < scheduledCruiseSpeed || this.currentSpeed > currentSpeedLimit;
-      const brakeDistanceKm = (this.currentSpeed * this.currentSpeed) / (7200 * decelRate);
-      if (this.remainingDistance <= brakeDistanceKm + 0.008) {
-        const minApproachSpeed = simClock >= arrSec ? 15 : 8;
-        this.currentSpeed = Math.max(minApproachSpeed, this.currentSpeed - decelRate * dt);
-      } else if (this.currentSpeed < cruiseSpeed) {
-        this.currentSpeed = Math.min(cruiseSpeed, this.currentSpeed + accelRate * dt);
+      // 残距離から駅までに停止できる速度を逆算。進入最低速度は設けない。
+      const stationBrakeSpeed = Math.sqrt(
+        7200 * decelRate * Math.max(0, this.remainingDistance - 0.001)
+      );
+      const targetSpeed = Math.min(cruiseSpeed, profileSpeedCap, stationBrakeSpeed);
+      const previousSpeed = this.currentSpeed;
+
+      if (this.currentSpeed > targetSpeed + 0.02) {
+        this.currentSpeed = Math.max(targetSpeed, this.currentSpeed - decelRate * dt);
+      } else if (this.currentSpeed < targetSpeed - 0.02) {
+        this.currentSpeed = Math.min(targetSpeed, this.currentSpeed + accelRate * dt);
       } else {
-        const brakingRate = enforcingRestriction ? decelRate : decelRate * 0.5;
-        this.currentSpeed = Math.max(cruiseSpeed, this.currentSpeed - brakingRate * dt);
+        this.currentSpeed = targetSpeed;
       }
-      const movedKm = (this.currentSpeed / 3600) * dt;
-      this.remainingDistance = Math.max(0, this.remainingDistance - movedKm);
+
+      const movedKm = ((previousSpeed + this.currentSpeed) / 2 / 3600) * dt;
+      if (movedKm >= this.remainingDistance) {
+        this.remainingDistance = 0;
+        this.currentSpeed = 0;
+      } else {
+        this.remainingDistance = Math.max(0, this.remainingDistance - movedKm);
+      }
+    }
+    // 1 m以内に入り、ほぼ停止してから到着処理に移る。
+    if (this.remainingDistance <= 0.001 && this.currentSpeed <= 0.8) {
+      this.remainingDistance = 0;
+      this.currentSpeed = 0;
     }
     const p = this.getSegmentProgress();
     let passedEvent = null;
