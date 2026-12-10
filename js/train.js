@@ -84,11 +84,45 @@ export class TrainSimulator {
     this.activeServiceDayOffset = 0;
     this.activeServiceStartSec = null;
     this.alightedTrainInfo = null;
+    this.serviceYearIndex = 0;
+    this.serviceDayOfYear = 0;
+    this.temporaryOperatingDayCache = new Map();
     this.vehicleTypeByName = new Map(
       (timetableData._generatorConfig?.trainTypes || [])
         .filter((type) => type?.name && VALID_VEHICLE_TYPES.has(type.vehicleType))
         .map((type) => [type.name, type.vehicleType])
     );
+  }
+
+  setServiceDate(yearIndex, dayOfYear, resetSchedule = false) {
+    this.serviceYearIndex = Math.max(0, Math.floor(Number(yearIndex) || 0));
+    this.serviceDayOfYear = Math.max(0, Math.min(364, Math.floor(Number(dayOfYear) || 0)));
+    if (resetSchedule) this.temporaryOperatingDayCache.clear();
+  }
+
+  isTemporaryTrainOperating(train, daysAhead = 0) {
+    if (!train?.isTemporary) return true;
+    const rate = Math.max(0, Math.min(100, Number(train.temporaryOperatingDayRate ?? 10)));
+    if (rate <= 0) return false;
+    if (rate >= 100) return true;
+
+    const absoluteDay = this.serviceYearIndex * 365 + this.serviceDayOfYear + Math.max(0, Math.floor(Number(daysAhead) || 0));
+    const yearIndex = Math.floor(absoluteDay / 365);
+    const dayOfYear = absoluteDay % 365;
+    const typeKey = String(train.temporaryTypeId || train.generatorTypeId || train.type || train.id || "temporary");
+    const cacheKey = `${yearIndex}|${typeKey}|${rate}`;
+
+    if (!this.temporaryOperatingDayCache.has(cacheKey)) {
+      const candidates = Array.from({ length: 365 }, (_, index) => index);
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+      const operatingDayCount = Math.round(365 * rate / 100);
+      this.temporaryOperatingDayCache.set(cacheKey, new Set(candidates.slice(0, operatingDayCount)));
+    }
+
+    return this.temporaryOperatingDayCache.get(cacheKey).has(dayOfYear);
   }
 
   reset() {
@@ -546,6 +580,10 @@ export class TrainSimulator {
         }
         const stop = train.stops[idx];
         const timing = this.getDailyStopTiming(train, stop, gameTimeSeconds);
+        const departureServiceDay = Math.floor(timing.depSec / SECONDS_PER_DAY);
+        const currentServiceDay = Math.floor(gameTimeSeconds / SECONDS_PER_DAY);
+        const daysAhead = Math.max(0, departureServiceDay - currentServiceDay);
+        if (!this.isTemporaryTrainOperating(train, daysAhead)) return null;
 
         // 現在時刻より前に発車済みの列車、および24時間後より先の列車は除外
         if (timing.depSec < gameTimeSeconds || timing.depSec > maxHorizonSeconds) {
