@@ -670,7 +670,10 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
         '<circle cx="198" cy="73" r="3.5" fill="' + (isNight ? "#fef08a" : "#e2e8f0") + '"/>' +
         weatherOverlaySvg +
       '</g>' +
-      '<rect x="16" y="16" width="288" height="168" rx="5" fill="url(#' + shadeId + ')" opacity=".48"/>' +
+      '<rect x="16" y="152" width="288" height="32" fill="' + groundColor + '"/>' +
+      '<path d="M16 160 Q48 154 80 160 T144 160 T208 160 T272 160 T304 160" fill="none" stroke="' + (weather === "snow" ? "#f8fafc" : "#c5d39a") + '" stroke-width="2.2" opacity=".72"/>' +
+      '<path d="M16 176 H304" fill="none" stroke="' + (weather === "snow" ? "#ffffff" : "#d8d1b8") + '" stroke-width="1.4" stroke-dasharray="7 5" opacity=".72"/>' +
+      '<rect x="16" y="16" width="288" height="168" rx="5" fill="url(#' + shadeId + ')" opacity=".42"/>' +
       '<rect x="16" y="16" width="288" height="168" rx="5" fill="none" stroke="#fffdf8" stroke-width="2"/>' +
       '<rect x="25" y="24" width="94" height="19" rx="9.5" fill="#fffaf0" fill-opacity=".92"/>' +
       '<text x="72" y="36.5" text-anchor="middle" font-size="8" font-weight="900" letter-spacing="1.2" fill="#4a4238">JOURNEY SNAP</text>' +
