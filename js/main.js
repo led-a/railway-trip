@@ -341,6 +341,17 @@ function escapeSvgText(value) {
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
+function fitSvgTextFontSize(value, baseSize, maxWidth, minSize = 5) {
+  const chars = Array.from(String(value ?? ""));
+  const estimatedWidth = chars.reduce((total, char) => {
+    if (/[^\u0000-\u00ff]/.test(char)) return total + baseSize;
+    if (/\s/.test(char)) return total + baseSize * 0.32;
+    return total + baseSize * 0.58;
+  }, 0);
+  if (estimatedWidth <= maxWidth || estimatedWidth === 0) return baseSize;
+  return Number(Math.max(minSize, baseSize * maxWidth / estimatedWidth).toFixed(2));
+}
+
 function createSpecialStationStampSvg(stationName, data) {
   const [title, phrase, type, motif, ink] = data.split("|");
   const gold = "#d6b77b";
@@ -374,11 +385,11 @@ function createSpecialStationStampSvg(stationName, data) {
   return '<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + safeStation + 'の特別記念スタンプ">' +
     frame +
     '<text x="90" y="24" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.5" fill="' + ink + '">RAILWAY JOURNEY / SPECIAL</text>' +
-    '<text x="90" y="40" text-anchor="middle" font-size="11" font-weight="800" fill="' + ink + '" textLength="146" lengthAdjust="spacingAndGlyphs">' + safeTitle + '</text>' +
+    '<text x="90" y="40" text-anchor="middle" font-size="' + fitSvgTextFontSize(title, 11, 146, 6) + '" font-weight="800" fill="' + ink + '">' + safeTitle + '</text>' +
     '<g transform="translate(16 25) scale(.8)">' + (icons[type] || icons.train) + '</g>' +
     '<path d="M25 133 H155" stroke="' + gold + '" stroke-width="1.1"/>' +
-    '<text x="90" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="' + ink + '" textLength="148" lengthAdjust="spacingAndGlyphs">' + safeStation + '</text>' +
-    '<text x="90" y="161" text-anchor="middle" font-size="8" font-weight="600" fill="' + ink + '" textLength="148" lengthAdjust="spacingAndGlyphs">' + safePhrase + '</text>' +
+    '<text x="90" y="148" text-anchor="middle" font-size="' + fitSvgTextFontSize(stationName + "駅", 13, 148, 7) + '" font-weight="900" fill="' + ink + '">' + safeStation + '</text>' +
+    '<text x="90" y="161" text-anchor="middle" font-size="' + fitSvgTextFontSize(phrase, 8, 148, 5) + '" font-weight="600" fill="' + ink + '">' + safePhrase + '</text>' +
     '<text x="90" y="171" text-anchor="middle" font-size="6.5" letter-spacing="1" fill="' + ink + '">STATION EDITION</text></svg>';
 }
 
@@ -454,10 +465,10 @@ function createStationStampSvg(stationName, sceneryHint = "") {
   return '<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + safeStation + 'の駅スタンプ">' +
     borderSvg +
     '<text x="90" y="30" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.6" fill="' + color + '">JAPAN RAILWAY JOURNEY</text>' +
-    '<text x="90" y="43" text-anchor="middle" font-size="9" font-weight="700" fill="' + color + '" textLength="144" lengthAdjust="spacingAndGlyphs">' + safePhrase + '</text>' +
+    '<text x="90" y="43" text-anchor="middle" font-size="' + fitSvgTextFontSize(catchphrases[motif] || catchphrases.train, 9, 144, 5) + '" font-weight="700" fill="' + color + '">' + safePhrase + '</text>' +
     '<g transform="translate(0 18)">' + centerArt + '</g>' +
     '<path d="M26 128 H154" stroke="' + color + '" stroke-width="1" opacity=".55"/>' +
-    '<text x="90" y="145" text-anchor="middle" font-size="14" font-weight="900" fill="' + color + '" textLength="148" lengthAdjust="spacingAndGlyphs">' + safeStation + '</text>' +
+    '<text x="90" y="145" text-anchor="middle" font-size="' + fitSvgTextFontSize(stationName + "駅", 14, 148, 7) + '" font-weight="900" fill="' + color + '">' + safeStation + '</text>' +
     '<text x="90" y="160" text-anchor="middle" font-size="7.5" font-weight="700" letter-spacing="1.2" fill="' + color + '">TRAVEL STAMP</text>' +
     '<circle cx="90" cy="169" r="2" fill="' + color + '"/></svg>';
 }
@@ -665,7 +676,7 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
         '<polygon points="18,76 48,64 78,76" fill="' + (weather === "snow" ? "#e2e8f0" : "#1e3a5f") + '"/>' +
         '<rect x="22" y="76" width="52" height="22" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>' +
         '<rect x="30" y="79" width="36" height="9" rx="1" fill="#1e3a5f"/>' +
-        '<text x="48" y="85.5" text-anchor="middle" font-size="6.2" font-weight="bold" fill="#ffffff" textLength="32" lengthAdjust="spacingAndGlyphs">' + svgStation + '</text>' +
+        '<text x="48" y="85.5" text-anchor="middle" font-size="' + fitSvgTextFontSize(stationName, 6.2, 32, 4) + '" font-weight="bold" fill="#ffffff">' + svgStation + '</text>' +
         '<line x1="198" y1="74" x2="198" y2="98" stroke="#334155" stroke-width="2"/>' +
         '<circle cx="198" cy="73" r="3.5" fill="' + (isNight ? "#fef08a" : "#e2e8f0") + '"/>' +
         weatherOverlaySvg +
@@ -683,7 +694,7 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
       '<rect x="16" y="194" width="288" height="38" rx="4" fill="#f5eedf" stroke="#d8cbb4" stroke-width="1"/>' +
       '<path d="M25 202 H295" stroke="#c7b89f" stroke-width=".7"/>' +
       '<text x="27" y="209" font-size="6.8" font-weight="800" letter-spacing="1.2" fill="#8b7658">STATION MEMORY  /  ' + String(uid).replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase() + '</text>' +
-      '<text x="27" y="225" font-size="13.5" font-weight="900" fill="#3f4d43" textLength="168" lengthAdjust="spacingAndGlyphs">' + svgStation + '</text>' +
+      '<text x="27" y="225" font-size="' + fitSvgTextFontSize(stationName, 13.5, 168, 7) + '" font-weight="900" fill="#3f4d43">' + svgStation + '</text>' +
       '<text x="292" y="216" text-anchor="end" font-size="8" font-weight="800" fill="#766b59">' + dateText + '  ' + timeText + '</text>' +
       '<text x="292" y="226" text-anchor="end" font-size="7" font-weight="600" fill="#8c806e">RAILWAY POSTCARD</text>' +
       '<circle cx="293" cy="205" r="2" fill="' + (weather === "snow" ? "#7c9ca9" : weather === "rain" ? "#527d91" : "#b68d4d") + '"/>' +
@@ -1111,7 +1122,7 @@ async function init() {
       const anchor = point.x > width - 110 ? "end" : "start";
       const labelX = point.x + (anchor === "end" ? -9 : 9);
       const labelY = Math.max(20, Math.min(height - 10, point.y - 10));
-      return '<text x="' + labelX.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" font-weight="700" fill="#4a4238" stroke="#f8f3e9" stroke-width="3.5" paint-order="stroke" textLength="68" lengthAdjust="spacingAndGlyphs">' + safeName + '</text>';
+      return '<text x="' + labelX.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + fitSvgTextFontSize(point.name, 11, 72, 8) + '" font-weight="700" fill="#4a4238" stroke="#f8f3e9" stroke-width="3.5" paint-order="stroke">' + safeName + '</text>';
     }).join("");
     const stationDots = mapPoints.map((point, index) => {
       const isCurrent = index === currentPointIndex;
@@ -1133,10 +1144,12 @@ async function init() {
         '<path d="' + path + '" fill="none" stroke="#65856e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
         stationDots +
         labels +
-        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="31" fill="url(#journeyMapGlow)"/>' +
-        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="10" fill="#b95e42" stroke="#fffaf0" stroke-width="4"/>' +
-        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="3" fill="#fffaf0"/>' +
-        '<text x="' + Math.max(12, Math.min(width - 12, currentProjected.x)) + '" y="' + Math.max(22, currentProjected.y - 22) + '" text-anchor="middle" font-size="12" font-weight="900" fill="#8b4b36" stroke="#fffaf0" stroke-width="4" paint-order="stroke">現在地</text>' +
+        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="34" fill="url(#journeyMapGlow)"/>' +
+        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="19" fill="#fffaf0" stroke="#9d4936" stroke-width="3"/>' +
+        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="12" fill="#c34e34" stroke="#fffaf0" stroke-width="2.5"/>' +
+        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="4" fill="#fffaf0"/>' +
+        '<rect x="' + Math.max(8, Math.min(width - 104, currentProjected.x - 48)).toFixed(1) + '" y="' + Math.max(8, Math.min(height - 38, currentProjected.y - 58)).toFixed(1) + '" width="96" height="28" rx="14" fill="#943d2c" stroke="#fffaf0" stroke-width="2"/>' +
+        '<text x="' + Math.max(8, Math.min(width - 104, currentProjected.x - 48)) + '" y="' + (Math.max(8, Math.min(height - 38, currentProjected.y - 58)) + 19) + '" text-anchor="middle" font-size="12" font-weight="900" fill="#ffffff">● 現在地</text>' +
       '</svg>';
   }
 
