@@ -3021,11 +3021,4 @@ span.stops-preview {
     z-index: 2 !important;
   }
 
-  #scenery #catenary-spans {
-    z-index: 1 !important;
-  }
-
-  #scenery #poles {
-    z-index: 2 !important;
-  }
 }
