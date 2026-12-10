@@ -143,9 +143,11 @@ export class UI {
       this.signRomaji.textContent = info.stationRomaji || "";
     }
     const signWidth = this.signboard.clientWidth || 460;
-    this.fitSignText(this.signName, 40, 11, signWidth - 48);
-    this.fitSignText(this.signHiragana, 16, 8, signWidth - 48);
-    this.fitSignText(this.signRomaji, 17, 8, signWidth - 48);
+    const signScale = Math.min(1, signWidth / 460);
+    const signTextWidth = signWidth - 48 * signScale;
+    this.fitSignText(this.signName, 40 * signScale, 11 * signScale, signTextWidth);
+    this.fitSignText(this.signHiragana, 16 * signScale, 8 * signScale, signTextWidth);
+    this.fitSignText(this.signRomaji, 17 * signScale, 8 * signScale, signTextWidth);
     if (this.signLineSquare) {
       const currentColor = info.lineColor || getLineThemeColor(info.lineName);
       this.signLineSquare.style.background = info.previousLineColor
