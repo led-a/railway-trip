@@ -386,7 +386,7 @@ function createSpecialStationStampSvg(stationName, data) {
     frame +
     '<text x="90" y="24" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.5" fill="' + ink + '">RAILWAY JOURNEY / SPECIAL</text>' +
     '<text x="90" y="40" text-anchor="middle" font-size="' + fitSvgTextFontSize(title, 11, 146, 6) + '" font-weight="800" fill="' + ink + '">' + safeTitle + '</text>' +
-    '<g transform="translate(16 25) scale(.8)">' + (icons[type] || icons.train) + '</g>' +
+    '<g transform="translate(26 25) scale(.8)">' + (icons[type] || icons.train) + '</g>' +
     '<path d="M25 133 H155" stroke="' + gold + '" stroke-width="1.1"/>' +
     '<text x="90" y="148" text-anchor="middle" font-size="' + fitSvgTextFontSize(stationName + "駅", 13, 148, 7) + '" font-weight="900" fill="' + ink + '">' + safeStation + '</text>' +
     '<text x="90" y="161" text-anchor="middle" font-size="' + fitSvgTextFontSize(phrase, 8, 148, 5) + '" font-weight="600" fill="' + ink + '">' + safePhrase + '</text>' +
@@ -466,7 +466,7 @@ function createStationStampSvg(stationName, sceneryHint = "") {
     borderSvg +
     '<text x="90" y="30" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.6" fill="' + color + '">JAPAN RAILWAY JOURNEY</text>' +
     '<text x="90" y="43" text-anchor="middle" font-size="' + fitSvgTextFontSize(catchphrases[motif] || catchphrases.train, 9, 144, 5) + '" font-weight="700" fill="' + color + '">' + safePhrase + '</text>' +
-    '<g transform="translate(0 18)">' + centerArt + '</g>' +
+    '<g transform="translate(20 18)">' + centerArt + '</g>' +
     '<path d="M26 128 H154" stroke="' + color + '" stroke-width="1" opacity=".55"/>' +
     '<text x="90" y="145" text-anchor="middle" font-size="' + fitSvgTextFontSize(stationName + "駅", 14, 148, 7) + '" font-weight="900" fill="' + color + '">' + safeStation + '</text>' +
     '<text x="90" y="160" text-anchor="middle" font-size="7.5" font-weight="700" letter-spacing="1.2" fill="' + color + '">TRAVEL STAMP</text>' +
@@ -878,7 +878,8 @@ async function init() {
     fulfillment: 0,
     distanceKm: 0,
     visitedStations: new Set([sim.initialStation]),
-    discoveries: new Set()
+    discoveries: new Set(),
+    achievements: new Map()
   };
   let lastRideProfile = sim.getVehicleConditionProfile();
   let timeScale = 10;
@@ -977,6 +978,7 @@ async function init() {
   const journeyMapRouteLabel = document.getElementById("journey-map-route");
   const journeyMapPositionLabel = document.getElementById("journey-map-position");
   let journeyMapOpen = false;
+  let journeyMapZoom = 1;
   let lastJourneyMapKey = "";
   let prefectureBoundaryData = null;
   let prefectureBoundaryPromise = null;
@@ -1086,7 +1088,7 @@ async function init() {
       : 0;
     const mapKey = [
       sim.mode, sim.currentStation, sim.activeTrain?.id || "", sim.stopIndex,
-      selectedLineId || "", progressBucket, routeName
+      selectedLineId || "", progressBucket, routeName, journeyMapZoom.toFixed(2)
     ].join("|");
     if (!force && mapKey === lastJourneyMapKey) return;
     lastJourneyMapKey = mapKey;
@@ -1184,6 +1186,8 @@ async function init() {
       return '<circle cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="' + radius + '" fill="' + fill + '" stroke="#fffaf0" stroke-width="2"/>';
     }).join("");
 
+    const markerLabelX = Math.max(8, Math.min(width - 104, currentProjected.x - 48));
+    const markerLabelY = Math.max(8, Math.min(height - 38, currentProjected.y - 58));
     journeyMapView.innerHTML =
       '<svg class="journey-map-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' + escapeSvgText(routeName) + 'の概略路線地図">' +
         '<defs>' +
@@ -1192,17 +1196,19 @@ async function init() {
         '</defs>' +
         '<rect width="900" height="380" rx="12" fill="#f1eadc"/>' +
         '<rect width="900" height="380" rx="12" fill="url(#journeyMapGrid)"/>' +
-        prefectureBoundaryPaths +
-        '<path d="' + path + '" fill="none" stroke="#d5c5a9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<path d="' + path + '" fill="none" stroke="#65856e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
-        stationDots +
-        labels +
-        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="34" fill="url(#journeyMapGlow)"/>' +
-        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="19" fill="#fffaf0" stroke="#9d4936" stroke-width="3"/>' +
-        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="12" fill="#c34e34" stroke="#fffaf0" stroke-width="2.5"/>' +
-        '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="4" fill="#fffaf0"/>' +
-        '<rect x="' + Math.max(8, Math.min(width - 104, currentProjected.x - 48)).toFixed(1) + '" y="' + Math.max(8, Math.min(height - 38, currentProjected.y - 58)).toFixed(1) + '" width="96" height="28" rx="14" fill="#943d2c" stroke="#fffaf0" stroke-width="2"/>' +
-        '<text x="' + Math.max(8, Math.min(width - 104, currentProjected.x - 48)) + '" y="' + (Math.max(8, Math.min(height - 38, currentProjected.y - 58)) + 19) + '" text-anchor="middle" font-size="12" font-weight="900" fill="#ffffff">● 現在地</text>' +
+        '<g transform="translate(' + currentProjected.x.toFixed(1) + ' ' + currentProjected.y.toFixed(1) + ') scale(' + journeyMapZoom.toFixed(2) + ') translate(' + (-currentProjected.x).toFixed(1) + ' ' + (-currentProjected.y).toFixed(1) + ')">' +
+          prefectureBoundaryPaths +
+          '<path d="' + path + '" fill="none" stroke="#d5c5a9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<path d="' + path + '" fill="none" stroke="#65856e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
+          stationDots +
+          labels +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="34" fill="url(#journeyMapGlow)"/>' +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="19" fill="#fffaf0" stroke="#9d4936" stroke-width="3"/>' +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="12" fill="#c34e34" stroke="#fffaf0" stroke-width="2.5"/>' +
+          '<circle cx="' + currentProjected.x.toFixed(1) + '" cy="' + currentProjected.y.toFixed(1) + '" r="4" fill="#fffaf0"/>' +
+          '<rect x="' + markerLabelX.toFixed(1) + '" y="' + markerLabelY.toFixed(1) + '" width="96" height="28" rx="14" fill="#943d2c" stroke="#fffaf0" stroke-width="2"/>' +
+          '<text x="' + (markerLabelX + 48).toFixed(1) + '" y="' + (markerLabelY + 19).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="900" fill="#ffffff">● 現在地</text>' +
+        '</g>' +
       '</svg>';
   }
 
@@ -1213,6 +1219,33 @@ async function init() {
     journeyMapToggle.textContent = journeyMapOpen ? "地図を閉じる" : "地図を表示";
     if (journeyMapOpen) updateJourneyMap(true);
   });
+
+  const mapZoomOutButton = document.getElementById("btn-map-zoom-out");
+  const mapZoomInButton = document.getElementById("btn-map-zoom-in");
+  const mapZoomResetButton = document.getElementById("btn-map-zoom-reset");
+  const mapZoomValue = document.getElementById("journey-map-zoom-value");
+
+  function syncJourneyMapZoomControls() {
+    if (mapZoomValue) mapZoomValue.textContent = Math.round(journeyMapZoom * 100) + "%";
+    if (mapZoomOutButton) mapZoomOutButton.disabled = journeyMapZoom <= 1;
+    if (mapZoomInButton) mapZoomInButton.disabled = journeyMapZoom >= 3.5;
+    if (mapZoomResetButton) mapZoomResetButton.disabled = journeyMapZoom === 1;
+  }
+
+  function changeJourneyMapZoom(delta) {
+    journeyMapZoom = Math.max(1, Math.min(3.5, Number((journeyMapZoom + delta).toFixed(2))));
+    syncJourneyMapZoomControls();
+    updateJourneyMap(true);
+  }
+
+  mapZoomOutButton?.addEventListener("click", () => changeJourneyMapZoom(-0.5));
+  mapZoomInButton?.addEventListener("click", () => changeJourneyMapZoom(0.5));
+  mapZoomResetButton?.addEventListener("click", () => {
+    journeyMapZoom = 1;
+    syncJourneyMapZoomControls();
+    updateJourneyMap(true);
+  });
+  syncJourneyMapZoomControls();
 
   function syncWeatherBadges(weather) {
     const label = WEATHER_LABELS[weather] || "晴れ";
@@ -1245,6 +1278,8 @@ async function init() {
   const journeyEventDescriptionEl = document.getElementById("journey-event-description");
   const journeyEventRewardEl = document.getElementById("journey-event-reward");
   const discoveryCountEl = document.getElementById("condition-discoveries");
+  const achievementCountEl = document.getElementById("condition-achievements");
+  const achievementListEl = document.getElementById("achievement-book-list");
   let rideTimeSinceLastDiscovery = 0;
   let nextDiscoveryInterval = (7 + Math.random() * 8) * 60;
 
@@ -1290,6 +1325,62 @@ async function init() {
 
   function syncDiscoveryCount() {
     if (discoveryCountEl) discoveryCountEl.textContent = journey.discoveries.size + "件";
+  }
+
+  const JOURNEY_ACHIEVEMENTS = [
+    { id: "stations-5", kind: "stations", target: 5, title: "駅めぐりビギナー", description: "5つの駅に到達。沿線の景色が少しずつ旅の記憶になってきました。" },
+    { id: "stations-10", kind: "stations", target: 10, title: "沿線探検家", description: "10駅を訪問。乗り継ぎながら旅の範囲が広がっています。" },
+    { id: "stations-25", kind: "stations", target: 25, title: "ローカル線マスター", description: "25駅に到達。いろいろな駅の表情を見つけました。" },
+    { id: "stations-50", kind: "stations", target: 50, title: "鉄道旅の達人", description: "50駅を訪問。かなりの旅上手です。" },
+    { id: "distance-10", kind: "distance", target: 10, title: "まずは10キロ", description: "総走行距離が10 kmに到達。旅が動き始めました。" },
+    { id: "distance-50", kind: "distance", target: 50, title: "小さな長旅", description: "総走行距離が50 kmに到達。車窓の景色もずいぶん変わりました。" },
+    { id: "distance-100", kind: "distance", target: 100, title: "100キロ突破", description: "総走行距離が100 kmに到達。次の目的地が楽しみです。" },
+    { id: "distance-250", kind: "distance", target: 250, title: "長距離トラベラー", description: "総走行距離が250 kmに到達。遠くまで来ました。" },
+    { id: "distance-500", kind: "distance", target: 500, title: "500キロの旅人", description: "総走行距離が500 kmに到達。大旅行の記録です。" }
+  ];
+
+  function syncAchievementCount() {
+    if (achievementCountEl) achievementCountEl.textContent = journey.achievements.size + "件";
+  }
+
+  function showJourneyNotice(kickerText, title, description, reward, isAchievement = false) {
+    if (journeyEventTitleEl) journeyEventTitleEl.textContent = title;
+    if (journeyEventDescriptionEl) journeyEventDescriptionEl.textContent = description;
+    if (journeyEventRewardEl) journeyEventRewardEl.textContent = reward;
+    if (journeyEventEl) {
+      journeyEventEl.classList.remove("hidden", "is-rare", "is-achievement");
+      journeyEventEl.classList.toggle("is-achievement", isAchievement);
+    }
+    const kicker = journeyEventEl?.querySelector(".journey-event-kicker");
+    if (kicker) kicker.textContent = kickerText;
+  }
+
+  function checkJourneyAchievements() {
+    const newlyUnlocked = [];
+    for (const definition of JOURNEY_ACHIEVEMENTS) {
+      if (journey.achievements.has(definition.id)) continue;
+      const currentValue = definition.kind === "stations"
+        ? journey.visitedStations.size
+        : journey.distanceKm;
+      if (currentValue + 1e-6 < definition.target) continue;
+
+      journey.achievements.set(definition.id, {
+        ...definition,
+        acquiredAt: currentCalendarDate.month + "月" + currentCalendarDate.day + "日",
+        acquiredTime: formatSecondsToTime(gameTimeSeconds).slice(0, 5)
+      });
+      journey.fulfillment = Math.min(100, journey.fulfillment + 3);
+      newlyUnlocked.push(definition);
+    }
+
+    if (newlyUnlocked.length > 0) {
+      const latest = newlyUnlocked[newlyUnlocked.length - 1];
+      showJourneyNotice("🏅 旅の実績を解除", latest.title, latest.description, "満足度 +3", true);
+      syncAchievementCount();
+      renderCollectionBook();
+      return true;
+    }
+    return false;
   }
 
   function maybeTriggerWindowDiscovery(env, elapsedGameSeconds) {
@@ -1576,6 +1667,22 @@ async function init() {
           )
           .join("");
       }
+    }
+
+    if (achievementListEl) {
+      const achievements = Array.from(journey.achievements.values()).reverse();
+      achievementListEl.innerHTML = achievements.length
+        ? achievements.map((item) => `
+            <article class="achievement-book-card">
+              <span class="achievement-book-icon">🏅</span>
+              <div>
+                <strong>${item.title}</strong>
+                <p>${item.description}</p>
+                <small>${item.acquiredAt} ${item.acquiredTime} 解除</small>
+              </div>
+            </article>
+          `).join("")
+        : '<p class="achievement-book-empty">まだ実績はありません。駅への初到達や走行距離の節目で解除されます。</p>';
     }
 
     if (photoListEl) {
@@ -2176,6 +2283,14 @@ async function init() {
     if (!stationName || journey.visitedStations.has(stationName)) return;
     journey.visitedStations.add(stationName);
     journey.fulfillment = Math.min(100, journey.fulfillment + 8 + Math.max(0, Number(fulfillmentBonus) || 0));
+    if (!checkJourneyAchievements()) {
+      showJourneyNotice(
+        "🚉 新しい駅に到達",
+        stationName + "駅に初到達！",
+        "この駅を旅の記録に追加しました。次の駅ではどんな景色に出会えるでしょうか。",
+        "訪問駅 +1"
+      );
+    }
   }
 
   document.getElementById("btn-exit-gate")?.addEventListener("click", () => {
@@ -2286,6 +2401,8 @@ async function init() {
     journey.distanceKm = 0;
     journey.visitedStations = new Set([sim.initialStation]);
     journey.discoveries.clear();
+    journey.achievements.clear();
+    syncAchievementCount();
     rideTimeSinceLastDiscovery = 0;
     nextDiscoveryInterval = (7 + Math.random() * 8) * 60;
     syncDiscoveryCount();
@@ -2325,6 +2442,7 @@ async function init() {
     const deltaDistanceKm = Math.max(0, previousRemainingDistance - sim.remainingDistance);
     updateJourneyCondition(gameTimeSeconds - lastConditionTime, deltaDistanceKm, wasOnTrain, vehicleProfile);
     journey.distanceKm += deltaDistanceKm;
+    checkJourneyAchievements();
     lastConditionTime = gameTimeSeconds;
     if (event) {
       if (event.type === "depart") {
@@ -2334,6 +2452,7 @@ async function init() {
         sound.play("pass");
         ui.setAnnouncement(`${event.stationName}駅を通過しました。`);
       } else if (event.type === "arrive") {
+        recordStationVisit(event.station.name, event.fulfillmentBonus);
         sound.play("arrive");
         ui.showChoicePanel(event.station.name, event.station.departure);
         ui.setAnnouncement(`${event.station.name}駅に到着しました。降りるか乗り続けるか選択してください。`);
