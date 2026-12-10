@@ -59,6 +59,7 @@
       <div class="journey-visits"><span>訪問駅</span><strong id="condition-visits">1駅</strong></div>
       <div class="journey-visits"><span>総走行距離</span><strong id="condition-distance">0.0 km</strong></div>
       <div class="journey-visits"><span>車窓の発見</span><strong id="condition-discoveries">0件</strong></div>
+      <div class="journey-visits"><span>獲得実績</span><strong id="condition-achievements">0件</strong></div>
     </section>
     <main>
       <div class="window-frame">
@@ -198,6 +199,12 @@
             <strong id="journey-map-route">路線を選択してください</strong>
             <span id="journey-map-position">現在地を表示します</span>
           </div>
+          <div class="journey-map-controls" role="group" aria-label="地図の拡大縮小">
+            <button type="button" id="btn-map-zoom-out" aria-label="地図を縮小" disabled>−</button>
+            <output id="journey-map-zoom-value" aria-live="polite">100%</output>
+            <button type="button" id="btn-map-zoom-in" aria-label="地図を拡大">＋</button>
+            <button type="button" id="btn-map-zoom-reset" class="map-zoom-reset" disabled>全体表示</button>
+          </div>
           <div id="journey-map-view" class="journey-map-view" role="img" aria-label="列車の現在位置を示す概略路線図"></div>
           <p class="journey-map-note">駅の位置を結んだ概略図に、都道府県境を重ねています。位置データ：国土数値情報「鉄道データ」（2024）。都道府県境：国土交通省「行政区域データ 2025年版」を加工。駅間は概略線です。</p>
         </div>
@@ -309,6 +316,8 @@
           <div id="stamp-book-list" class="stamp-book-list"></div>
           <h4 class="book-section-title" style="margin-top: 18px;">撮影した風景写真（クリックで拡大）</h4>
           <div id="photo-book-list" class="photo-book-list"></div>
+          <h4 class="book-section-title" style="margin-top: 18px;">旅の実績</h4>
+          <div id="achievement-book-list" class="achievement-book-list"></div>
           <h4 class="book-section-title" style="margin-top: 18px;">購入したご当地お土産</h4>
           <div id="souvenir-book-list" class="souvenir-book-list"></div>
         </div>
