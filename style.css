@@ -3468,3 +3468,57 @@ span.stops-preview {
     min-width: 82px;
   }
 }
+
+
+/* iPadを含む全画面幅で、駅名標・スタンプ・写真の文字を中央に揃える */
+#station-signboard,
+#station-signboard .sign-top,
+#station-signboard .sign-main-name,
+#station-signboard .sign-hiragana,
+#station-signboard .sign-romaji-center,
+#station-signboard .sign-main-romaji {
+  text-align: center !important;
+}
+#station-signboard .sign-main-name,
+#station-signboard .sign-hiragana,
+#station-signboard .sign-main-romaji {
+  width: 100%;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.station-stamp-card {
+  display: flex !important;
+  width: 100%;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+.station-stamp-card svg {
+  display: block;
+  align-self: center !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.station-stamp-card .stamp-stamped-date {
+  width: 100%;
+  text-align: center !important;
+}
+.photo-book-card {
+  width: 100%;
+  align-items: center !important;
+  text-align: center !important;
+}
+.photo-book-card svg,
+.outside-result-area > svg {
+  align-self: center !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.journey-map-view {
+  text-align: center;
+}
+.journey-map-svg {
+  display: block;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
