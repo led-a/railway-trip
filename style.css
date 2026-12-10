@@ -3180,3 +3180,4 @@ span.stops-preview {
   color: var(--text-main) !important;
   background: var(--panel-bg) !important;
 }
+.hotel-checkout-preview strong { color: var(--text-main) !important; }
