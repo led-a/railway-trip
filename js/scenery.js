@@ -92,6 +92,88 @@ const SLOPE_WIDTH_KM = SLOPE_WIDTH_PX / TRACKSIDE_PX_PER_KM;
 const PIER_SPACING_PX = 160;
 const WALL_WIDTH_PX = 160;
 
+
+function escapeTrainSvgText(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
+function createStationTrainArtwork(vehicleType, lineColor, trainType, destination) {
+  const designs = {
+    commuter: { body: "#e0e7e9", roof: "#8d9da4", lower: "#aeb9bf", glass: "#24475b", stripe: lineColor, stripe2: "#f6f5ed", nose: "square", window: "normal", doors: true },
+    regional: { body: "#f1eadb", roof: "#b5aa96", lower: "#d5c9b5", glass: "#315267", stripe: lineColor, stripe2: "#f7f2e6", nose: "square", window: "normal", doors: true },
+    limited_express: { body: "#f4f2e9", roof: "#aeb8bc", lower: "#d4d8d7", glass: "#193e52", stripe: lineColor, stripe2: "#c5a15f", nose: "express", window: "wide", doors: false },
+    shinkansen: { body: "#f7f8f5", roof: "#aab6bd", lower: "#dfe4e6", glass: "#1d4058", stripe: "#2879a7", stripe2: "#78b9d0", nose: "shinkansen", window: "small", doors: false },
+    sightseeing: { body: "#e5e5d6", roof: "#52685a", lower: "#29483d", glass: "#182f35", stripe: "#315f48", stripe2: "#d7b56f", nose: "express", window: "panorama", doors: false },
+    sleeper: { body: "#253a55", roof: "#182b41", lower: "#17283b", glass: "#f3dca4", stripe: "#c9a35b", stripe2: "#f0d99e", nose: "square", window: "small", doors: false }
+  };
+  const design = designs[vehicleType] || designs.regional;
+  const safeType = escapeTrainSvgText(trainType || "普通");
+  const safeDestination = escapeTrainSvgText(destination || "行先");
+  const id = "station-train-" + vehicleType.replace(/[^a-z0-9_-]/gi, "");
+  const bodyPath = design.nose === "shinkansen"
+    ? "M24 43 Q24 25 60 25 H574 Q638 25 674 43 L748 75 L674 107 Q638 125 574 125 H60 Q24 125 24 107 Z"
+    : design.nose === "express"
+      ? "M24 35 Q24 23 46 23 H671 Q701 23 718 48 V102 Q701 127 671 127 H46 Q24 127 24 108 Z"
+      : "M24 32 Q24 22 44 22 H692 Q714 22 714 43 V107 Q714 128 692 128 H44 Q24 128 24 108 Z";
+
+  const windowXs = design.window === "panorama"
+    ? [76, 190, 304, 418, 532]
+    : design.window === "wide"
+      ? [72, 174, 276, 378, 480, 570]
+      : design.window === "small"
+        ? [72, 150, 228, 306, 384, 462, 540]
+        : [72, 172, 272, 372, 472, 560];
+  const windowMarkup = windowXs.map((x) => {
+    const w = design.window === "panorama" ? 76 : design.window === "wide" ? 62 : design.window === "small" ? 42 : 50;
+    const y = design.window === "small" ? 43 : 39;
+    const h = design.window === "panorama" ? 42 : design.window === "small" ? 22 : 30;
+    const rx = design.window === "panorama" ? 10 : design.window === "small" ? 5 : 4;
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
+      '<path d="M' + (x + 5) + ' ' + (y + 4) + ' H' + (x + w - 5) + '" stroke="#ffffff" stroke-opacity=".38" stroke-width="1.4"/>';
+  }).join("");
+
+  const doorMarkup = (design.doors ? [132, 320, 494] : []).map((x) =>
+    '<g>' +
+      '<rect x="' + x + '" y="35" width="31" height="71" rx="2" fill="#34434a" stroke="' + design.roof + '" stroke-width="2"/>' +
+      '<rect x="' + (x + 3) + '" y="39" width="25" height="62" fill="#e9e7dd"/>' +
+      '<rect class="train-svg-door-left" x="' + (x + 3) + '" y="39" width="11" height="62" fill="' + design.body + '" stroke="' + design.roof + '" stroke-width=".8"/>' +
+      '<rect class="train-svg-door-right" x="' + (x + 17) + '" y="39" width="11" height="62" fill="' + design.body + '" stroke="' + design.roof + '" stroke-width=".8"/>' +
+    '</g>'
+  ).join("");
+
+  const stripe = design.nose === "shinkansen"
+    ? '<path d="M32 75 H626 Q660 75 702 75" fill="none" stroke="' + design.stripe + '" stroke-width="10"/><path d="M32 88 H622" fill="none" stroke="' + design.stripe2 + '" stroke-width="3"/>'
+    : '<rect x="28" y="84" width="650" height="9" fill="' + design.stripe + '"/><rect x="28" y="80" width="650" height="2.5" fill="' + design.stripe2 + '"/>';
+  const cab = design.nose === "shinkansen"
+    ? '<path d="M644 39 Q690 43 735 74 Q694 75 651 71 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/><path d="M672 82 Q705 84 728 78" fill="none" stroke="' + design.stripe + '" stroke-width="4"/>'
+    : '<path d="M656 39 H691 Q702 39 704 51 V74 H656 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/><path d="M663 44 H690 Q696 44 698 51 V68 H663 Z" fill="#b8d1dc" fill-opacity=".24"/>';
+  const wheels = [92, 248, 408, 560, 678].map((x) =>
+    '<g><rect x="' + (x - 22) + '" y="119" width="44" height="9" rx="3" fill="#303941"/><circle cx="' + (x - 11) + '" cy="132" r="8" fill="#222a30" stroke="#7c8588" stroke-width="2"/><circle cx="' + (x + 11) + '" cy="132" r="8" fill="#222a30" stroke="#7c8588" stroke-width="2"/></g>'
+  ).join("");
+
+  return '<svg class="train-illustration" viewBox="0 0 760 150" role="img" aria-label="' + safeType + ' ' + safeDestination + '行の車両">' +
+    '<defs>' +
+      '<linearGradient id="' + id + '-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + design.body + '"/><stop offset="60%" stop-color="' + design.body + '"/><stop offset="100%" stop-color="' + design.lower + '"/></linearGradient>' +
+      '<linearGradient id="' + id + '-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + design.glass + '"/><stop offset="100%" stop-color="#101d2a"/></linearGradient>' +
+    '</defs>' +
+    '<ellipse cx="380" cy="139" rx="345" ry="6" fill="#17212a" fill-opacity=".28"/>' +
+    wheels +
+    '<path d="' + bodyPath + '" fill="url(#' + id + '-body)" stroke="' + design.roof + '" stroke-width="2.5"/>' +
+    '<path d="M48 26 H660" stroke="#ffffff" stroke-opacity=".62" stroke-width="2"/>' +
+    windowMarkup +
+    stripe +
+    doorMarkup +
+    cab +
+    '<rect x="628" y="25" width="35" height="13" rx="2" fill="#101820" stroke="' + design.roof + '" stroke-width="1"/>' +
+    '<text x="645.5" y="34.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="#ffd77e">' + safeDestination + '</text>' +
+    '<circle cx="704" cy="92" r="4.5" fill="#fff5c4" stroke="#b7a77f" stroke-width="1"/>' +
+    '<circle cx="704" cy="106" r="3.5" fill="#c44c45"/>' +
+    '<rect x="32" y="96" width="620" height="5" fill="' + design.lower + '" opacity=".75"/>' +
+    '<text x="55" y="117" font-size="7" font-weight="800" letter-spacing="1.2" fill="' + (vehicleType === "sleeper" ? "#f4d99c" : "#45545d") + '">' + safeType + '</text>' +
+  '</svg>';
+}
+
 export class Scenery {
   constructor() {
     this.root = document.getElementById("scenery");
@@ -874,13 +956,32 @@ export class Scenery {
     this.stationTrainLayer.classList.remove("hidden");
     const frameWidth = this.root.clientWidth || 800;
     const offsetX = stationTrain.positionRatio * frameWidth;
+    const vehicleType = stationTrain.vehicleType || "regional";
+    const lineColor = /^#[0-9a-f]{6}$/i.test(stationTrain.lineColor || "")
+      ? stationTrain.lineColor
+      : "#6b8e78";
 
-    this.stationTrain.style.setProperty("--train-line-color", stationTrain.lineColor || "#6b8e78");
+    this.stationTrain.style.setProperty("--train-line-color", lineColor);
     this.stationTrain.style.setProperty("--door-open", stationTrain.doorOpenRatio.toFixed(3));
     this.stationTrain.style.transform = `translate3d(calc(-50% + ${offsetX.toFixed(1)}px), 0, 0px)`;
 
-    if (this.trainDestLed) {
-      this.trainDestLed.textContent = stationTrain.trainType || "普通";
+    this.stationTrain.classList.remove(
+      "is-commuter", "is-regional", "is-limited_express",
+      "is-shinkansen", "is-sightseeing", "is-sleeper"
+    );
+    this.stationTrain.classList.add("is-" + vehicleType);
+
+    if (
+      this.stationTrain.dataset.vehicleType !== vehicleType ||
+      !this.stationTrain.querySelector(".train-illustration")
+    ) {
+      this.stationTrain.dataset.vehicleType = vehicleType;
+      this.stationTrain.innerHTML = createStationTrainArtwork(
+        vehicleType,
+        lineColor,
+        stationTrain.trainType,
+        stationTrain.destination
+      );
     }
 
     this.syncPlatformDeckHeight();
