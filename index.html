@@ -32,6 +32,7 @@
           </label>
           <button type="button" id="btn-skip" class="btn-skip">次の発着までスキップ</button>
           <button type="button" id="btn-rest" class="btn-rest">駅で30分休憩</button>
+          <button type="button" id="btn-sound-toggle" class="sound-toggle" aria-pressed="true">🔊 音 ON</button>
         </div>
       </div>
       <p class="data-disclaimer">時刻は現実のものではありません。</p>
@@ -184,6 +185,23 @@
           <div class="value" id="speed-display">0 / - km/h</div>
         </div>
       </div>
+      <section id="journey-map-panel" class="journey-map-panel" aria-label="旅の現在地">
+        <div class="journey-map-heading">
+          <div>
+            <strong>旅の現在地</strong>
+            <span>路線上のおおまかな位置を表示</span>
+          </div>
+          <button type="button" id="btn-toggle-journey-map" class="journey-map-toggle" aria-expanded="false" aria-controls="journey-map-content">地図を表示</button>
+        </div>
+        <div id="journey-map-content" class="journey-map-content hidden">
+          <div class="journey-map-meta">
+            <strong id="journey-map-route">路線を選択してください</strong>
+            <span id="journey-map-position">現在地を表示します</span>
+          </div>
+          <div id="journey-map-view" class="journey-map-view" role="img" aria-label="列車の現在位置を示す概略路線図"></div>
+          <p class="journey-map-note">駅の位置を結んだ概略図です。地図画像やタイルの外部読み込みは行いません。</p>
+        </div>
+      </section>
       <div id="journey-event" class="journey-event hidden" aria-live="polite">
         <span class="journey-event-kicker">🚃 車窓の発見</span>
         <div class="journey-event-copy">
