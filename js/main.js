@@ -335,9 +335,17 @@ const STATION_SPECIAL_STAMPS = Object.freeze({
   "新函館北斗":"北斗の旅印|北の大地へ続く線路|train|town|#3e647d"
 });
 
+function escapeSvgText(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
 function createSpecialStationStampSvg(stationName, data) {
   const [title, phrase, type, motif, ink] = data.split("|");
   const gold = "#d6b77b";
+  const safeStation = escapeSvgText(stationName + "駅");
+  const safeTitle = escapeSvgText(title);
+  const safePhrase = escapeSvgText(phrase);
   const icons = {
     station:'<path d="M42 104 V57 H118 V104 L80 38 Z M72 104 V88 Q80 78 88 88 V104" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>',
     tree:'<path d="M80 111 V80 M50 109 V82 M110 109 V82" stroke="' + ink + '" stroke-width="5"/><circle cx="80" cy="61" r="25" fill="' + gold + '" stroke="' + ink + '" stroke-width="2"/><circle cx="50" cy="72" r="18" fill="' + gold + '" stroke="' + ink + '" stroke-width="2"/><circle cx="110" cy="72" r="18" fill="' + gold + '" stroke="' + ink + '" stroke-width="2"/>',
@@ -360,15 +368,19 @@ function createSpecialStationStampSvg(stationName, data) {
     sea:'<path d="M25 84 Q43 74 61 84 T97 84 T133 84 M25 103 Q43 93 61 103 T97 103 T133 103" fill="none" stroke="' + ink + '" stroke-width="2.5"/><path d="M57 77 L80 48 L103 77 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>'
   };
   const frame = hashStationName(stationName) % 2
-    ? '<polygon points="80,7 145,44 145,116 80,153 15,116 15,44" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/>'
-    : '<circle cx="80" cy="80" r="73" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/><circle cx="80" cy="80" r="66" fill="none" stroke="' + gold + '" stroke-width="1.5" stroke-dasharray="3 2"/>';
-  return '<svg width="144" height="144" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">' + frame +
-    '<text x="80" y="27" text-anchor="middle" font-size="8" font-weight="bold" letter-spacing="1" fill="' + ink + '">RAILWAY JOURNEY</text>' +
-    '<text x="80" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="' + ink + '">' + title + '</text>' + (icons[type] || icons.train) +
-    '<text x="80" y="128" text-anchor="middle" font-size="13" font-weight="bold" fill="' + ink + '">' + stationName + '駅</text>' +
-    '<text x="80" y="141" text-anchor="middle" font-size="7.5" fill="' + ink + '">' + phrase + '</text>' +
-    '<text x="80" y="151" text-anchor="middle" font-size="6.5" fill="' + ink + '">駅限定・特別記念印</text></svg>';
+    ? '<path d="M90 5 L166 48 V132 L90 175 L14 132 V48 Z" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/><path d="M90 11 L160 51 V129 L90 169 L20 129 V51 Z" fill="none" stroke="' + gold + '" stroke-width="1.2"/>'
+    : '<circle cx="90" cy="90" r="85" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/><circle cx="90" cy="90" r="78" fill="none" stroke="' + gold + '" stroke-width="1.3" stroke-dasharray="3 2"/>';
+  return '<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + safeStation + 'の特別記念スタンプ">' +
+    frame +
+    '<text x="90" y="24" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.5" fill="' + ink + '">RAILWAY JOURNEY / SPECIAL</text>' +
+    '<text x="90" y="40" text-anchor="middle" font-size="11" font-weight="800" fill="' + ink + '" textLength="146" lengthAdjust="spacingAndGlyphs">' + safeTitle + '</text>' +
+    '<g transform="translate(16 25) scale(.8)">' + (icons[type] || icons.train) + '</g>' +
+    '<path d="M25 133 H155" stroke="' + gold + '" stroke-width="1.1"/>' +
+    '<text x="90" y="148" text-anchor="middle" font-size="13" font-weight="900" fill="' + ink + '" textLength="148" lengthAdjust="spacingAndGlyphs">' + safeStation + '</text>' +
+    '<text x="90" y="161" text-anchor="middle" font-size="8" font-weight="600" fill="' + ink + '" textLength="148" lengthAdjust="spacingAndGlyphs">' + safePhrase + '</text>' +
+    '<text x="90" y="171" text-anchor="middle" font-size="6.5" letter-spacing="1" fill="' + ink + '">STATION EDITION</text></svg>';
 }
+
 function getStationMotif(stationName, sceneryHint = "") {
   const special = STATION_SPECIAL_STAMPS[stationName];
   if (special) return special.split("|")[3];
@@ -393,10 +405,11 @@ function createStationStampSvg(stationName, sceneryHint = "") {
   const special = STATION_SPECIAL_STAMPS[stationName];
   if (special) return createSpecialStationStampSvg(stationName, special);
   const h = hashStationName(stationName);
-  const colors = ["#c93a2b", "#1f4e78", "#236b48", "#6b3582", "#8c4a27"];
+  const colors = ["#b65c4c", "#456b87", "#5e8065", "#84648d", "#a47748"];
   const color = colors[h % colors.length];
   const shapeType = h % 4;
   const motif = getStationMotif(stationName, sceneryHint);
+  const safeStation = escapeSvgText(stationName + "駅");
 
   const catchphrases = {
     sea: "潮風と波音の旅情",
@@ -410,77 +423,42 @@ function createStationStampSvg(stationName, sceneryHint = "") {
 
   let borderSvg = "";
   if (shapeType === 0) {
-    borderSvg = `
-      <circle cx="70" cy="70" r="64" fill="none" stroke="${color}" stroke-width="3.5"/>
-      <circle cx="70" cy="70" r="59" fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="3 2"/>
-    `;
+    borderSvg = '<circle cx="90" cy="90" r="84" fill="#fffaf1" stroke="' + color + '" stroke-width="3.5"/><circle cx="90" cy="90" r="78" fill="none" stroke="' + color + '" stroke-width="1" stroke-dasharray="3 3"/>';
   } else if (shapeType === 1) {
-    borderSvg = `
-      <polygon points="70,6 126,38 126,102 70,134 14,102 14,38" fill="none" stroke="${color}" stroke-width="3.5"/>
-      <polygon points="70,12 120,41 120,99 70,128 20,99 20,41" fill="none" stroke="${color}" stroke-width="1"/>
-    `;
+    borderSvg = '<polygon points="90,5 164,47 164,133 90,175 16,133 16,47" fill="#fffaf1" stroke="' + color + '" stroke-width="3.5"/><polygon points="90,12 157,51 157,129 90,168 23,129 23,51" fill="none" stroke="' + color + '" stroke-width="1"/>';
   } else if (shapeType === 2) {
-    borderSvg = `
-      <rect x="8" y="16" width="124" height="108" rx="10" fill="none" stroke="${color}" stroke-width="3.5"/>
-      <rect x="13" y="21" width="114" height="98" rx="6" fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="4 2"/>
-    `;
+    borderSvg = '<rect x="7" y="7" width="166" height="166" rx="16" fill="#fffaf1" stroke="' + color + '" stroke-width="3.5"/><rect x="14" y="14" width="152" height="152" rx="11" fill="none" stroke="' + color + '" stroke-width="1" stroke-dasharray="4 3"/>';
   } else {
-    borderSvg = `
-      <polygon points="44,8 96,8 132,44 132,96 96,132 44,132 8,96 8,44" fill="none" stroke="${color}" stroke-width="3.5"/>
-      <polygon points="47,14 93,14 126,47 126,93 93,126 47,126 14,93 14,47" fill="none" stroke="${color}" stroke-width="1"/>
-    `;
+    borderSvg = '<polygon points="48,5 132,5 175,48 175,132 132,175 48,175 5,132 5,48" fill="#fffaf1" stroke="' + color + '" stroke-width="3.5"/><polygon points="51,13 129,13 167,51 167,129 129,167 51,167 13,129 13,51" fill="none" stroke="' + color + '" stroke-width="1"/>';
   }
 
   let centerArt = "";
   if (motif === "sea") {
-    centerArt = `
-      <circle cx="92" cy="48" r="8" fill="none" stroke="${color}" stroke-width="2"/>
-      <path d="M30 74 Q45 64 60 74 T90 74 T110 74" fill="none" stroke="${color}" stroke-width="2.5"/>
-      <path d="M34 84 Q49 74 64 84 T94 84 T108 84" fill="none" stroke="${color}" stroke-width="2"/>
-    `;
+    centerArt = '<circle cx="92" cy="48" r="8" fill="none" stroke="' + color + '" stroke-width="2"/><path d="M30 74 Q45 64 60 74 T90 74 T110 74 M34 84 Q49 74 64 84 T94 84 T108 84" fill="none" stroke="' + color + '" stroke-width="2.5"/>';
   } else if (motif === "mountain") {
-    centerArt = `
-      <polygon points="32,84 58,46 84,84" fill="none" stroke="${color}" stroke-width="2.5"/>
-      <polygon points="62,84 86,52 110,84" fill="none" stroke="${color}" stroke-width="2.5"/>
-      <polyline points="50,58 58,63 66,58" fill="none" stroke="${color}" stroke-width="1.8"/>
-    `;
+    centerArt = '<polygon points="32,84 58,46 84,84" fill="#e8e1d2" stroke="' + color + '" stroke-width="2.5"/><polygon points="62,84 86,52 110,84" fill="#d9e3d9" stroke="' + color + '" stroke-width="2.5"/><polyline points="50,58 58,63 66,58" fill="none" stroke="' + color + '" stroke-width="1.8"/>';
   } else if (motif === "city") {
-    centerArt = `
-      <rect x="36" y="48" width="16" height="36" fill="none" stroke="${color}" stroke-width="2"/>
-      <rect x="56" y="38" width="20" height="46" fill="none" stroke="${color}" stroke-width="2.2"/>
-      <rect x="80" y="54" width="22" height="30" fill="none" stroke="${color}" stroke-width="2"/>
-      <line x1="28" y1="84" x2="112" y2="84" stroke="${color}" stroke-width="2"/>
-    `;
+    centerArt = '<rect x="36" y="48" width="16" height="36" fill="#e4e8e6" stroke="' + color + '" stroke-width="2"/><rect x="56" y="38" width="20" height="46" fill="#e4e8e6" stroke="' + color + '" stroke-width="2.2"/><rect x="80" y="54" width="22" height="30" fill="#e4e8e6" stroke="' + color + '" stroke-width="2"/><path d="M42 56h4m-4 8h4m16-18h4m-4 8h4m14 8h4" stroke="' + color + '" stroke-width="2"/><line x1="28" y1="84" x2="112" y2="84" stroke="' + color + '" stroke-width="2"/>';
   } else if (motif === "town") {
-    centerArt = '<path d="M28 84 H118 M34 84 V58 H58 V84 M64 84 V48 H92 V84 M98 84 V62 H118 V84 M30 58 L46 46 L62 58 M60 48 L78 36 L96 48" fill="none" stroke="' + color + '" stroke-width="2.2"/>';
+    centerArt = '<path d="M28 84 H118 M34 84 V58 H58 V84 M64 84 V48 H92 V84 M98 84 V62 H118 V84 M30 58 L46 46 L62 58 M60 48 L78 36 L96 48" fill="#eadfca" stroke="' + color + '" stroke-width="2.2"/>';
   } else if (motif === "rural") {
-    centerArt = '<path d="M24 82 Q46 65 68 82 T112 82 M24 94 H116 M34 77 L42 55 M58 78 L66 51 M84 78 L92 55 M30 103 H112" fill="none" stroke="' + color + '" stroke-width="2.4"/>';
+    centerArt = '<path d="M24 82 Q46 65 68 82 T112 82 M24 94 H116 M34 77 L42 55 M58 78 L66 51 M84 78 L92 55 M30 103 H112" fill="none" stroke="' + color + '" stroke-width="2.4"/><path d="M28 88h84" stroke="' + color + '" stroke-width="1" stroke-dasharray="3 3"/>';
   } else if (motif === "historic") {
-    centerArt = `
-      <path d="M36 46 H104 M42 54 H98 M50 54 V84 M90 54 V84" stroke="${color}" stroke-width="2.5" fill="none"/>
-      <path d="M32 46 Q70 38 108 46" stroke="${color}" stroke-width="2.5" fill="none"/>
-    `;
+    centerArt = '<path d="M36 46 H104 M42 54 H98 M50 54 V84 M90 54 V84 M32 46 Q70 38 108 46" stroke="' + color + '" stroke-width="2.5" fill="none"/>';
   } else {
-    centerArt = `
-      <rect x="40" y="46" width="60" height="28" rx="6" fill="none" stroke="${color}" stroke-width="2.3"/>
-      <rect x="46" y="52" width="14" height="10" fill="none" stroke="${color}" stroke-width="1.5"/>
-      <rect x="64" y="52" width="14" height="10" fill="none" stroke="${color}" stroke-width="1.5"/>
-      <rect x="82" y="52" width="12" height="10" fill="none" stroke="${color}" stroke-width="1.5"/>
-      <line x1="30" y1="82" x2="110" y2="82" stroke="${color}" stroke-width="2.5"/>
-    `;
+    centerArt = '<rect x="40" y="46" width="60" height="28" rx="6" fill="#e4e8e6" stroke="' + color + '" stroke-width="2.3"/><rect x="46" y="52" width="14" height="10" fill="#fffaf1" stroke="' + color + '" stroke-width="1.5"/><rect x="64" y="52" width="14" height="10" fill="#fffaf1" stroke="' + color + '" stroke-width="1.5"/><rect x="82" y="52" width="12" height="10" fill="#fffaf1" stroke="' + color + '" stroke-width="1.5"/><line x1="30" y1="82" x2="110" y2="82" stroke="' + color + '" stroke-width="2.5"/>';
   }
 
-  const displayStation = stationName.length > 7 ? stationName.slice(0, 7) : stationName;
-
-  return `
-    <svg width="132" height="132" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
-      ${borderSvg}
-      <text x="70" y="32" text-anchor="middle" font-size="9" font-weight="bold" fill="${color}">${catchphrases[motif]}</text>
-      ${centerArt}
-      <text x="70" y="103" text-anchor="middle" font-size="14" font-weight="bold" fill="${color}">${displayStation}駅</text>
-      <text x="70" y="117" text-anchor="middle" font-size="8.5" fill="${color}">記念スタンプ</text>
-    </svg>
-  `;
+  const safePhrase = escapeSvgText(catchphrases[motif] || catchphrases.train);
+  return '<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + safeStation + 'の駅スタンプ">' +
+    borderSvg +
+    '<text x="90" y="30" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.6" fill="' + color + '">JAPAN RAILWAY JOURNEY</text>' +
+    '<text x="90" y="43" text-anchor="middle" font-size="9" font-weight="700" fill="' + color + '" textLength="144" lengthAdjust="spacingAndGlyphs">' + safePhrase + '</text>' +
+    '<g transform="translate(0 18)">' + centerArt + '</g>' +
+    '<path d="M26 128 H154" stroke="' + color + '" stroke-width="1" opacity=".55"/>' +
+    '<text x="90" y="145" text-anchor="middle" font-size="14" font-weight="900" fill="' + color + '" textLength="148" lengthAdjust="spacingAndGlyphs">' + safeStation + '</text>' +
+    '<text x="90" y="160" text-anchor="middle" font-size="7.5" font-weight="700" letter-spacing="1.2" fill="' + color + '">TRAVEL STAMP</text>' +
+    '<circle cx="90" cy="169" r="2" fill="' + color + '"/></svg>';
 }
 
 function getStationSouvenirCatalog(stationName, sceneryHint = "") {
