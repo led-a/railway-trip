@@ -863,7 +863,8 @@ async function init() {
     fatigue: 0,
     fulfillment: 0,
     distanceKm: 0,
-    visitedStations: new Set([sim.initialStation])
+    visitedStations: new Set([sim.initialStation]),
+    discoveries: new Set()
   };
   let lastRideProfile = sim.getVehicleConditionProfile();
   let timeScale = 10;
@@ -959,18 +960,20 @@ async function init() {
   function syncWeatherBadges(weather) {
     const label = WEATHER_LABELS[weather] || "晴れ";
     const icon = WEATHER_ICONS[weather] || "☀";
+    const inTunnel = Boolean(sceneryEl?.classList.contains("is-in-tunnel"));
+    const outsideLabel = inTunnel ? "外は " : "";
     if (statusWeatherEl) {
-      statusWeatherEl.textContent = `天気: ${icon} ${label}`;
+      statusWeatherEl.textContent = "天気: " + outsideLabel + icon + " " + label;
     }
     if (hudWeatherEl) {
-      hudWeatherEl.textContent = `${icon} ${label}`;
+      hudWeatherEl.textContent = outsideLabel + icon + " " + label;
     }
   }
 
   function applyWeatherVisuals(weather) {
     if (sceneryEl) {
       sceneryEl.classList.remove("weather-sunny", "weather-cloudy", "weather-rain", "weather-snow");
-      sceneryEl.classList.add(`weather-${weather}`);
+      sceneryEl.classList.add("weather-" + weather);
     }
     if (weatherLayerEl) {
       weatherLayerEl.classList.remove("is-rain", "is-snow");
@@ -979,6 +982,115 @@ async function init() {
     }
     syncWeatherBadges(weather);
   }
+
+  const journeyEventEl = document.getElementById("journey-event");
+  const journeyEventTitleEl = document.getElementById("journey-event-title");
+  const journeyEventDescriptionEl = document.getElementById("journey-event-description");
+  const journeyEventRewardEl = document.getElementById("journey-event-reward");
+  const discoveryCountEl = document.getElementById("condition-discoveries");
+  let rideTimeSinceLastDiscovery = 0;
+  let nextDiscoveryInterval = (7 + Math.random() * 8) * 60;
+
+  const windowDiscoveryPools = {
+    sea: [
+      { id: "sea-ship", icon: "🚢", title: "沖合に船を発見！", description: "遠くを進む船と、しばらく同じ方向へ。列車と船の短い並走タイムです。", category: "海辺の発見" },
+      { id: "sea-birds", icon: "🐦", title: "海鳥の群れが飛んでいる", description: "波の上を滑るように飛ぶ鳥たち。海沿いならではの車窓です。", category: "海辺の発見" }
+    ],
+    mountain: [
+      { id: "mountain-cloud", icon: "⛰️", title: "山の稜線がくっきり！", description: "幾重にも重なる峰が遠くまで見渡せます。思わず見入ってしまう景色。", category: "山の発見" },
+      { id: "mountain-river", icon: "🏞️", title: "谷底に川を発見", description: "山あいを流れる川が一瞬だけ姿を見せました。", category: "山の発見" }
+    ],
+    rural: [
+      { id: "rural-rice", icon: "🌾", title: "田んぼが空を映している", description: "水面が鏡のように光り、線路沿いに小さな空が並んでいます。", category: "田園の発見" },
+      { id: "rural-bird", icon: "🕊️", title: "田園に鳥の群れ", description: "畑の向こうから鳥たちが一斉に飛び立ちました。", category: "田園の発見" }
+    ],
+    town: [
+      { id: "town-street", icon: "🏘️", title: "駅前の街並みが見えた", description: "商店や住宅が連なり、沿線の暮らしが感じられる風景です。", category: "街の発見" },
+      { id: "town-crossing", icon: "🚧", title: "踏切の警報機を発見", description: "赤いランプが点滅。列車が通り過ぎるのを待つ人の姿も見えました。", category: "街の発見" }
+    ],
+    city: [
+      { id: "city-skyline", icon: "🏙️", title: "ビル群の向こうに街の中心部", description: "建物の窓がきらり。街の景色が車窓いっぱいに広がります。", category: "都市の発見" },
+      { id: "city-river", icon: "🌉", title: "街を流れる川を渡る", description: "橋の上から見える川と街並み。いつもの車窓が少し特別に見えます。", category: "都市の発見" }
+    ],
+    night: [
+      { id: "night-lights", icon: "🌃", title: "夜景の光が流れていく", description: "街の灯りが線になって流れます。夜汽車らしい時間です。", category: "夜の発見" },
+      { id: "night-stars", icon: "🌟", title: "雲の切れ間に星が見えた", description: "車窓の暗がりの向こうに、小さな星がいくつも瞬いています。", category: "夜の発見" }
+    ],
+    weather: [
+      { id: "weather-rain", icon: "🌧️", title: "窓を流れる雨粒", description: "雨粒が窓をつたい、景色を少しだけ映画のワンシーンのように変えています。", category: "天気の発見" },
+      { id: "weather-snow", icon: "❄️", title: "雪化粧した木々", description: "枝に積もった雪が白く光っています。冬ならではの車窓です。", category: "天気の発見" }
+    ],
+    general: [
+      { id: "general-river", icon: "🌊", title: "川を越える", description: "水面に空が映り、橋を渡る短い時間だけ視界が開けました。", category: "車窓の発見" },
+      { id: "general-train", icon: "🚃", title: "遠くに別の列車！", description: "線路の向こうに列車の姿が見えました。鉄道旅ならではの一瞬です。", category: "車窓の発見" }
+    ]
+  };
+  const rareWindowDiscoveries = [
+    { id: "rare-rainbow", icon: "🌈", title: "大当たり！空に虹がかかった", description: "雲の切れ間に大きな虹。今日の旅で忘れられない景色になりそうです。", category: "幸運の発見", rare: true },
+    { id: "rare-birds", icon: "🦅", title: "レア発見！鳥の群れと並走", description: "鳥たちがしばらく列車と同じ方向へ飛んでいきました。かなり珍しい瞬間です。", category: "幸運の発見", rare: true },
+    { id: "rare-sunset", icon: "🌇", title: "絶景ボーナス！空が金色に", description: "夕日が雲と街並みを黄金色に染めました。車窓が特別な一枚になりました。", category: "幸運の発見", rare: true }
+  ];
+
+  function syncDiscoveryCount() {
+    if (discoveryCountEl) discoveryCountEl.textContent = journey.discoveries.size + "件";
+  }
+
+  function maybeTriggerWindowDiscovery(env, elapsedGameSeconds) {
+    if (sim.mode !== "running" || elapsedGameSeconds <= 0) return;
+    rideTimeSinceLastDiscovery += elapsedGameSeconds;
+    if (rideTimeSinceLastDiscovery < nextDiscoveryInterval) return;
+
+    const isInTunnel = Boolean(sceneryEl?.classList.contains("is-in-tunnel"));
+    if (isInTunnel) return;
+
+    const hour = ((gameTimeSeconds % 86400) + 86400) % 86400 / 3600;
+    const theme = String(env?.currScenery || env?.currBaseScenery || "").toLowerCase();
+    let poolName = "general";
+    if (hour >= 19 || hour < 5) {
+      poolName = "night";
+    } else if (currentWeather === "rain" || currentWeather === "snow") {
+      poolName = "weather";
+    } else if (/sea|coast|coastal|ocean/.test(theme)) {
+      poolName = "sea";
+    } else if (/mountain|alpine|hillside/.test(theme)) {
+      poolName = "mountain";
+    } else if (/rural/.test(theme)) {
+      poolName = "rural";
+    } else if (/urban/.test(theme)) {
+      poolName = "city";
+    } else if (/suburban|mid_urban/.test(theme)) {
+      poolName = "town";
+    }
+
+    const isRare = Math.random() < 0.08;
+    const pool = isRare ? rareWindowDiscoveries : windowDiscoveryPools[poolName];
+    const event = pool[Math.floor(Math.random() * pool.length)];
+    const isNew = !journey.discoveries.has(event.id);
+    if (isNew) {
+      journey.discoveries.add(event.id);
+      const reward = event.rare ? 3 : 1;
+      journey.fulfillment = Math.min(100, journey.fulfillment + reward);
+    }
+
+    if (journeyEventTitleEl) journeyEventTitleEl.textContent = event.title;
+    if (journeyEventDescriptionEl) journeyEventDescriptionEl.textContent = event.description;
+    if (journeyEventRewardEl) {
+      journeyEventRewardEl.textContent = isNew
+        ? "初発見 +" + (event.rare ? 3 : 1) + " ✦"
+        : "再発見";
+    }
+    if (journeyEventEl) {
+      journeyEventEl.classList.remove("hidden", "is-rare");
+      journeyEventEl.classList.toggle("is-rare", Boolean(event.rare));
+    }
+    const kicker = journeyEventEl?.querySelector(".journey-event-kicker");
+    if (kicker) kicker.textContent = (event.rare ? "✨ レアイベント" : event.icon + " " + event.category);
+
+    syncDiscoveryCount();
+    rideTimeSinceLastDiscovery = 0;
+    nextDiscoveryInterval = (7 + Math.random() * 8) * 60;
+  }
+
   // 駅の電灯レイヤーをホーム上に配置
   // 駅の電灯レイヤーをホーム上に配置
   // 駅の電灯レイヤーをホーム上に配置（屋根の真下・駅名標を外した位置）
@@ -1906,6 +2018,11 @@ async function init() {
     journey.fulfillment = 0;
     journey.distanceKm = 0;
     journey.visitedStations = new Set([sim.initialStation]);
+    journey.discoveries.clear();
+    rideTimeSinceLastDiscovery = 0;
+    nextDiscoveryInterval = (7 + Math.random() * 8) * 60;
+    syncDiscoveryCount();
+    journeyEventEl?.classList.add("hidden");
     syncExtraMetricsUI();
     collectedStamps.clear();
     collectedPhotos.length = 0;
@@ -1983,6 +2100,8 @@ async function init() {
     const env = sim.getEnvironmentContext(selectedLineId);
     const stationTrain = sim.getStationTrainVisualState(gameTimeSeconds, selectedLineId, selectedDirId);
     scenery.update(sim.currentSpeed, gameDeltaSeconds, env, stationTrain);
+    maybeTriggerWindowDiscovery(env, gameDeltaSeconds);
+    syncWeatherBadges(currentWeather);
     const canSkip = sim.getNextTargetTime(gameTimeSeconds, selectedLineId, selectedDirId) !== null && sim.mode !== "arrived_choice";
     const signboardInfo = sim.getStationSignboardInfo(selectedLineId, selectedDirId);
     ui.update(
