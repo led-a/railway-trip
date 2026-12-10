@@ -13,12 +13,48 @@ const STATION_AROUND_RADIUS_KM = 1;
 const SHORT_SEGMENT_AROUND_RATIO = 0.18;
 const SECONDS_PER_DAY = 86400;
 const VEHICLE_CONDITION_PROFILES = Object.freeze({
-  commuter: Object.freeze({ energyDrainPerMinute: 0.1, fatigueGainPerMinute: 0.18, stationRestMultiplier: 0.85, stationFulfillmentBonus: 0 }),
-  regional: Object.freeze({ energyDrainPerMinute: 0.075, fatigueGainPerMinute: 0.13, stationRestMultiplier: 1, stationFulfillmentBonus: 0 }),
-  limited_express: Object.freeze({ energyDrainPerMinute: 0.05, fatigueGainPerMinute: 0.09, stationRestMultiplier: 1.05, stationFulfillmentBonus: 0 }),
-  shinkansen: Object.freeze({ energyDrainPerMinute: 0.035, fatigueGainPerMinute: 0.065, stationRestMultiplier: 1.1, stationFulfillmentBonus: 0 }),
-  sightseeing: Object.freeze({ energyDrainPerMinute: 0.05, fatigueGainPerMinute: 0.07, stationRestMultiplier: 1.15, stationFulfillmentBonus: 3 }),
-  sleeper: Object.freeze({ energyDrainPerMinute: 0.02, fatigueGainPerMinute: 0.04, stationRestMultiplier: 1.25, stationFulfillmentBonus: 0 })
+  commuter: Object.freeze({
+    energyDrainPerKm: 0.16,
+    fatigueGainPerKm: 0.22,
+    fulfillmentGainPerKm: 0.08,
+    stationRestMultiplier: 0.85,
+    stationFulfillmentBonus: 0
+  }),
+  regional: Object.freeze({
+    energyDrainPerKm: 0.12,
+    fatigueGainPerKm: 0.16,
+    fulfillmentGainPerKm: 0.12,
+    stationRestMultiplier: 1,
+    stationFulfillmentBonus: 0
+  }),
+  limited_express: Object.freeze({
+    energyDrainPerKm: 0.08,
+    fatigueGainPerKm: 0.11,
+    fulfillmentGainPerKm: 0.18,
+    stationRestMultiplier: 1.05,
+    stationFulfillmentBonus: 0
+  }),
+  shinkansen: Object.freeze({
+    energyDrainPerKm: 0.05,
+    fatigueGainPerKm: 0.07,
+    fulfillmentGainPerKm: 0.16,
+    stationRestMultiplier: 1.1,
+    stationFulfillmentBonus: 0
+  }),
+  sightseeing: Object.freeze({
+    energyDrainPerKm: 0.06,
+    fatigueGainPerKm: 0.08,
+    fulfillmentGainPerKm: 0.26,
+    stationRestMultiplier: 1.15,
+    stationFulfillmentBonus: 3
+  }),
+  sleeper: Object.freeze({
+    energyDrainPerKm: 0.02,
+    fatigueGainPerKm: 0.03,
+    fulfillmentGainPerKm: 0.22,
+    stationRestMultiplier: 1.25,
+    stationFulfillmentBonus: 0
+  })
 });
 const VALID_VEHICLE_TYPES = new Set(Object.keys(VEHICLE_CONDITION_PROFILES));
 
@@ -47,6 +83,7 @@ export class TrainSimulator {
     this.activeLoopCount = 0;
     this.activeServiceDayOffset = 0;
     this.activeServiceStartSec = null;
+    this.alightedTrainInfo = null;
     this.vehicleTypeByName = new Map(
       (timetableData._generatorConfig?.trainTypes || [])
         .filter((type) => type?.name && VALID_VEHICLE_TYPES.has(type.vehicleType))
@@ -76,6 +113,7 @@ export class TrainSimulator {
     this.activeLoopCount = 0;
     this.activeServiceDayOffset = 0;
     this.activeServiceStartSec = null;
+    this.alightedTrainInfo = null;
   }
 
   isSameStation(a, b) {
@@ -479,8 +517,25 @@ export class TrainSimulator {
     return collected;
   }
 
+  isJustAlightedTrain(train, timing) {
+    const info = this.alightedTrainInfo;
+    if (!info || info.trainId !== train?.id) return false;
+    if (!this.isSameStation(info.stationName, this.currentStation)) return false;
+    if (info.depSec === null) return true;
+    return Math.abs(timing.depSec - info.depSec) <= 30;
+  }
+
+  hasAlightedTrainStillAtStation(gameTimeSeconds) {
+    const info = this.alightedTrainInfo;
+    if (!info || !this.isSameStation(info.stationName, this.currentStation)) return false;
+    return info.depSec === null || gameTimeSeconds <= info.depSec;
+  }
+
   getDepartures(lineId, directionId, gameTimeSeconds) {
     const entries = this.collectTrainsForLineAndDirection(lineId, directionId);
+    const suppressApproaching = this.hasAlightedTrainStillAtStation(gameTimeSeconds);
+    const maxHorizonSeconds = gameTimeSeconds + SECONDS_PER_DAY;
+
     return entries
       .map(({ line, direction, train }) => {
         const idx = train.stops.findIndex(
@@ -491,16 +546,21 @@ export class TrainSimulator {
         }
         const stop = train.stops[idx];
         const timing = this.getDailyStopTiming(train, stop, gameTimeSeconds);
+
+        // 現在時刻より前に発車済みの列車、および24時間後より先の列車は除外
+        if (timing.depSec < gameTimeSeconds || timing.depSec > maxHorizonSeconds) {
+          return null;
+        }
+
         const remainingStops = this.isCircularTrain(train)
           ? [...train.stops.slice(idx + 1), ...train.stops.slice(0, idx)].map((s) => s.name)
           : train.stops.slice(idx + 1).map((s) => s.name);
 
+        const justAlighted = this.isJustAlightedTrain(train, timing);
         let boardState = "before_arrival";
-        if (gameTimeSeconds > timing.depSec) {
-          boardState = "departed";
-        } else if (gameTimeSeconds >= timing.stopSec) {
+        if (justAlighted || gameTimeSeconds >= timing.stopSec) {
           boardState = "at_platform";
-        } else if (gameTimeSeconds >= timing.approachStartSec) {
+        } else if (gameTimeSeconds >= timing.approachStartSec && !suppressApproaching) {
           boardState = "approaching";
         }
 
@@ -520,6 +580,7 @@ export class TrainSimulator {
           timing,
           remainingStops,
           boardState,
+          justAlighted,
           available: boardState === "at_platform"
         };
       })
@@ -536,14 +597,19 @@ export class TrainSimulator {
       return { visible: false };
     }
 
-    let activeItem = deps.find(
-      (d) => gameTimeSeconds >= d.timing.approachStartSec && gameTimeSeconds <= d.timing.departEndSec
-    );
+    const activeItem =
+      deps.find((d) => d.justAlighted && gameTimeSeconds <= d.timing.departEndSec) ||
+      deps.find(
+        (d) =>
+          d.boardState !== "before_arrival" &&
+          gameTimeSeconds >= d.timing.approachStartSec &&
+          gameTimeSeconds <= d.timing.departEndSec
+      );
     if (!activeItem) {
       return { visible: false };
     }
 
-    const { train, stop, line, timing } = activeItem;
+    const { train, stop, line, timing, justAlighted } = activeItem;
     const displayLineName = stop.lineName || line.name;
     const lineColor = getLineThemeColor(displayLineName);
 
@@ -551,7 +617,7 @@ export class TrainSimulator {
     let positionRatio = 0;
     let doorOpenRatio = 0;
 
-    if (gameTimeSeconds < timing.stopSec) {
+    if (!justAlighted && gameTimeSeconds < timing.stopSec) {
       phase = "approaching";
       const rem = Math.max(0, timing.stopSec - gameTimeSeconds);
       const u = Math.min(1, rem / STATION_APPROACH_DURATION_SEC);
@@ -560,10 +626,11 @@ export class TrainSimulator {
     } else if (gameTimeSeconds <= timing.depSec) {
       phase = "stopped";
       positionRatio = 0;
-      if (gameTimeSeconds < timing.doorOpenStartSec) {
+      const openStart = justAlighted ? Math.min(timing.doorOpenStartSec, timing.rawArrSec) : timing.doorOpenStartSec;
+      if (gameTimeSeconds < openStart) {
         doorOpenRatio = 0;
-      } else if (gameTimeSeconds < timing.doorOpenStartSec + 1.2) {
-        doorOpenRatio = (gameTimeSeconds - timing.doorOpenStartSec) / 1.2;
+      } else if (gameTimeSeconds < openStart + 1.2) {
+        doorOpenRatio = (gameTimeSeconds - openStart) / 1.2;
       } else if (gameTimeSeconds < timing.doorCloseStartSec) {
         doorOpenRatio = 1;
       } else if (gameTimeSeconds < timing.doorCloseStartSec + 1.5) {
@@ -651,6 +718,7 @@ export class TrainSimulator {
     this.activeLoopCount = 0;
     this.activeServiceDayOffset = timing.serviceDayOffset;
     this.activeServiceStartSec = parseTimeToSeconds(stop.departure);
+    this.alightedTrainInfo = null;
     this.mode = "dwelling";
     this.currentSpeed = 0;
     this.earliestDepartSec = timing.depSec;
@@ -697,6 +765,14 @@ export class TrainSimulator {
       return;
     }
     const stop = this.activeTrain.stops[this.stopIndex];
+    const depSec = stop?.departure
+      ? this.getScheduledStopTime(this.activeTrain, this.stopIndex, "departure")
+      : null;
+    this.alightedTrainInfo = {
+      trainId: this.activeTrain.id,
+      stationName: stop.name,
+      depSec
+    };
     this.currentStation = stop.name;
     this.activeLine = null;
     this.activeDirection = null;

@@ -83,7 +83,7 @@ const TRACKSIDE_SCROLL_MULTIPLIER = 1.5;
 const RIDGE_SCROLL_MULTIPLIER = 0.25;
 const FAR_SCROLL_MULTIPLIER = 0.45;
 const NEAR_SCROLL_MULTIPLIER = 0.7;
-const BASE_SCROLL_PX_PER_KMH = 0.42;
+const BASE_SCROLL_PX_PER_KMH = 0.8;
 const PX_PER_KM = BASE_SCROLL_PX_PER_KMH * WORLD_SCROLL_MULTIPLIER * 3600;
 const TRACKSIDE_PX_PER_KM = PX_PER_KM * TRACKSIDE_SCROLL_MULTIPLIER;
 const TUNNEL_PX_PER_KM = TRACKSIDE_PX_PER_KM;
@@ -779,11 +779,9 @@ export class Scenery {
         background-size: 48px 100% !important;
       }
       #scenery .viaduct-side-wall {
-        width: 160px !important;
         background-size: 31px 100% !important;
       }
       #scenery .viaduct-side-wall.is-shinkansen {
-        width: 160px !important;
         background-size: 34px 100% !important;
       }
     `;
@@ -942,16 +940,18 @@ export class Scenery {
 
   resolveOutdoorThemeAtKm(env, targetKm, totalKm, isSpawn = false) {
     const passStations = env.passingStations || [];
-    const startAroundTheme = env.currStationAroundOnly
-      ? (env.currStationAroundScenery || env.currScenery)
-      : null;
-    const endAroundTheme = env.nextStationAroundOnly
-      ? (env.nextStationAroundScenery || env.nextScenery)
-      : null;
+    const startAroundTheme =
+      env.currStationAroundOnly && env.currStationAroundScenery
+        ? env.currStationAroundScenery
+        : null;
+    const endAroundTheme =
+      env.nextStationAroundOnly && env.nextStationAroundScenery
+        ? env.nextStationAroundScenery
+        : null;
     const runningBaseTheme = env.currBaseScenery || env.currScenery;
 
     if (env.mode !== "running") {
-      return this.getDynamicOutdoorTheme(startAroundTheme || env.currScenery, 0);
+      return this.getDynamicOutdoorTheme(startAroundTheme || runningBaseTheme, 0);
     }
 
     if (!isSpawn && env.passingStationScenery) {
@@ -1191,11 +1191,17 @@ export class Scenery {
     }
 
     const frameWidth = this.root.clientWidth || 800;
+    const startAroundTheme =
+      env.currStationAroundOnly && env.currStationAroundScenery
+        ? env.currStationAroundScenery
+        : null;
+    const endAroundTheme =
+      env.nextStationAroundOnly && env.nextStationAroundScenery
+        ? env.nextStationAroundScenery
+        : null;
 
     if (env.mode !== "running") {
-      const stationTheme = env.currStationAroundOnly
-        ? (env.currStationAroundScenery || env.currScenery)
-        : env.currScenery;
+      const stationTheme = startAroundTheme || env.currBaseScenery || env.currScenery;
       // トンネル駅に停車中は高架橋を表示しない
       const isElevatedStation = !env.currStationInTunnel && this.isElevatedTheme(stationTheme);
       const isShinkansen = this.isShinkansenElevatedTheme(stationTheme);
@@ -1212,6 +1218,7 @@ export class Scenery {
       }
 
       this.viaductLayer.classList.remove("hidden");
+      this.viaductLayer.style.clipPath = "none";
       this.viaductDeck.classList.remove("hidden");
       this.viaductDeck.classList.toggle("is-shinkansen", isShinkansen);
       this.viaductDeck.style.left = "0px";
@@ -1224,6 +1231,8 @@ export class Scenery {
       this.viaductWalls.forEach((wall) => {
         wall.el.classList.toggle("is-shinkansen", isShinkansen);
         wall.el.classList.remove("hidden");
+        wall.el.style.width = `${WALL_WIDTH_PX}px`;
+        wall.el.style.backgroundPositionX = "0px";
         wall.el.style.left = `${wall.basePos}px`;
       });
       return;
@@ -1232,34 +1241,40 @@ export class Scenery {
     const totalKm = Math.max(0.05, env.segmentTotalDistance || 1.0);
     const traveledKm = Math.max(0, Math.min(totalKm, env.traveledDistance ?? (env.progress * totalKm)));
     const baseScenery = env.currBaseScenery || env.currScenery;
-    const isShinkansen = this.isShinkansenElevatedTheme(baseScenery) ||
-      this.isShinkansenElevatedTheme(env.currScenery) ||
-      this.isShinkansenElevatedTheme(env.nextScenery);
+    const passStations = env.passingStations || [];
 
-    // 出発駅・到着駅がトンネル駅の場合は駅側を高架扱いにしない
+    // 次の区間(nextScenery)に引きずられて現在の高架が新幹線高さへ急変しないよう、現在走行中の区間テーマで判定する
+    let activeSegmentTheme = baseScenery;
+    for (const ps of passStations) {
+      if (traveledKm >= ps.progress * totalKm) {
+        activeSegmentTheme = ps.baseScenery || ps.scenery || activeSegmentTheme;
+      }
+    }
+    const isShinkansen =
+      this.isShinkansenElevatedTheme(activeSegmentTheme) ||
+      this.isShinkansenElevatedTheme(baseScenery) ||
+      this.isShinkansenElevatedTheme(startAroundTheme);
+
+    const segElevated = this.isElevatedTheme(baseScenery);
+
+    // 駅周辺のみの設定があるときだけ駅側を独自の高さにし、未設定なら現在の駅間と同じ高さに揃える
     const startIsElevated = env.currStationInTunnel
       ? false
-      : (env.currStationAroundOnly
-          ? this.isElevatedTheme(env.currStationAroundScenery || env.currScenery)
-          : this.isElevatedTheme(baseScenery));
-
-    const endIsElevated = env.nextStationInTunnel
-      ? false
-      : (env.nextStationAroundOnly
-          ? this.isElevatedTheme(env.nextStationAroundScenery || env.nextScenery)
-          : this.isElevatedTheme(env.nextBaseScenery || env.nextScenery));
+      : (startAroundTheme ? this.isElevatedTheme(startAroundTheme) : segElevated);
 
     const viewportKm = frameWidth / TRACKSIDE_PX_PER_KM;
-    const passStations = env.passingStations || [];
     const tunnelIntervals = this.getSegmentTunnelIntervalsKm(env, totalKm, frameWidth);
     const hasTunnels = tunnelIntervals.length > 0;
     const firstTunnelKm = hasTunnels ? tunnelIntervals[0].enterKm : totalKm;
     const lastTunnelKm = hasTunnels ? tunnelIntervals[tunnelIntervals.length - 1].exitKm : 0;
 
-    const segElevated = this.isElevatedTheme(baseScenery);
     const rawElevatedSpans = [];
 
     if (passStations.length === 0) {
+      const endIsElevated = env.nextStationInTunnel
+        ? false
+        : (endAroundTheme ? this.isElevatedTheme(endAroundTheme) : segElevated);
+
       const startMarginKm = Math.min(totalKm * 0.28, viewportKm + 0.03);
       const endMarginKm = Math.min(totalKm * 0.28, viewportKm + 0.04);
       const usableKm = Math.max(0.02, totalKm - startMarginKm - endMarginKm);
@@ -1427,6 +1442,12 @@ export class Scenery {
         subSegments = nextSubs;
       }
 
+      const lastSegElevated =
+        subSegments.length > 0 ? subSegments[subSegments.length - 1].elevated : segElevated;
+      const endIsElevated = env.nextStationInTunnel
+        ? false
+        : (endAroundTheme ? this.isElevatedTheme(endAroundTheme) : lastSegElevated);
+
       if (subSegments.length > 0 && startIsElevated !== subSegments[0].elevated) {
         const cutKm = Math.min(subSegments[0].endKm * 0.6, viewportKm + 0.03);
         if (cutKm > 0.01) {
@@ -1484,6 +1505,7 @@ export class Scenery {
         span.downSlopeKm = downSlopeKm;
       });
     }
+
     // 複数の高架区間が同時に画面内に映ってもすべて描画できるよう収集する
     const visibleDeckRanges = [];
     let isCurrentlyOnElevated = false;
@@ -1655,19 +1677,27 @@ export class Scenery {
         }
       });
 
+      // 側壁がスロープへはみ出さないよう、高架デッキの範囲 [r.left, r.right] で切り揃える
       const wallTotalSpan = WALL_WIDTH_PX * this.viaductWalls.length;
       this.viaductWalls.forEach((wall) => {
         wall.el.classList.toggle("is-shinkansen", isShinkansen);
         let relX = (wall.basePos - worldScrollPx) % wallTotalSpan;
         if (relX < -WALL_WIDTH_PX) relX += wallTotalSpan;
-        const inRange = visibleDeckRanges.some(
-          (r) => relX + WALL_WIDTH_PX >= r.left && relX <= r.right
-        );
-        if (inRange) {
+        const wallRight = relX + WALL_WIDTH_PX;
+        let clippedRange = null;
+        for (const r of visibleDeckRanges) {
+          const left = Math.max(relX, r.left);
+          const right = Math.min(wallRight, r.right);
+          if (right - left > 0.5) {
+            clippedRange = { left, right };
+            break;
+          }
+        }
+        if (clippedRange) {
           wall.el.classList.remove("hidden");
-          wall.el.style.width = "";
-          wall.el.style.backgroundPositionX = "";
-          wall.el.style.left = `${relX.toFixed(1)}px`;
+          wall.el.style.left = `${clippedRange.left.toFixed(1)}px`;
+          wall.el.style.width = `${(clippedRange.right - clippedRange.left).toFixed(1)}px`;
+          wall.el.style.backgroundPositionX = `${-(clippedRange.left - relX).toFixed(1)}px`;
         } else {
           wall.el.classList.add("hidden");
         }

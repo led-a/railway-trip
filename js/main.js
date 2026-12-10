@@ -16,23 +16,705 @@ function getInitialGameTimeSeconds(startTime) {
   return hours * 3600 + minutes * 60 + seconds;
 }
 
-function getServiceDayEndSeconds(timetableData, serviceStartSeconds) {
-  let latest = 0;
-  for (const line of timetableData.lines || []) {
-    for (const direction of line.directions || []) {
-      for (const train of direction.trains || []) {
-        for (const stop of train.stops || []) {
-          for (const timeValue of [stop.arrival, stop.departure]) {
-            if (!timeValue) continue;
-            let seconds = parseTimeToSeconds(timeValue);
-            if (seconds < serviceStartSeconds) seconds += 86400;
-            latest = Math.max(latest, seconds);
-          }
-        }
+function hashStationName(name) {
+  let hash = 2166136261;
+  for (let i = 0; i < name.length; i++) {
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash);
+}
+
+// =========================================
+// 裏日付（カレンダー月日）＆時間帯で推移する地域別ランダム天気システム
+// =========================================
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function createRandomStartDate() {
+  const dayOfYear = Math.floor(Math.random() * 365);
+  let rem = dayOfYear;
+  for (let m = 0; m < 12; m++) {
+    if (rem < DAYS_IN_MONTH[m]) {
+      return { month: m + 1, day: rem + 1 };
+    }
+    rem -= DAYS_IN_MONTH[m];
+  }
+  return { month: 1, day: 1 };
+}
+
+function getCalendarDate(startDate, elapsedDays) {
+  let mIdx = startDate.month - 1;
+  let day = startDate.day + Math.max(0, elapsedDays);
+  while (day > DAYS_IN_MONTH[mIdx]) {
+    day -= DAYS_IN_MONTH[mIdx];
+    mIdx = (mIdx + 1) % 12;
+  }
+  return { month: mIdx + 1, day };
+}
+
+function isSnowyRegion(stationName = "", lineName = "") {
+  const target = `${stationName} ${lineName}`;
+  return /札幌|小樽|旭川|函館|釧路|帯広|稚内|網走|室蘭|苫小牧|青森|弘前|八戸|盛岡|秋田|大曲|横手|山形|米沢|新庄|酒田|鶴岡|仙台|福島|郡山|会津|新潟|長岡|直江津|上越|越後|湯沢|富山|高岡|金沢|小松|福井|敦賀|長野|松本|白馬|大町|鳥取|米子|松江|出雲|浜田|豊岡|城崎|余部|北海道|東北|奥羽|羽越|磐越|信越|北陸|飯山|大糸|只見|五能|津軽|宗谷|石北|根室|山陰|伯備/.test(target);
+}
+
+const WEATHER_LABELS = {
+  sunny: "晴れ",
+  cloudy: "曇り",
+  rain: "雨",
+  snow: "雪"
+};
+
+const WEATHER_ICONS = {
+  sunny: "☀",
+  cloudy: "☁",
+  rain: "☂",
+  snow: "❄"
+};
+
+// 1日分の天気推移スケジュールを生成（途中で雨が降りやむ／降り出す／降り続くパターンを含む）
+function createDailyWeatherSchedule(month, isSnowyArea) {
+  const isMidWinter = month === 12 || month === 1 || month === 2;
+  const isShoulderWinter = month === 11 || month === 3;
+  const isRainySeason = month === 6 || month === 9;
+
+  const pickMainWeather = () => {
+    const r = Math.random();
+    if (isMidWinter) {
+      if (isSnowyArea) {
+        if (r < 0.45) return "snow";
+        if (r < 0.75) return "cloudy";
+        if (r < 0.95) return "sunny";
+        return "rain";
+      }
+      if (r < 0.62) return "sunny";
+      if (r < 0.83) return "cloudy";
+      if (r < 0.92) return "rain";
+      return "snow";
+    }
+    if (isShoulderWinter) {
+      if (isSnowyArea) {
+        if (r < 0.38) return "sunny";
+        if (r < 0.68) return "cloudy";
+        if (r < 0.88) return "rain";
+        return "snow";
+      }
+      if (r < 0.56) return "sunny";
+      if (r < 0.80) return "cloudy";
+      return "rain";
+    }
+    if (isRainySeason) {
+      if (r < 0.36) return "sunny";
+      if (r < 0.66) return "cloudy";
+      return "rain";
+    }
+    if (r < 0.58) return "sunny";
+    if (r < 0.82) return "cloudy";
+    return "rain";
+  };
+
+  const initial = pickMainWeather();
+  const segments = [{ startSec: 0, weather: initial }];
+
+  // 1日をいくつかの時間帯ブロック（2.5〜6時間おき）に区切って変化させる
+  let cursor = (2.5 + Math.random() * 3.5) * 3600;
+  let current = initial;
+  const persistentStorm = Math.random() < 0.28; // 28%の確率で悪天候が長引く
+
+  while (cursor < 86400) {
+    const r = Math.random();
+    let next = current;
+
+    if (current === "rain" || current === "snow") {
+      if (persistentStorm) {
+        // 長引く日でも時々曇りに弱まることがある
+        next = r < 0.72 ? current : "cloudy";
+      } else {
+        // 途中で降りやむ（曇りへ移行し、その後晴れることもある）
+        if (r < 0.52) next = "cloudy";
+        else if (r < 0.72) next = "sunny";
+        else next = current;
+      }
+    } else if (current === "cloudy") {
+      if (r < 0.45) {
+        next = "sunny";
+      } else if (r < 0.72) {
+        if (isMidWinter && (isSnowyArea || Math.random() < 0.25)) next = "snow";
+        else next = "rain";
+      } else {
+        next = "cloudy";
+      }
+    } else {
+      // sunny
+      if (r < 0.68) {
+        next = "sunny";
+      } else if (r < 0.90) {
+        next = "cloudy";
+      } else {
+        // 通り雨・にわか雪
+        next = isMidWinter && (isSnowyArea || Math.random() < 0.2) ? "snow" : "rain";
       }
     }
+
+    if (next !== current) {
+      segments.push({ startSec: Math.floor(cursor), weather: next });
+      current = next;
+    }
+    cursor += (2.5 + Math.random() * 4.0) * 3600;
   }
-  return latest || serviceStartSeconds + 86400;
+
+  return segments;
+}
+
+function getWeatherAtTime(schedule, gameTimeSeconds) {
+  const secInDay = ((gameTimeSeconds % 86400) + 86400) % 86400;
+  let active = schedule[0]?.weather || "sunny";
+  for (let i = 0; i < schedule.length; i++) {
+    if (secInDay >= schedule[i].startSec) {
+      active = schedule[i].weather;
+    } else {
+      break;
+    }
+  }
+  return active;
+}
+
+// =========================================
+// 連続時間帯カラー補間（朝→昼→夕方→夜＋駅名標点灯）
+// =========================================
+function hexToRgb(hex) {
+  const clean = hex.replace("#", "");
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16)
+  ];
+}
+
+function rgbToHex([r, g, b]) {
+  const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function lerpColor(hexA, hexB, t) {
+  const rgbA = hexToRgb(hexA);
+  const rgbB = hexToRgb(hexB);
+  return rgbToHex([
+    lerp(rgbA[0], rgbB[0], t),
+    lerp(rgbA[1], rgbB[1], t),
+    lerp(rgbA[2], rgbB[2], t)
+  ]);
+}
+
+const SKY_KEYFRAMES = [
+  { min: 0,    top: "#030712", mid: "#0b132b", bot: "#172554", bright: 0.34, sepia: 0.00, sat: 0.72, star: 1.00, signGlow: 1.00 },
+  { min: 255,  top: "#060d1f", mid: "#131d36", bot: "#24344d", bright: 0.40, sepia: 0.04, sat: 0.78, star: 0.85, signGlow: 0.90 }, // 4:15
+  { min: 315,  top: "#1e3a8a", mid: "#c2410c", bot: "#fdba74", bright: 0.72, sepia: 0.24, sat: 1.15, star: 0.15, signGlow: 0.25 }, // 5:15 朝焼け
+  { min: 390,  top: "#2563eb", mid: "#7dd3fc", bot: "#fef3c7", bright: 0.90, sepia: 0.08, sat: 1.05, star: 0.00, signGlow: 0.00 }, // 6:30 朝
+  { min: 510,  top: "#0ea5e9", mid: "#7dd3fc", bot: "#e0f2fe", bright: 0.98, sepia: 0.00, sat: 1.02, star: 0.00, signGlow: 0.00 }, // 8:30 午前
+  { min: 720,  top: "#0284c7", mid: "#38bdf8", bot: "#e0f2fe", bright: 1.02, sepia: 0.00, sat: 1.04, star: 0.00, signGlow: 0.00 }, // 12:00 昼
+  { min: 900,  top: "#0ea5e9", mid: "#7dd3fc", bot: "#fef9c3", bright: 0.97, sepia: 0.05, sat: 1.04, star: 0.00, signGlow: 0.00 }, // 15:00 午後
+  { min: 990,  top: "#3730a3", mid: "#d97706", bot: "#fde047", bright: 0.86, sepia: 0.20, sat: 1.20, star: 0.00, signGlow: 0.10 }, // 16:30 夕方始まり
+  { min: 1065, top: "#312e81", mid: "#9a3412", bot: "#fb923c", bright: 0.72, sepia: 0.34, sat: 1.32, star: 0.18, signGlow: 0.55 }, // 17:45 夕焼け
+  { min: 1125, top: "#0b1120", mid: "#2e1065", bot: "#7c2d12", bright: 0.50, sepia: 0.14, sat: 0.90, star: 0.65, signGlow: 0.88 }, // 18:45 黄昏
+  { min: 1200, top: "#050914", mid: "#0d1526", bot: "#172554", bright: 0.38, sepia: 0.00, sat: 0.76, star: 0.96, signGlow: 1.00 }, // 20:00 夜
+  { min: 1440, top: "#030712", mid: "#0b132b", bot: "#172554", bright: 0.34, sepia: 0.00, sat: 0.72, star: 1.00, signGlow: 1.00 }  // 24:00
+];
+
+function computeAtmosphereStyle(gameTimeSeconds, weather) {
+  const secInDay = ((gameTimeSeconds % 86400) + 86400) % 86400;
+  const minutesOfDay = secInDay / 60;
+
+  let prev = SKY_KEYFRAMES[0];
+  let next = SKY_KEYFRAMES[SKY_KEYFRAMES.length - 1];
+  for (let i = 0; i < SKY_KEYFRAMES.length - 1; i++) {
+    if (minutesOfDay >= SKY_KEYFRAMES[i].min && minutesOfDay <= SKY_KEYFRAMES[i + 1].min) {
+      prev = SKY_KEYFRAMES[i];
+      next = SKY_KEYFRAMES[i + 1];
+      break;
+    }
+  }
+
+  const span = Math.max(1, next.min - prev.min);
+  const t = (minutesOfDay - prev.min) / span;
+
+  let top = lerpColor(prev.top, next.top, t);
+  let mid = lerpColor(prev.mid, next.mid, t);
+  let bot = lerpColor(prev.bot, next.bot, t);
+  let bright = lerp(prev.bright, next.bright, t);
+  let sepia = lerp(prev.sepia, next.sepia, t);
+  let sat = lerp(prev.sat, next.sat, t);
+  let contrast = 1.0;
+  let star = lerp(prev.star, next.star, t);
+  let signGlow = lerp(prev.signGlow, next.signGlow, t);
+
+  const isNightTime = bright < 0.65;
+
+  if (weather === "cloudy") {
+    top = lerpColor(top, isNightTime ? "#1e293b" : "#64748b", 0.50);
+    mid = lerpColor(mid, isNightTime ? "#334155" : "#94a3b8", 0.52);
+    bot = lerpColor(bot, isNightTime ? "#475569" : "#cbd5e1", 0.52);
+    bright *= 0.88;
+    sat *= 0.75;
+    star *= 0.12;
+  } else if (weather === "rain") {
+    top = lerpColor(top, isNightTime ? "#0f172a" : "#334155", 0.68);
+    mid = lerpColor(mid, isNightTime ? "#1e293b" : "#475569", 0.68);
+    bot = lerpColor(bot, isNightTime ? "#334155" : "#64748b", 0.65);
+    bright *= 0.74;
+    sat *= 0.65;
+    star = 0;
+    signGlow = Math.max(signGlow, 0.35);
+  } else if (weather === "snow") {
+    top = lerpColor(top, isNightTime ? "#1e293b" : "#94a3b8", 0.60);
+    mid = lerpColor(mid, isNightTime ? "#334155" : "#cbd5e1", 0.64);
+    bot = lerpColor(bot, isNightTime ? "#475569" : "#f1f5f9", 0.70);
+    bright = isNightTime ? bright * 1.05 : Math.min(1.08, bright * 0.96 + 0.06);
+    sat *= 0.55;
+    contrast = 0.95;
+    star *= 0.08;
+  }
+
+  const stationBright = Math.min(1, bright * 0.52 + 0.48);
+  const stationSepia = sepia * 0.45;
+
+  return {
+    top,
+    mid,
+    bot,
+    bright,
+    sepia,
+    sat,
+    contrast,
+    star,
+    signGlow,
+    stationBright,
+    stationSepia
+  };
+}
+
+function getStationMotif(stationName, sceneryHint = "") {
+  if (/海|浜|港|湾|浦|岬|島|海岸/.test(stationName) || /sea|ocean|coast/.test(sceneryHint)) {
+    return "sea";
+  }
+  if (/山|岳|峰|峠|高原|森|渓|川/.test(stationName) || /mountain|forest/.test(sceneryHint)) {
+    return "mountain";
+  }
+  if (/東京|新宿|渋谷|品川|梅田|大阪|名古屋|博多|札幌|仙台|横浜|大宮/.test(stationName) || /city|urban/.test(sceneryHint)) {
+    return "city";
+  }
+  if (/温泉|湯|寺|社|城|宮|古都|観光/.test(stationName)) {
+    return "historic";
+  }
+  return "train";
+}
+
+function createStationStampSvg(stationName, sceneryHint = "") {
+  const h = hashStationName(stationName);
+  const colors = ["#c93a2b", "#1f4e78", "#236b48", "#6b3582", "#8c4a27"];
+  const color = colors[h % colors.length];
+  const shapeType = h % 4;
+  const motif = getStationMotif(stationName, sceneryHint);
+
+  const catchphrases = {
+    sea: "潮風と波音の旅情",
+    mountain: "緑と清流のふるさと",
+    city: "人と鉄道が行き交う街",
+    historic: "歴史と文化が息づく駅",
+    train: "鉄路がつなぐ思い出の駅"
+  };
+
+  let borderSvg = "";
+  if (shapeType === 0) {
+    borderSvg = `
+      <circle cx="70" cy="70" r="64" fill="none" stroke="${color}" stroke-width="3.5"/>
+      <circle cx="70" cy="70" r="59" fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="3 2"/>
+    `;
+  } else if (shapeType === 1) {
+    borderSvg = `
+      <polygon points="70,6 126,38 126,102 70,134 14,102 14,38" fill="none" stroke="${color}" stroke-width="3.5"/>
+      <polygon points="70,12 120,41 120,99 70,128 20,99 20,41" fill="none" stroke="${color}" stroke-width="1"/>
+    `;
+  } else if (shapeType === 2) {
+    borderSvg = `
+      <rect x="8" y="16" width="124" height="108" rx="10" fill="none" stroke="${color}" stroke-width="3.5"/>
+      <rect x="13" y="21" width="114" height="98" rx="6" fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="4 2"/>
+    `;
+  } else {
+    borderSvg = `
+      <polygon points="44,8 96,8 132,44 132,96 96,132 44,132 8,96 8,44" fill="none" stroke="${color}" stroke-width="3.5"/>
+      <polygon points="47,14 93,14 126,47 126,93 93,126 47,126 14,93 14,47" fill="none" stroke="${color}" stroke-width="1"/>
+    `;
+  }
+
+  let centerArt = "";
+  if (motif === "sea") {
+    centerArt = `
+      <circle cx="92" cy="48" r="8" fill="none" stroke="${color}" stroke-width="2"/>
+      <path d="M30 74 Q45 64 60 74 T90 74 T110 74" fill="none" stroke="${color}" stroke-width="2.5"/>
+      <path d="M34 84 Q49 74 64 84 T94 84 T108 84" fill="none" stroke="${color}" stroke-width="2"/>
+    `;
+  } else if (motif === "mountain") {
+    centerArt = `
+      <polygon points="32,84 58,46 84,84" fill="none" stroke="${color}" stroke-width="2.5"/>
+      <polygon points="62,84 86,52 110,84" fill="none" stroke="${color}" stroke-width="2.5"/>
+      <polyline points="50,58 58,63 66,58" fill="none" stroke="${color}" stroke-width="1.8"/>
+    `;
+  } else if (motif === "city") {
+    centerArt = `
+      <rect x="36" y="48" width="16" height="36" fill="none" stroke="${color}" stroke-width="2"/>
+      <rect x="56" y="38" width="20" height="46" fill="none" stroke="${color}" stroke-width="2.2"/>
+      <rect x="80" y="54" width="22" height="30" fill="none" stroke="${color}" stroke-width="2"/>
+      <line x1="28" y1="84" x2="112" y2="84" stroke="${color}" stroke-width="2"/>
+    `;
+  } else if (motif === "historic") {
+    centerArt = `
+      <path d="M36 46 H104 M42 54 H98 M50 54 V84 M90 54 V84" stroke="${color}" stroke-width="2.5" fill="none"/>
+      <path d="M32 46 Q70 38 108 46" stroke="${color}" stroke-width="2.5" fill="none"/>
+    `;
+  } else {
+    centerArt = `
+      <rect x="40" y="46" width="60" height="28" rx="6" fill="none" stroke="${color}" stroke-width="2.3"/>
+      <rect x="46" y="52" width="14" height="10" fill="none" stroke="${color}" stroke-width="1.5"/>
+      <rect x="64" y="52" width="14" height="10" fill="none" stroke="${color}" stroke-width="1.5"/>
+      <rect x="82" y="52" width="12" height="10" fill="none" stroke="${color}" stroke-width="1.5"/>
+      <line x1="30" y1="82" x2="110" y2="82" stroke="${color}" stroke-width="2.5"/>
+    `;
+  }
+
+  const displayStation = stationName.length > 7 ? stationName.slice(0, 7) : stationName;
+
+  return `
+    <svg width="132" height="132" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
+      ${borderSvg}
+      <text x="70" y="32" text-anchor="middle" font-size="9" font-weight="bold" fill="${color}">${catchphrases[motif]}</text>
+      ${centerArt}
+      <text x="70" y="103" text-anchor="middle" font-size="14" font-weight="bold" fill="${color}">${displayStation}駅</text>
+      <text x="70" y="117" text-anchor="middle" font-size="8.5" fill="${color}">記念スタンプ</text>
+    </svg>
+  `;
+}
+
+function getStationSouvenirCatalog(stationName, sceneryHint = "") {
+  const motif = getStationMotif(stationName, sceneryHint);
+  const catalogs = {
+    sea: [
+      { name: `${stationName}港・炙り金目鯛せんべい`, category: "ご当地銘菓", color: "#0284c7" },
+      { name: `${stationName}浜の天然塩キャラメル箱`, category: "洋菓子・スイーツ", color: "#0ea5e9" },
+      { name: `${stationName}湾産・特選わかめと磯のり詰合せ`, category: "海の特産品", color: "#0f766e" },
+      { name: `${stationName}の潮風ガラス細工風鈴`, category: "伝統工芸品", color: "#2563eb" },
+      { name: `${stationName}海岸・貝殻モチーフキーホルダー`, category: "観光雑貨", color: "#0369a1" }
+    ],
+    mountain: [
+      { name: `${stationName}高原・濃厚ミルクバウムクーヘン`, category: "ご当地銘菓", color: "#15803d" },
+      { name: `${stationName}渓流仕込み・香り豊かな地紅茶缶`, category: "銘茶・飲料", color: "#166534" },
+      { name: `${stationName}山麓の特製くるみゆべし`, category: "和菓子", color: "#854d0e" },
+      { name: `${stationName}産ヒノキの寄せ木コースター`, category: "木工工芸品", color: "#78350f" },
+      { name: `${stationName}高原・山ぶどうジャム瓶詰`, category: "山の特産品", color: "#6d28d9" }
+    ],
+    city: [
+      { name: `${stationName}駅舎デザイン・限定バターサンド`, category: "駅限定スイーツ", color: "#1e3a5f" },
+      { name: `${stationName}ターミナル限定・硬券風アクリルキーホルダー`, category: "鉄道グッズ", color: "#334155" },
+      { name: `${stationName}老舗銘菓・黄金カステラ`, category: "老舗和洋菓子", color: "#b45309" },
+      { name: `${stationName}発・復刻レトロ駅名標マグネット`, category: "鉄道グッズ", color: "#1d4ed8" },
+      { name: `${stationName}名店監修・特製レトルトカレー箱`, category: "ご当地グルメ土産", color: "#b91c1c" }
+    ],
+    historic: [
+      { name: `${stationName}門前名物・薄皮こしあん饅頭`, category: "老舗和菓子", color: "#991b1b" },
+      { name: `${stationName}温泉源泉入り・美肌フェイスマスク`, category: "温泉土産", color: "#be185d" },
+      { name: `${stationName}伝統・手描き絵付け土鈴`, category: "民芸・工芸品", color: "#b45309" },
+      { name: `${stationName}城下町・特選宇治抹茶ラングドシャ`, category: "ご当地銘菓", color: "#15803d" },
+      { name: `${stationName}古都の香り・和紙しおりセット`, category: "和雑貨", color: "#6b21a8" }
+    ],
+    train: [
+      { name: `${stationName}名物・車輪もなか詰め合わせ`, category: "鉄道銘菓", color: "#1e3a5f" },
+      { name: `${stationName}駅オリジナル・駅名標タオル`, category: "鉄道グッズ", color: "#2563eb" },
+      { name: `${stationName}産コシヒカリ使用・醤油おかき袋`, category: "ご当地米菓", color: "#92400e" },
+      { name: `${stationName}沿線果実のゼリーアソート`, category: "ご当地スイーツ", color: "#c2410c" },
+      { name: `${stationName}駅開業記念・復刻きっぷセット`, category: "鉄道グッズ", color: "#374151" }
+    ]
+  };
+  return catalogs[motif] || catalogs.train;
+}
+
+function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weather, sceneryHint = "", uid = "0") {
+  const motif = getStationMotif(stationName, sceneryHint);
+  const hour = Math.floor((gameTimeSeconds % 86400) / 3600);
+  const atmo = computeAtmosphereStyle(gameTimeSeconds, weather);
+
+  const isNight = hour >= 19 || hour < 5;
+  let sunMoonSvg = "";
+  if (weather === "sunny") {
+    if (isNight) {
+      sunMoonSvg = `
+        <circle cx="196" cy="30" r="8" fill="#fef9c3"/>
+        <circle cx="42" cy="24" r="1.2" fill="#ffffff"/>
+        <circle cx="78" cy="18" r="1" fill="#ffffff"/>
+        <circle cx="122" cy="28" r="1.3" fill="#ffffff"/>
+      `;
+    } else if (hour >= 16 && hour < 19) {
+      sunMoonSvg = `<circle cx="188" cy="64" r="13" fill="#fde047" opacity="0.95"/>`;
+    } else if (hour >= 5 && hour < 7) {
+      sunMoonSvg = `<circle cx="192" cy="56" r="12" fill="#fed7aa" opacity="0.95"/>`;
+    } else {
+      sunMoonSvg = `<circle cx="195" cy="34" r="11" fill="#fef08a" opacity="0.95"/>`;
+    }
+  }
+
+  let backdropSvg = "";
+  if (motif === "sea") {
+    const seaColor = isNight ? "#0c4a6e" : weather === "rain" ? "#334155" : "#0284c7";
+    backdropSvg = `
+      <rect x="14" y="68" width="212" height="36" fill="${seaColor}"/>
+      <path d="M24 76 Q44 73 64 76 T104 76 T144 76 T184 76" stroke="#e0f2fe" stroke-width="1.2" fill="none" opacity="0.6"/>
+      <polygon points="14,72 54,60 72,72" fill="${isNight ? "#1e293b" : "#334155"}"/>
+      <rect x="44" y="42" width="7" height="20" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.8"/>
+      <polygon points="43,42 47.5,36 52,42" fill="#dc2626"/>
+      ${isNight ? `<polygon points="51,40 125,26 125,52" fill="#fef08a" opacity="0.28"/>` : ""}
+    `;
+  } else if (motif === "mountain") {
+    const mtnFar = isNight ? "#1e293b" : "#64748b";
+    const mtnNear = isNight ? "#0f172a" : "#334155";
+    backdropSvg = `
+      <polygon points="14,96 66,34 124,96" fill="${mtnFar}"/>
+      <polygon points="54,48 66,34 79,48 72,46 66,51 60,46" fill="#f8fafc" opacity="0.92"/>
+      <polygon points="88,96 154,38 226,96" fill="${mtnNear}"/>
+      <polygon points="139,51 154,38 169,51 161,49 154,54 147,49" fill="#f8fafc" opacity="0.88"/>
+      <line x1="14" y1="84" x2="226" y2="84" stroke="#991b1b" stroke-width="3"/>
+    `;
+  } else if (motif === "city") {
+    const bColor1 = isNight ? "#1e293b" : "#64748b";
+    const bColor2 = isNight ? "#0f172a" : "#475569";
+    const winLight = isNight || weather !== "sunny" ? "#fde047" : "#e0f2fe";
+    backdropSvg = `
+      <rect x="22" y="42" width="24" height="56" fill="${bColor1}"/>
+      <rect x="50" y="28" width="28" height="70" fill="${bColor2}"/>
+      <rect x="82" y="48" width="22" height="50" fill="${bColor1}"/>
+      <rect x="134" y="34" width="30" height="64" fill="${bColor2}"/>
+      <rect x="168" y="46" width="26" height="52" fill="${bColor1}"/>
+      <rect x="55" y="34" width="4" height="4" fill="${winLight}"/>
+      <rect x="64" y="44" width="4" height="4" fill="${winLight}"/>
+      <rect x="140" y="40" width="5" height="4" fill="${winLight}"/>
+      <rect x="150" y="50" width="5" height="4" fill="${winLight}"/>
+    `;
+  } else if (motif === "historic") {
+    backdropSvg = `
+      <polygon points="14,96 90,54 176,96" fill="${weather === "snow" ? "#e2e8f0" : isNight ? "#1e293b" : "#4d7c0f"}"/>
+      <path d="M138 56 H184 M142 62 H180 M148 62 V88 M174 62 V88" stroke="#b91c1c" stroke-width="3.5" fill="none"/>
+      <path d="M135 56 Q161 50 187 56" stroke="#991b1b" stroke-width="3.5" fill="none"/>
+    `;
+  } else {
+    backdropSvg = `
+      <polygon points="14,92 84,56 158,92" fill="${weather === "snow" ? "#cbd5e1" : isNight ? "#1e293b" : "#65a30d"}"/>
+      <polygon points="112,92 178,60 226,92" fill="${weather === "snow" ? "#e2e8f0" : isNight ? "#0f172a" : "#4d7c0f"}"/>
+      <line x1="168" y1="42" x2="168" y2="94" stroke="#475569" stroke-width="2.5"/>
+    `;
+  }
+
+  let weatherOverlaySvg = "";
+  if (weather === "rain") {
+    weatherOverlaySvg = `
+      <g stroke="#e0f2fe" stroke-width="1" opacity="0.7">
+        <line x1="36" y1="20" x2="30" y2="34"/>
+        <line x1="76" y1="28" x2="70" y2="42"/>
+        <line x1="118" y1="18" x2="112" y2="32"/>
+        <line x1="160" y1="30" x2="154" y2="44"/>
+        <line x1="202" y1="22" x2="196" y2="36"/>
+        <line x1="54" y1="54" x2="48" y2="68"/>
+        <line x1="142" y1="58" x2="136" y2="72"/>
+      </g>
+    `;
+  } else if (weather === "snow") {
+    weatherOverlaySvg = `
+      <g fill="#ffffff" opacity="0.92">
+        <circle cx="34" cy="26" r="2"/>
+        <circle cx="68" cy="44" r="1.8"/>
+        <circle cx="104" cy="24" r="2.2"/>
+        <circle cx="138" cy="52" r="1.8"/>
+        <circle cx="174" cy="30" r="2.2"/>
+        <circle cx="206" cy="48" r="1.8"/>
+        <circle cx="92" cy="70" r="2"/>
+        <circle cx="156" cy="74" r="2"/>
+      </g>
+    `;
+  }
+
+  const hh = String(hour).padStart(2, "0");
+  const mm = String(Math.floor((gameTimeSeconds % 3600) / 60)).padStart(2, "0");
+  const shortStation = stationName.length > 8 ? stationName.slice(0, 8) : stationName;
+  const gradId = `photoSkyGrad_${uid}`;
+  const weatherLabel = WEATHER_LABELS[weather] || "晴れ";
+  const groundColor = weather === "snow" ? "#f1f5f9" : isNight ? "#1e293b" : "#94a3b8";
+
+  return {
+    svg: `
+      <svg width="240" height="148" viewBox="0 0 240 148" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 2px 5px rgba(15,23,42,0.14));">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${atmo.top}"/>
+            <stop offset="56%" stop-color="${atmo.mid}"/>
+            <stop offset="100%" stop-color="${atmo.bot}"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="232" height="140" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+        <rect x="14" y="12" width="212" height="100" fill="url(#${gradId})"/>
+        ${sunMoonSvg}
+        ${backdropSvg}
+        <rect x="14" y="92" width="212" height="20" fill="${groundColor}"/>
+        <line x1="14" y1="95" x2="226" y2="95" stroke="#facc15" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <polygon points="18,76 48,64 78,76" fill="${weather === "snow" ? "#e2e8f0" : "#1e3a5f"}"/>
+        <rect x="22" y="76" width="52" height="22" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="30" y="79" width="36" height="9" rx="1" fill="#1e3a5f"/>
+        <text x="48" y="85.5" text-anchor="middle" font-size="6.2" font-weight="bold" fill="#ffffff">${shortStation}駅</text>
+        <line x1="198" y1="74" x2="198" y2="98" stroke="#334155" stroke-width="2"/>
+        <circle cx="198" cy="73" r="3.5" fill="${isNight ? "#fef08a" : "#e2e8f0"}"/>
+        ${weatherOverlaySvg}
+        <text x="18" y="131" font-size="10.5" font-weight="bold" fill="#1e293b">${shortStation}駅前</text>
+        <text x="222" y="131" text-anchor="end" font-size="8.2" font-weight="600" fill="#64748b">${calendarDate.month}/${calendarDate.day} ${hh}:${mm} (${weatherLabel})</text>
+      </svg>
+    `,
+    weatherLabel
+  };
+}
+
+function createActionVisualSvg(actionType, itemColor = "#1e3a5f") {
+  if (actionType === "hotel") {
+    return `
+      <svg width="144" height="78" viewBox="0 0 144 78" xmlns="http://www.w3.org/2000/svg">
+        <rect x="12" y="10" width="120" height="58" rx="5" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/>
+        <rect x="20" y="16" width="46" height="32" rx="2" fill="#0ea5e9"/>
+        <circle cx="52" cy="26" r="6" fill="#fef08a"/>
+        <polygon points="20,48 34,36 48,48" fill="#334155"/>
+        <polygon points="38,48 52,38 66,48" fill="#1e293b"/>
+        <line x1="43" y1="16" x2="43" y2="48" stroke="#e2e8f0" stroke-width="1.2"/>
+        <rect x="74" y="34" width="50" height="24" rx="3" fill="#f8fafc"/>
+        <rect x="76" y="28" width="16" height="8" rx="2" fill="#e2e8f0"/>
+        <rect x="92" y="34" width="32" height="24" rx="2" fill="#3b82f6"/>
+        <rect x="74" y="54" width="50" height="6" fill="#92400e"/>
+      </svg>
+    `;
+  }
+  if (actionType === "eat_meal") {
+    return `
+      <svg width="136" height="74" viewBox="0 0 136 74" xmlns="http://www.w3.org/2000/svg">
+        <rect x="10" y="10" width="116" height="54" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <circle cx="42" cy="42" r="15" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+        <circle cx="42" cy="42" r="10" fill="#f1f5f9"/>
+        <circle cx="80" cy="44" r="12" fill="#1e3a5f"/>
+        <circle cx="80" cy="44" r="8" fill="#d97706"/>
+        <rect x="56" y="18" width="48" height="14" rx="3" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+        <rect x="62" y="21" width="16" height="8" rx="1.5" fill="#b45309"/>
+        <rect x="82" y="21" width="16" height="8" rx="1.5" fill="#15803d"/>
+      </svg>
+    `;
+  }
+  if (actionType === "eat_ekiben") {
+    return `
+      <svg width="128" height="72" viewBox="0 0 128 72" xmlns="http://www.w3.org/2000/svg">
+        <rect x="16" y="12" width="96" height="48" rx="4" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
+        <line x1="64" y1="12" x2="64" y2="60" stroke="#b45309" stroke-width="1.5"/>
+        <line x1="64" y1="36" x2="112" y2="36" stroke="#b45309" stroke-width="1.5"/>
+        <circle cx="40" cy="36" r="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+        <circle cx="40" cy="36" r="3" fill="#dc2626"/>
+        <rect x="72" y="19" width="32" height="11" rx="2" fill="#d97706"/>
+        <rect x="72" y="42" width="14" height="11" rx="2" fill="#15803d"/>
+        <rect x="90" y="42" width="14" height="11" rx="2" fill="#ea580c"/>
+      </svg>
+    `;
+  }
+  if (actionType === "rest") {
+    return `
+      <svg width="120" height="72" viewBox="0 0 120 72" xmlns="http://www.w3.org/2000/svg">
+        <path d="M44 16 Q41 11 44 6 M56 16 Q53 11 56 6 M68 16 Q65 11 68 6" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+        <path d="M34 24 H78 V40 A18 18 0 0 1 60 58 H52 A18 18 0 0 1 34 40 Z" fill="#ffffff" stroke="#1e3a5f" stroke-width="2.2"/>
+        <path d="M78 29 H86 A7 7 0 0 1 86 43 H78" fill="none" stroke="#1e3a5f" stroke-width="2.2"/>
+        <line x1="26" y1="62" x2="86" y2="62" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+    `;
+  }
+  return `
+    <svg width="120" height="72" viewBox="0 0 120 72" xmlns="http://www.w3.org/2000/svg">
+      <rect x="26" y="22" width="68" height="40" rx="4" fill="#f8fafc" stroke="${itemColor}" stroke-width="2.2"/>
+      <line x1="60" y1="22" x2="60" y2="62" stroke="${itemColor}" stroke-width="3"/>
+      <line x1="26" y1="42" x2="94" y2="42" stroke="${itemColor}" stroke-width="3"/>
+      <path d="M60 22 C48 11, 42 18, 60 22 C78 11, 72 18, 60 22" fill="none" stroke="${itemColor}" stroke-width="2.2"/>
+    </svg>
+  `;
+}
+
+// チェックアウト候補を生成
+function buildHotelCheckoutOptions(currentSec) {
+  const secInDay = ((currentSec % 86400) + 86400) % 86400;
+  const currentHour = secInDay / 3600;
+  const dayStartSec = Math.floor(currentSec / 86400) * 86400;
+
+  let candidates = [];
+  if (currentHour < 4.5) {
+    // 深夜0:00〜4:30 → 今朝の5:00〜10:00まで宿泊
+    candidates = [
+      { targetSec: dayStartSec + 5 * 3600, label: "今朝 05:00 まで", tag: "早朝チェックアウト" },
+      { targetSec: dayStartSec + 6 * 3600, label: "今朝 06:00 まで", tag: "始発・朝プラン" },
+      { targetSec: dayStartSec + 7 * 3600, label: "今朝 07:00 まで", tag: "標準ステイ" },
+      { targetSec: dayStartSec + 8 * 3600, label: "今朝 08:00 まで", tag: "ゆったり睡眠" },
+      { targetSec: dayStartSec + 9 * 3600, label: "今朝 09:00 まで", tag: "しっかり休養" },
+      { targetSec: dayStartSec + 10 * 3600, label: "今朝 10:00 まで", tag: "レイトチェックアウト" }
+    ];
+  } else if (currentHour < 15.0) {
+    // 朝4:30〜15:00 → デイユース仮眠（+3h / +5h）＋ 翌朝6:00〜9:00宿泊
+    const plus3 = Math.ceil((currentSec + 3 * 3600) / 1800) * 1800;
+    const plus5 = Math.ceil((currentSec + 5 * 3600) / 1800) * 1800;
+    const fmtHM = (s) => {
+      const h = String(Math.floor(((s % 86400) + 86400) % 86400 / 3600)).padStart(2, "0");
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+      return `${h}:${m}`;
+    };
+    const nextDayStart = dayStartSec + 86400;
+    candidates = [
+      { targetSec: plus3, label: `本日 ${fmtHM(plus3)} まで`, tag: "デイユース仮眠" },
+      { targetSec: plus5, label: `本日 ${fmtHM(plus5)} まで`, tag: "デイユース休息" },
+      { targetSec: nextDayStart + 6 * 3600, label: "翌朝 06:00 まで", tag: "一泊・早朝出発" },
+      { targetSec: nextDayStart + 7 * 3600, label: "翌朝 07:00 まで", tag: "一泊・標準" },
+      { targetSec: nextDayStart + 8 * 3600, label: "翌朝 08:00 まで", tag: "一泊・ゆったり" },
+      { targetSec: nextDayStart + 9 * 3600, label: "翌朝 09:00 まで", tag: "一泊・朝寝坊" }
+    ];
+  } else {
+    // 15:00〜24:00 → 翌朝 05:00〜10:00まで一泊
+    const nextDayStart = dayStartSec + 86400;
+    candidates = [
+      { targetSec: nextDayStart + 5 * 3600, label: "翌朝 05:00 まで", tag: "早朝出発プラン" },
+      { targetSec: nextDayStart + 6 * 3600, label: "翌朝 06:00 まで", tag: "早朝ステイ" },
+      { targetSec: nextDayStart + 7 * 3600, label: "翌朝 07:00 まで", tag: "標準ステイ" },
+      { targetSec: nextDayStart + 8 * 3600, label: "翌朝 08:00 まで", tag: "ゆったり睡眠" },
+      { targetSec: nextDayStart + 9 * 3600, label: "翌朝 09:00 まで", tag: "しっかり休養" },
+      { targetSec: nextDayStart + 10 * 3600, label: "翌朝 10:00 まで", tag: "レイトチェックアウト" }
+    ];
+  }
+
+  return candidates
+    .filter((c) => c.targetSec > currentSec + 1800)
+    .map((c) => {
+      const stayHours = (c.targetSec - currentSec) / 3600;
+      const sleepHours = Math.min(stayHours, 9.5);
+      const energyGain = Math.min(100, Math.round(sleepHours * 13));
+      const healthGain = Math.min(65, Math.round(sleepHours * 6.5));
+      const fatigueDrop = Math.min(100, Math.round(sleepHours * 14));
+      const satisfactionGain = sleepHours >= 6.5 ? 8 : sleepHours >= 4.5 ? 5 : 3;
+      const hInt = Math.floor(stayHours);
+      const mInt = Math.round((stayHours - hInt) * 60);
+      const durationText = mInt > 0 ? `約${hInt}時間${mInt}分` : `約${hInt}時間`;
+      return {
+        ...c,
+        stayHours,
+        durationText,
+        energyGain,
+        healthGain,
+        fatigueDrop,
+        satisfactionGain
+      };
+    });
 }
 
 async function init() {
@@ -43,12 +725,24 @@ async function init() {
   const scenery = new Scenery();
   const ui = new UI();
   const initialGameTimeSeconds = getInitialGameTimeSeconds(stationData.startTime);
-  const serviceDayEndSeconds = getServiceDayEndSeconds(stationData, initialGameTimeSeconds);
   let gameTimeSeconds = initialGameTimeSeconds;
-  let lastResetServiceDay = Math.floor(gameTimeSeconds / 86400);
+  const startServiceDay = Math.floor(gameTimeSeconds / 86400);
+  let lastResetServiceDay = startServiceDay;
   let lastConditionTime = gameTimeSeconds;
+
+  // 裏日付（ゲーム開始時にランダムで月日を決定）と時間帯別天気スケジュール
+  let startCalendarDate = createRandomStartDate();
+  let currentCalendarDate = getCalendarDate(startCalendarDate, 0);
+  let dailyWeatherSchedule = createDailyWeatherSchedule(
+    currentCalendarDate.month,
+    isSnowyRegion(sim.currentStation, "")
+  );
+  let currentWeather = getWeatherAtTime(dailyWeatherSchedule, gameTimeSeconds);
+
   const journey = {
     energy: 100,
+    health: 100,
+    satiety: 80,
     fatigue: 0,
     fulfillment: 0,
     distanceKm: 0,
@@ -59,6 +753,814 @@ async function init() {
   let lastRenderedStateKey = "";
   let selectedLineId = null;
   let selectedDirId = null;
+
+  // HTML要素の自動補完（index.html未更新でも動作保証）
+  const statusBarEl = document.querySelector(".status-bar");
+  let statusWeatherEl = document.getElementById("current-weather-badge");
+  if (statusBarEl && !statusWeatherEl) {
+    statusWeatherEl = document.createElement("span");
+    statusWeatherEl.id = "current-weather-badge";
+    statusWeatherEl.className = "weather-badge";
+    const stationBadgeEl = document.getElementById("current-station-badge");
+    if (stationBadgeEl && stationBadgeEl.nextSibling) {
+      statusBarEl.insertBefore(statusWeatherEl, stationBadgeEl.nextSibling);
+    } else {
+      statusBarEl.appendChild(statusWeatherEl);
+    }
+  }
+
+  const journeyPanelEl = document.querySelector(".journey-panel");
+  if (journeyPanelEl && !document.getElementById("condition-health")) {
+    const healthDiv = document.createElement("div");
+    healthDiv.className = "journey-metric";
+    healthDiv.innerHTML = `
+      <label for="condition-health">健康度</label>
+      <progress id="condition-health" max="100" value="100"></progress>
+      <output id="condition-health-value" for="condition-health">100</output>
+    `;
+    const firstMetric = journeyPanelEl.querySelector(".journey-metric");
+    if (firstMetric && firstMetric.nextSibling) {
+      journeyPanelEl.insertBefore(healthDiv, firstMetric.nextSibling);
+    } else {
+      journeyPanelEl.appendChild(healthDiv);
+    }
+  }
+
+  const outsideGridEl = document.querySelector(".outside-actions-grid");
+  if (outsideGridEl && !outsideGridEl.querySelector('[data-outside-action="hotel"]')) {
+    const hotelBtn = document.createElement("button");
+    hotelBtn.type = "button";
+    hotelBtn.className = "outside-action-btn";
+    hotelBtn.dataset.outsideAction = "hotel";
+    hotelBtn.innerHTML = `
+      <span class="action-title">ホテルに泊まる</span>
+      <span class="action-meta">時刻選択 / 元気・健康度を大幅回復</span>
+    `;
+    outsideGridEl.appendChild(hotelBtn);
+  }
+
+  // 車窓（.scenery）と空・天気レイヤーのセットアップ
+  const sceneryEl = document.getElementById("scenery") || document.querySelector(".scenery");
+  const skyEl = sceneryEl?.querySelector(".sky") || document.querySelector(".sky");
+  let weatherLayerEl = document.getElementById("weather-layer");
+  if (sceneryEl && !weatherLayerEl) {
+    weatherLayerEl = document.createElement("div");
+    weatherLayerEl.id = "weather-layer";
+    weatherLayerEl.className = "weather-layer";
+    const platformEl = document.getElementById("station-platform") || sceneryEl.querySelector(".station-platform");
+    if (platformEl) {
+      sceneryEl.insertBefore(weatherLayerEl, platformEl);
+    } else {
+      sceneryEl.appendChild(weatherLayerEl);
+    }
+  }
+
+  // 右上時計＆天気HUD
+  let floatingClockHud = document.getElementById("floating-clock-hud");
+  if (!floatingClockHud) {
+    floatingClockHud = document.createElement("div");
+    floatingClockHud.id = "floating-clock-hud";
+    floatingClockHud.className = "floating-clock-hud";
+    floatingClockHud.innerHTML = `
+      <span class="hud-station" id="hud-station-name">${sim.currentStation}駅</span>
+      <span class="hud-weather" id="hud-weather-text">☀ 晴れ</span>
+      <span class="hud-time" id="hud-clock-time">${formatSecondsToTime(gameTimeSeconds)}</span>
+    `;
+    document.body.appendChild(floatingClockHud);
+  } else if (!document.getElementById("hud-weather-text")) {
+    const wSpan = document.createElement("span");
+    wSpan.id = "hud-weather-text";
+    wSpan.className = "hud-weather";
+    const tEl = document.getElementById("hud-clock-time");
+    if (tEl) floatingClockHud.insertBefore(wSpan, tEl);
+    else floatingClockHud.appendChild(wSpan);
+  }
+  const hudStationEl = document.getElementById("hud-station-name");
+  const hudWeatherEl = document.getElementById("hud-weather-text");
+  const hudTimeEl = document.getElementById("hud-clock-time");
+
+  function syncWeatherBadges(weather) {
+    const label = WEATHER_LABELS[weather] || "晴れ";
+    const icon = WEATHER_ICONS[weather] || "☀";
+    if (statusWeatherEl) {
+      statusWeatherEl.textContent = `天気: ${icon} ${label}`;
+    }
+    if (hudWeatherEl) {
+      hudWeatherEl.textContent = `${icon} ${label}`;
+    }
+  }
+
+  function applyWeatherVisuals(weather) {
+    if (sceneryEl) {
+      sceneryEl.classList.remove("weather-sunny", "weather-cloudy", "weather-rain", "weather-snow");
+      sceneryEl.classList.add(`weather-${weather}`);
+    }
+    if (weatherLayerEl) {
+      weatherLayerEl.classList.remove("is-rain", "is-snow");
+      if (weather === "rain") weatherLayerEl.classList.add("is-rain");
+      if (weather === "snow") weatherLayerEl.classList.add("is-snow");
+    }
+    syncWeatherBadges(weather);
+  }
+  // 駅の電灯レイヤーをホーム上に配置
+  // 駅の電灯レイヤーをホーム上に配置
+  // 駅の電灯レイヤーをホーム上に配置（屋根の真下・駅名標を外した位置）
+  function ensureStationLamps() {
+    const platformEl = document.getElementById("station-platform") || document.querySelector(".station-platform");
+    if (!platformEl) return;
+
+    const oldLayer = platformEl.querySelector(".station-lamps-layer");
+    if (oldLayer) oldLayer.remove();
+
+    // 屋根の下端位置を実測して取得（取得できない場合は 40px）
+    const roofEl = platformEl.querySelector(".platform-roof");
+    const lampTop = roofEl ? (roofEl.offsetTop + roofEl.offsetHeight) : 40;
+
+    // 中央の駅名標（45%〜55%付近）を避けつつ、ホーム全体に均等配置
+    const lampPositions = [10, 26, 40, 60, 74, 90];
+
+    const lampsLayer = document.createElement("div");
+    lampsLayer.className = "station-lamps-layer";
+
+    lampPositions.forEach((leftPct) => {
+      const lamp = document.createElement("div");
+      lamp.className = "station-lamp";
+      lamp.style.left = `${leftPct}%`;
+      lamp.style.top = `${lampTop}px`;
+      lamp.innerHTML = `
+        <div class="station-lamp-stem"></div>
+        <div class="station-lamp-bulb"></div>
+        <div class="station-lamp-beam"></div>
+      `;
+      lampsLayer.appendChild(lamp);
+    });
+
+    platformEl.appendChild(lampsLayer);
+  }
+  ensureStationLamps();
+
+  // 空の色・夜景・電灯を確実に上書きする専用スタイルタグ
+  let dynamicAtmoStyleEl = document.getElementById("dynamic-atmosphere-style");
+  if (!dynamicAtmoStyleEl) {
+    dynamicAtmoStyleEl = document.createElement("style");
+    dynamicAtmoStyleEl.id = "dynamic-atmosphere-style";
+    document.head.appendChild(dynamicAtmoStyleEl);
+  }
+
+  let lastAppliedAtmoKey = "";
+  function updateSceneryAtmosphere(sec, weather) {
+    const quantSec = Math.floor(sec / 20) * 20;
+    const key = `${quantSec}_${weather}`;
+    if (key === lastAppliedAtmoKey) return;
+    lastAppliedAtmoKey = key;
+
+    ensureStationLamps();
+    const atmo = computeAtmosphereStyle(sec, weather);
+    const isNightLamp = atmo.signGlow > 0.15;
+
+    const curSceneryEl = document.getElementById("scenery") || document.querySelector(".scenery");
+    if (curSceneryEl) {
+      curSceneryEl.style.setProperty("--sky-top", atmo.top);
+      curSceneryEl.style.setProperty("--sky-mid", atmo.mid);
+      curSceneryEl.style.setProperty("--sky-bottom", atmo.bot);
+      curSceneryEl.style.setProperty("--star-opacity", atmo.star.toFixed(3));
+      curSceneryEl.style.setProperty("--sign-glow", atmo.signGlow.toFixed(3));
+      curSceneryEl.style.setProperty("--scenery-brightness", atmo.bright.toFixed(3));
+      curSceneryEl.style.setProperty("--scenery-sepia", atmo.sepia.toFixed(3));
+      curSceneryEl.style.setProperty("--scenery-saturate", atmo.sat.toFixed(3));
+      curSceneryEl.style.setProperty("--scenery-contrast", atmo.contrast.toFixed(3));
+      curSceneryEl.style.setProperty("--station-brightness", atmo.stationBright.toFixed(3));
+      curSceneryEl.style.setProperty("--station-sepia", atmo.stationSepia.toFixed(3));
+      curSceneryEl.classList.toggle("is-night-sign", isNightLamp);
+    }
+
+    const skyGradient = `linear-gradient(180deg, ${atmo.top} 0%, ${atmo.mid} 56%, ${atmo.bot} 100%)`;
+    document.querySelectorAll('.scenery .sky, #scenery .sky, .sky').forEach((el) => {
+      el.style.setProperty("position", "absolute", "important");
+      el.style.setProperty("inset", "0", "important");
+      el.style.setProperty("background", skyGradient, "important");
+      el.style.setProperty("background-color", atmo.mid, "important");
+    });
+
+    dynamicAtmoStyleEl.textContent = `
+      .scenery .sky, #scenery .sky, .sky {
+        position: absolute !important;
+        inset: 0 !important;
+        background: ${skyGradient} !important;
+        background-color: ${atmo.mid} !important;
+      }
+      .scenery .sky::after, #scenery .sky::after, .sky::after {
+        opacity: ${atmo.star.toFixed(3)} !important;
+      }
+      .scenery .ridge-layer, .scenery .far-layer, .scenery .near-layer,
+      .scenery .sea-layer, .scenery .viaduct-layer, .scenery .poles,
+      .scenery .catenary-system, .scenery .track-bed {
+        filter: brightness(${atmo.bright.toFixed(3)}) sepia(${atmo.sepia.toFixed(3)}) saturate(${atmo.sat.toFixed(3)}) contrast(${atmo.contrast.toFixed(3)}) !important;
+      }
+      .scenery .station-platform, .scenery .station-train-layer {
+        filter: brightness(${atmo.stationBright.toFixed(3)}) sepia(${atmo.stationSepia.toFixed(3)}) !important;
+      }
+    `;
+  }
+
+  applyWeatherVisuals(currentWeather);
+  updateSceneryAtmosphere(gameTimeSeconds, currentWeather);
+
+  const originalStatusBar = document.querySelector(".status-bar") || document.getElementById("current-time");
+  if (originalStatusBar && floatingClockHud) {
+    if ("IntersectionObserver" in window) {
+      const clockObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            floatingClockHud.classList.toggle("is-visible", !entry.isIntersecting);
+          });
+        },
+        { threshold: 0 }
+      );
+      clockObserver.observe(originalStatusBar);
+    } else {
+      const updateHudVisibility = () => {
+        const rect = originalStatusBar.getBoundingClientRect();
+        floatingClockHud.classList.toggle("is-visible", rect.bottom < 0);
+      };
+      window.addEventListener("scroll", updateHudVisibility, { passive: true });
+      updateHudVisibility();
+    }
+  }
+
+  // 満腹度・健康度バーのUI更新
+  const satietyBarEl = document.getElementById("condition-satiety");
+  const satietyValEl = document.getElementById("condition-satiety-value");
+  const healthBarEl = document.getElementById("condition-health");
+  const healthValEl = document.getElementById("condition-health-value");
+
+  function syncExtraMetricsUI() {
+    const satVal = Math.round(journey.satiety);
+    if (satietyBarEl) satietyBarEl.value = satVal;
+    if (satietyValEl) satietyValEl.textContent = String(satVal);
+
+    const hpVal = Math.round(journey.health);
+    if (healthBarEl) healthBarEl.value = hpVal;
+    if (healthValEl) healthValEl.textContent = String(hpVal);
+  }
+  syncExtraMetricsUI();
+
+  // 改札外状態と収集データ
+  let isOutsideGate = false;
+  const collectedStamps = new Map();
+  const collectedPhotos = [];
+  const collectedSouvenirs = [];
+  let photoSeq = 0;
+
+  // 現在駅の周辺にホテルがあるか判定（timetable.json に hasHotel が未設定の場合は true 扱い）
+  function stationHasHotel(stationName) {
+    let foundAny = false;
+    for (const line of stationData.lines || []) {
+      const st = (line.stations || []).find((s) => s.name === stationName);
+      if (st) {
+        foundAny = true;
+        if (st.hasHotel === true) return true;
+        if (st.hasHotel === undefined) return true;
+      }
+    }
+    return !foundAny;
+  }
+
+  function setOutsideGateState(outside) {
+    isOutsideGate = outside && sim.mode === "station";
+    const gateControls = document.getElementById("station-gate-controls");
+    const exitBtn = document.getElementById("btn-exit-gate");
+    const enterBtn = document.getElementById("btn-enter-gate");
+    const outsidePanel = document.getElementById("outside-gate-panel");
+    const timetableBoard = document.getElementById("timetable-board");
+
+    if (gateControls) {
+      gateControls.classList.toggle("hidden", sim.mode !== "station");
+    }
+    if (exitBtn && enterBtn) {
+      exitBtn.classList.toggle("hidden", isOutsideGate);
+      enterBtn.classList.toggle("hidden", !isOutsideGate);
+    }
+    if (outsidePanel) {
+      outsidePanel.classList.toggle("hidden", !isOutsideGate);
+      const titleEl = document.getElementById("outside-station-title");
+      if (titleEl) {
+        titleEl.textContent = `${sim.currentStation}駅 駅前エリア（${WEATHER_LABELS[currentWeather]}）`;
+      }
+      const hotelBtn = outsidePanel.querySelector('[data-outside-action="hotel"]');
+      if (hotelBtn) {
+        const hasHotel = stationHasHotel(sim.currentStation);
+        const metaEl = hotelBtn.querySelector(".action-meta");
+        if (metaEl) {
+          metaEl.textContent = hasHotel
+            ? "時刻選択 / 元気・健康度を大幅回復"
+            : "この駅周辺にはホテルがありません";
+        }
+      }
+    }
+    if (timetableBoard) {
+      timetableBoard.style.display = isOutsideGate ? "none" : "";
+    }
+  }
+
+  function renderCollectionBook() {
+    const stampCountEl = document.getElementById("stamp-count");
+    const photoCountEl = document.getElementById("photo-count");
+    const souvenirCountEl = document.getElementById("souvenir-count");
+    const stampListEl = document.getElementById("stamp-book-list");
+    const photoListEl = document.getElementById("photo-book-list");
+    const souvenirListEl = document.getElementById("souvenir-book-list");
+
+    if (stampCountEl) stampCountEl.textContent = String(collectedStamps.size);
+    if (photoCountEl) photoCountEl.textContent = String(collectedPhotos.length);
+    if (souvenirCountEl) souvenirCountEl.textContent = String(collectedSouvenirs.length);
+
+    if (stampListEl) {
+      if (collectedStamps.size === 0) {
+        stampListEl.innerHTML = `<p style="grid-column: 1 / -1; color: #64748b; font-size: 0.85rem;">まだスタンプがありません。駅の改札を出て押してみましょう。</p>`;
+      } else {
+        stampListEl.innerHTML = Array.from(collectedStamps.values())
+          .map(
+            (item) => `
+            <div class="station-stamp-card">
+              ${item.svg}
+              <span class="stamp-stamped-date">${item.dateText} ${item.timeText} 押印</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+
+    if (photoListEl) {
+      if (collectedPhotos.length === 0) {
+        photoListEl.innerHTML = `<p style="grid-column: 1 / -1; color: #64748b; font-size: 0.85rem;">まだ撮影した写真がありません。駅前の風景を撮影してみましょう。</p>`;
+      } else {
+        photoListEl.innerHTML = collectedPhotos
+          .map(
+            (item) => `
+            <div class="photo-book-card" data-photo-card="${item.id}">
+              ${item.svg}
+              <span class="photo-book-meta">${item.dateText} ${item.timeText} 撮影（${item.weatherLabel}）</span>
+            </div>
+          `
+          )
+          .join("");
+        photoListEl.querySelectorAll(".photo-book-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            card.classList.toggle("is-zoomed");
+          });
+        });
+      }
+    }
+
+    if (souvenirListEl) {
+      if (collectedSouvenirs.length === 0) {
+        souvenirListEl.innerHTML = `<p style="grid-column: 1 / -1; color: #64748b; font-size: 0.85rem;">まだ購入したお土産がありません。</p>`;
+      } else {
+        souvenirListEl.innerHTML = collectedSouvenirs
+          .map(
+            (item) => `
+            <div class="souvenir-item-card">
+              <strong>${item.name}</strong>
+              <span>${item.station}駅（${item.category} / ${item.dateText}購入）</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+  }
+
+  function showOutsideActionResult({ visualHtml = "", title, desc, badges = [], extraHtml = "", isWarning = false }) {
+    const resultArea = document.getElementById("outside-result-area");
+    if (!resultArea) return;
+
+    resultArea.classList.remove("hidden", "is-warning");
+    if (isWarning) resultArea.classList.add("is-warning");
+
+    resultArea.style.animation = "none";
+    void resultArea.offsetHeight;
+    resultArea.style.animation = "";
+
+    const badgeHtml = badges
+      .map((b) => `<span class="stat-badge ${b.type || ""}">${b.text}</span>`)
+      .join("");
+
+    resultArea.innerHTML = `
+      ${visualHtml}
+      <div class="outside-result-title">${title}</div>
+      <div class="outside-result-desc">${desc}</div>
+      ${badgeHtml ? `<div class="outside-result-badges">${badgeHtml}</div>` : ""}
+      ${extraHtml}
+    `;
+  }
+
+  // 日付・天気進行チェック用ヘルパー（ホテル宿泊等の時間スキップでも使用）
+  function checkDayAndWeatherTransition(announceChange = true) {
+    const currentServiceDay = Math.floor(gameTimeSeconds / 86400);
+    if (currentServiceDay > lastResetServiceDay) {
+      lastResetServiceDay = currentServiceDay;
+      const elapsedDays = currentServiceDay - startServiceDay;
+      currentCalendarDate = getCalendarDate(startCalendarDate, elapsedDays);
+      const lineName = sim.getAvailableLinesAtCurrentStation().find((l) => l.id === selectedLineId)?.name || "";
+      dailyWeatherSchedule = createDailyWeatherSchedule(
+        currentCalendarDate.month,
+        isSnowyRegion(sim.currentStation, lineName)
+      );
+      currentWeather = getWeatherAtTime(dailyWeatherSchedule, gameTimeSeconds);
+      applyWeatherVisuals(currentWeather);
+      lastAppliedAtmoKey = "";
+      lastRenderedStateKey = "";
+      if (announceChange) {
+        ui.setAnnouncement(`${currentServiceDay + 1}日目になりました（天気：${WEATHER_LABELS[currentWeather]}）。現在地（${sim.currentStation}駅）から旅を続けます。`);
+      }
+      if (sim.mode === "station" && !isOutsideGate) {
+        refreshStationBoard();
+      }
+      return;
+    }
+
+    const nextWeather = getWeatherAtTime(dailyWeatherSchedule, gameTimeSeconds);
+    if (nextWeather !== currentWeather) {
+      const prevWeather = currentWeather;
+      currentWeather = nextWeather;
+      applyWeatherVisuals(currentWeather);
+      lastAppliedAtmoKey = "";
+      if (isOutsideGate) {
+        const titleEl = document.getElementById("outside-station-title");
+        if (titleEl) {
+          titleEl.textContent = `${sim.currentStation}駅 駅前エリア（${WEATHER_LABELS[currentWeather]}）`;
+        }
+      }
+      if (announceChange) {
+        if ((prevWeather === "rain" || prevWeather === "snow") && (currentWeather === "cloudy" || currentWeather === "sunny")) {
+          ui.setAnnouncement(`${WEATHER_LABELS[prevWeather]}が降りやみ、天気は「${WEATHER_LABELS[currentWeather]}」に変わりました。`);
+        } else {
+          ui.setAnnouncement(`天気が「${WEATHER_LABELS[currentWeather]}」に変わりました。`);
+        }
+      }
+    }
+  }
+
+  function performOutsideAction(actionType) {
+    if (sim.mode !== "station" || !isOutsideGate) return;
+    const station = sim.currentStation;
+    const env = sim.getEnvironmentContext(selectedLineId);
+    const sceneryHint = env?.currBaseScenery || env?.currScenery || "";
+
+    const advanceMinutes = (mins) => {
+      const deltaSec = mins * 60;
+      gameTimeSeconds += deltaSec;
+      journey.satiety = Math.max(0, journey.satiety - (mins / 60) * 14);
+      journey.health = Math.max(0, journey.health - (mins / 60) * 1.4);
+      lastConditionTime = gameTimeSeconds;
+      syncExtraMetricsUI();
+      checkDayAndWeatherTransition(false);
+      updateSceneryAtmosphere(gameTimeSeconds, currentWeather);
+    };
+
+    const formatNowHM = () => {
+      const hh = String(Math.floor(((gameTimeSeconds % 86400) + 86400) % 86400 / 3600)).padStart(2, "0");
+      const mm = String(Math.floor((gameTimeSeconds % 3600) / 60)).padStart(2, "0");
+      return `${hh}:${mm}`;
+    };
+
+    const formatDateMD = () => `${currentCalendarDate.month}月${currentCalendarDate.day}日`;
+
+    if (actionType === "hotel") {
+      if (!stationHasHotel(station)) {
+        showOutsideActionResult({
+          title: `${station}駅周辺にはホテルがありません`,
+          desc: `この駅の周辺には宿泊できるホテルがありません。別の主要駅へ移動して宿泊してください。`,
+          badges: [{ text: "周辺ホテルなし", type: "time" }],
+          isWarning: true
+        });
+        ui.setAnnouncement(`${station}駅周辺には宿泊できるホテルがありません。`);
+        return;
+      }
+
+      const curSecInDay = ((gameTimeSeconds % 86400) + 86400) % 86400;
+      const curHour = curSecInDay / 3600;
+      // 初期値（夜・深夜は 07:00、昼間は3時間後を自動セット）
+      let defaultTimeStr = "07:00";
+      if (curHour >= 5 && curHour < 15) {
+        const defSec = Math.ceil((gameTimeSeconds + 3 * 3600) / 1800) * 1800;
+        const dh = String(Math.floor(((defSec % 86400) + 86400) % 86400 / 3600)).padStart(2, "0");
+        const dm = String(Math.floor((defSec % 3600) / 60)).padStart(2, "0");
+        defaultTimeStr = `${dh}:${dm}`;
+      }
+
+      // 入力された時刻から滞在時間と今の回復計算式で変化量を算出
+      const calcStayFromInput = (timeStr) => {
+        const [hStr, mStr] = (timeStr || defaultTimeStr).split(":");
+        const targetMinOfDay = (Number(hStr) || 0) * 60 + (Number(mStr) || 0);
+        const dayStartSec = gameTimeSeconds - curSecInDay;
+        let targetSec = dayStartSec + targetMinOfDay * 60;
+        // 現在時刻以前なら翌日の時刻として扱う
+        if (targetSec <= gameTimeSeconds) {
+          targetSec += 86400;
+        }
+
+        const isNextDay = targetSec >= dayStartSec + 86400;
+        const hh = String(Math.floor(targetMinOfDay / 60)).padStart(2, "0");
+        const mm = String(targetMinOfDay % 60).padStart(2, "0");
+        const label = `${isNextDay ? "翌朝" : "本日"} ${hh}:${mm} まで`;
+
+        const stayHours = (targetSec - gameTimeSeconds) / 3600;
+        const sleepHours = Math.min(stayHours, 9.5);
+        const energyGain = Math.min(100, Math.round(sleepHours * 13));
+        const healthGain = Math.min(65, Math.round(sleepHours * 6.5));
+        const fatigueDrop = Math.min(100, Math.round(sleepHours * 14));
+        const satisfactionGain = sleepHours >= 6.5 ? 8 : sleepHours >= 4.5 ? 5 : 3;
+
+        const totalMins = Math.round(stayHours * 60);
+        const hInt = Math.floor(totalMins / 60);
+        const mInt = totalMins % 60;
+        const durationText = hInt > 0
+          ? (mInt > 0 ? `約${hInt}時間${mInt}分` : `約${hInt}時間`)
+          : `約${mInt}分`;
+
+        return {
+          targetSec,
+          label,
+          stayHours,
+          durationText,
+          energyGain,
+          healthGain,
+          fatigueDrop,
+          satisfactionGain
+        };
+      };
+
+      showOutsideActionResult({
+        visualHtml: createActionVisualSvg("hotel"),
+        title: `${station}駅前のホテルにチェックイン`,
+        desc: `チェックアウトしたい時刻を入力してください（現在時刻：${formatNowHM()}）。`,
+        extraHtml: `
+          <div class="hotel-time-picker-box">
+            <label class="hotel-time-picker-label">
+              <span>チェックアウト時刻</span>
+              <input type="time" id="hotel-checkout-input" value="${defaultTimeStr}">
+            </label>
+            <div id="hotel-checkout-preview" class="hotel-checkout-preview"></div>
+            <button type="button" id="btn-confirm-hotel-stay" class="gate-btn gate-btn-primary">この時刻まで休む</button>
+          </div>
+        `
+      });
+
+      const inputEl = document.getElementById("hotel-checkout-input");
+      const previewEl = document.getElementById("hotel-checkout-preview");
+      const confirmBtn = document.getElementById("btn-confirm-hotel-stay");
+
+      const updatePreview = () => {
+        const info = calcStayFromInput(inputEl?.value);
+        if (previewEl) {
+          previewEl.innerHTML = `
+            <strong>${info.label}（滞在 ${info.durationText}）</strong><br>
+            <span>元気 +${info.energyGain} / 健康度 +${info.healthGain} / 疲労 -${info.fatigueDrop} / 満足度 +${info.satisfactionGain}</span>
+          `;
+        }
+      };
+
+      updatePreview();
+      inputEl?.addEventListener("input", updatePreview);
+      inputEl?.addEventListener("change", updatePreview);
+
+      confirmBtn?.addEventListener("click", () => {
+        const opt = calcStayFromInput(inputEl?.value);
+
+        gameTimeSeconds = opt.targetSec;
+        lastConditionTime = gameTimeSeconds;
+
+        journey.energy = Math.min(100, journey.energy + opt.energyGain);
+        journey.health = Math.min(100, journey.health + opt.healthGain);
+        journey.fatigue = Math.max(0, journey.fatigue - opt.fatigueDrop);
+        journey.fulfillment = Math.min(100, journey.fulfillment + opt.satisfactionGain);
+
+        // 睡眠中は満腹度の消費が緩やか（長期宿泊は朝食付き気分で最低45を保証）
+        const satietyLoss = opt.stayHours * 4.5;
+        journey.satiety = Math.max(opt.stayHours >= 6 ? 45 : 15, journey.satiety - satietyLoss);
+
+        syncExtraMetricsUI();
+        checkDayAndWeatherTransition(false);
+        updateSceneryAtmosphere(gameTimeSeconds, currentWeather);
+
+        const checkoutHM = formatNowHM();
+        showOutsideActionResult({
+          visualHtml: createActionVisualSvg("hotel"),
+          title: `${opt.label}ホテルで休養しました`,
+          desc: `${station}駅前のホテルで${opt.durationText}ゆっくり休み、${checkoutHM}にチェックアウトしました。`,
+          badges: [
+            { text: `滞在 ${opt.durationText}`, type: "time" },
+            { text: `元気 +${opt.energyGain}`, type: "plus" },
+            { text: `健康度 +${opt.healthGain}`, type: "plus" },
+            { text: `疲労 -${opt.fatigueDrop}`, type: "minus" },
+            { text: `満足度 +${opt.satisfactionGain}`, type: "plus" }
+          ]
+        });
+        ui.setAnnouncement(`${station}駅前のホテルで${opt.durationText}休養し、${checkoutHM}にチェックアウトしました。`);
+      });
+      return;
+    }
+
+    if (actionType === "stamp") {
+      advanceMinutes(2);
+      const svg = createStationStampSvg(station, sceneryHint);
+      const timeText = formatNowHM();
+      const dateText = formatDateMD();
+      const isNew = !collectedStamps.has(station);
+      const gain = isNew ? 4 : 1;
+      collectedStamps.set(station, { stationName: station, svg, dateText, timeText });
+      journey.fulfillment = Math.min(100, journey.fulfillment + gain);
+      renderCollectionBook();
+
+      showOutsideActionResult({
+        visualHtml: `<div class="station-stamp-card">${svg}</div>`,
+        title: isNew ? `${station}駅の記念スタンプを獲得しました` : `${station}駅の記念スタンプを押印しました`,
+        desc: `記録帳に ${dateText} ${timeText} の押印記録を追加しました（現在 ${collectedStamps.size} 駅収集）。`,
+        badges: [
+          { text: "所要 2分", type: "time" },
+          { text: `満足度 +${gain}`, type: "plus" }
+        ]
+      });
+      ui.setAnnouncement(`${station}駅の駅スタンプを押しました。`);
+    } else if (actionType === "eat_meal") {
+      if (journey.satiety >= 85) {
+        showOutsideActionResult({
+          title: "今は満腹で食事が入りません",
+          desc: `現在の満腹度は ${Math.round(journey.satiety)} です。時間が経ってお腹がすいてからまた立ち寄りましょう。`,
+          badges: [{ text: `満腹度 ${Math.round(journey.satiety)} / 100`, type: "time" }],
+          isWarning: true
+        });
+        ui.setAnnouncement("お腹がいっぱいのため、今は食事できません。");
+        return;
+      }
+
+      advanceMinutes(35);
+      const mealMenus = [
+        `${station}駅前食堂の名物・郷土御膳定食`,
+        `${station}港直送・旬の海鮮丼セット`,
+        `${station}老舗洋食屋の特製ハンバーグ定食`,
+        `${station}名代・手打ちそばと天ぷら御膳`
+      ];
+      const menuName = mealMenus[hashStationName(station) % mealMenus.length];
+      journey.satiety = Math.min(100, journey.satiety + 75);
+      journey.energy = Math.min(100, journey.energy + 35);
+      journey.health = Math.min(100, journey.health + 8);
+      journey.fatigue = Math.max(0, journey.fatigue - 20);
+      journey.fulfillment = Math.min(100, journey.fulfillment + 6);
+      syncExtraMetricsUI();
+
+      showOutsideActionResult({
+        visualHtml: createActionVisualSvg("eat_meal"),
+        title: `「${menuName}」を食べました`,
+        desc: `駅前食堂でしっかり栄養を摂り、元気と健康度が回復しました。`,
+        badges: [
+          { text: "所要 35分", type: "time" },
+          { text: "満腹度 +75", type: "plus" },
+          { text: "元気 +35", type: "plus" },
+          { text: "健康度 +8", type: "plus" },
+          { text: "疲労 -20", type: "minus" },
+          { text: "満足度 +6", type: "plus" }
+        ]
+      });
+      ui.setAnnouncement(`${station}駅前で「${menuName}」を食べ、満腹になりました。`);
+    } else if (actionType === "eat_ekiben") {
+      if (journey.satiety >= 85) {
+        showOutsideActionResult({
+          title: "今は満腹で駅弁が食べられません",
+          desc: `現在の満腹度は ${Math.round(journey.satiety)} です。少し時間が経ってお腹がすいてからお召し上がりください。`,
+          badges: [{ text: `満腹度 ${Math.round(journey.satiety)} / 100`, type: "time" }],
+          isWarning: true
+        });
+        ui.setAnnouncement("お腹がいっぱいのため、今は駅弁を食べられません。");
+        return;
+      }
+
+      advanceMinutes(20);
+      const ekibenMenus = [
+        `${station}名物・特製幕の内駅弁`,
+        `${station}限定・旬の味覚わっぱ飯`,
+        `${station}特産牛のすき焼き弁当`,
+        `${station}沿岸・炙り焼き鯖寿司弁当`
+      ];
+      const menuName = ekibenMenus[hashStationName(station) % ekibenMenus.length];
+      journey.satiety = Math.min(100, journey.satiety + 45);
+      journey.energy = Math.min(100, journey.energy + 22);
+      journey.health = Math.min(100, journey.health + 4);
+      journey.fatigue = Math.max(0, journey.fatigue - 10);
+      journey.fulfillment = Math.min(100, journey.fulfillment + 5);
+      syncExtraMetricsUI();
+
+      showOutsideActionResult({
+        visualHtml: createActionVisualSvg("eat_ekiben"),
+        title: `「${menuName}」を味わいました`,
+        desc: `地元ならではの駅弁を楽しみ、小腹と元気が回復しました。`,
+        badges: [
+          { text: "所要 20分", type: "time" },
+          { text: "満腹度 +45", type: "plus" },
+          { text: "元気 +22", type: "plus" },
+          { text: "健康度 +4", type: "plus" },
+          { text: "疲労 -10", type: "minus" },
+          { text: "満足度 +5", type: "plus" }
+        ]
+      });
+      ui.setAnnouncement(`${station}駅前で「${menuName}」を味わいました。`);
+    } else if (actionType === "rest") {
+      advanceMinutes(30);
+      journey.energy = Math.min(100, journey.energy + 25);
+      journey.health = Math.min(100, journey.health + 3);
+      journey.fatigue = Math.max(0, journey.fatigue - 30);
+      journey.fulfillment = Math.min(100, journey.fulfillment + 2);
+      syncExtraMetricsUI();
+
+      showOutsideActionResult({
+        visualHtml: createActionVisualSvg("rest"),
+        title: `${station}駅前のカフェで休憩しました`,
+        desc: `落ち着いた店内でゆっくり足を休め、長旅の疲労が大きく和らぎました。`,
+        badges: [
+          { text: "所要 30分", type: "time" },
+          { text: "元気 +25", type: "plus" },
+          { text: "健康度 +3", type: "plus" },
+          { text: "疲労 -30", type: "minus" },
+          { text: "満足度 +2", type: "plus" }
+        ]
+      });
+      ui.setAnnouncement(`${station}駅前のカフェで30分休憩しました。`);
+    } else if (actionType === "photo") {
+      advanceMinutes(5);
+      journey.fatigue = Math.min(100, journey.fatigue + 1);
+      journey.fulfillment = Math.min(100, journey.fulfillment + 4);
+
+      photoSeq += 1;
+      const photoData = createDetailedPhotoSvg(
+        station,
+        gameTimeSeconds,
+        currentCalendarDate,
+        currentWeather,
+        sceneryHint,
+        `p_${photoSeq}`
+      );
+      const dateText = formatDateMD();
+      const timeText = formatNowHM();
+
+      collectedPhotos.unshift({
+        id: photoSeq,
+        station,
+        svg: photoData.svg,
+        dateText,
+        timeText,
+        weatherLabel: photoData.weatherLabel
+      });
+      renderCollectionBook();
+
+      showOutsideActionResult({
+        visualHtml: photoData.svg,
+        title: `${station}駅前の風景を撮影しました`,
+        desc: `旅の記録帳のアルバムに保存しました（現在 ${collectedPhotos.length} 枚撮影）。`,
+        badges: [
+          { text: "所要 5分", type: "time" },
+          { text: "満足度 +4", type: "plus" }
+        ]
+      });
+      ui.setAnnouncement(`${station}駅前の風景を撮影し、記録帳に保存しました。`);
+    } else if (actionType === "souvenir") {
+      advanceMinutes(10);
+      journey.fatigue = Math.min(100, journey.fatigue + 2);
+      journey.fulfillment = Math.min(100, journey.fulfillment + 5);
+
+      const catalog = getStationSouvenirCatalog(station, sceneryHint);
+      const unowned = catalog.filter((item) => !collectedSouvenirs.some((s) => s.name === item.name));
+      const picked = unowned.length > 0
+        ? unowned[(hashStationName(station) + collectedSouvenirs.length) % unowned.length]
+        : catalog[(hashStationName(station) + collectedSouvenirs.length) % catalog.length];
+
+      const isNewItem = !collectedSouvenirs.some((s) => s.name === picked.name);
+      if (isNewItem) {
+        collectedSouvenirs.push({
+          name: picked.name,
+          station,
+          category: picked.category,
+          dateText: formatDateMD(),
+          timeText: formatNowHM()
+        });
+        renderCollectionBook();
+      }
+
+      showOutsideActionResult({
+        visualHtml: createActionVisualSvg("souvenir", picked.color),
+        title: `お土産「${picked.name}」を購入しました`,
+        desc: `カテゴリー：${picked.category}${isNewItem ? "（新規コレクション登録）" : "（購入済みアイテム）"} / 現在 ${collectedSouvenirs.length} 種類所持`,
+        badges: [
+          { text: "所要 10分", type: "time" },
+          { text: "満足度 +5", type: "plus" }
+        ]
+      });
+      ui.setAnnouncement(`駅前のお土産屋で「${picked.name}」を購入しました。`);
+    }
+  }
+
   function syncSelectionState() {
     const availLines = sim.getAvailableLinesAtCurrentStation();
     if (availLines.length === 0) {
@@ -81,11 +1583,17 @@ async function init() {
       selectedDirId = dirWithDepartures ? dirWithDepartures.id : availDirs[0].id;
     }
   }
+
   function buildBoardStateKey(departures) {
     return `${sim.currentStation}_${selectedLineId}_${selectedDirId}_` + departures.map((d) => d.boardState).join(",");
   }
+
   function refreshStationBoard() {
     syncSelectionState();
+    setOutsideGateState(isOutsideGate);
+    if (isOutsideGate) {
+      return;
+    }
     const availLines = sim.getAvailableLinesAtCurrentStation();
     const availDirs = selectedLineId ? sim.getAvailableDirections(selectedLineId) : [];
     ui.renderSelectors(
@@ -110,31 +1618,109 @@ async function init() {
     ui.renderTimetable(sim.currentStation, departures, (trainId) => {
       const boarded = sim.boardTrain(selectedLineId, selectedDirId, trainId, gameTimeSeconds);
       if (boarded) {
+        setOutsideGateState(false);
         ui.hideTimetable();
         const originText = boarded.train.origin ? `${boarded.train.origin}始発 ` : "";
         ui.setAnnouncement(`${boarded.line.name} ${boarded.train.type} ${originText}${boarded.train.destination}行に乗車しました。${boarded.stop.departure}の発車までお待ちください。`);
       }
     });
   }
-  function updateJourneyCondition(seconds, onTrain, vehicleProfile) {
+
+  // 元気・健康度・満腹度・疲労のリアルタイム更新
+  function updateJourneyCondition(seconds, deltaDistanceKm, onTrain, vehicleProfile) {
     const minutes = Math.max(0, seconds) / 60;
-    if (onTrain) {
-      journey.energy = Math.max(0, journey.energy - minutes * vehicleProfile.energyDrainPerMinute);
-      journey.fatigue = Math.min(100, journey.fatigue + minutes * vehicleProfile.fatigueGainPerMinute);
-    } else {
-      const recovery = vehicleProfile.stationRestMultiplier;
-      journey.energy = Math.min(100, journey.energy + minutes * 0.2 * recovery);
-      journey.fatigue = Math.max(0, journey.fatigue - minutes * 0.14 * recovery);
+    const hours = minutes / 60;
+    const distance = Math.max(0, deltaDistanceKm);
+    if (hours <= 0 && distance <= 0) return;
+
+    const hourOfDay = (((gameTimeSeconds % 86400) + 86400) % 86400) / 3600;
+    const isLateNight = hourOfDay >= 23 || hourOfDay < 5;
+    const isEveningNight = hourOfDay >= 21 || hourOfDay < 6;
+
+    // 満腹度の減少
+    if (hours > 0) {
+      journey.satiety = Math.max(0, journey.satiety - hours * 15);
     }
+
+    // 健康度は常に減少（夜はさらに減少が激しくなる）
+    if (hours > 0) {
+      let healthDrainPerHour = isLateNight ? 4.4 : isEveningNight ? 2.8 : 1.4;
+      if (journey.satiety <= 15) healthDrainPerHour += 1.5;
+      if (journey.energy <= 15) healthDrainPerHour += 1.5;
+      if (journey.fatigue >= 80) healthDrainPerHour += 1.0;
+      journey.health = Math.max(0, journey.health - hours * healthDrainPerHour);
+    }
+
+    const isHungry = journey.satiety <= 30;
+    const isStarving = journey.satiety <= 10;
+    const isWellFed = journey.satiety >= 70;
+    const lowHealthMult = journey.health < 20 ? 1.7 : journey.health < 45 ? 1.35 : 1.0;
+    const nightEnergyMult = isLateNight ? 1.8 : isEveningNight ? 1.35 : 1.0;
+
+    if (onTrain) {
+      // 乗車中は距離＆時間経過で元気が激しく減る
+      const hungerDrainMultiplier = isStarving ? 1.75 : isHungry ? 1.35 : 1.0;
+      const distDrain = distance * vehicleProfile.energyDrainPerKm * 2.2 * hungerDrainMultiplier * nightEnergyMult * lowHealthMult;
+      const timeDrain = hours * 6.5 * nightEnergyMult * lowHealthMult;
+      journey.energy = Math.max(0, journey.energy - distDrain - timeDrain);
+      journey.fatigue = Math.min(100, journey.fatigue + distance * vehicleProfile.fatigueGainPerKm * 1.25 + hours * 2.5);
+      journey.fulfillment = Math.min(100, journey.fulfillment + distance * vehicleProfile.fulfillmentGainPerKm);
+    } else {
+      // 駅ホーム・改札外待機中：休まず起きていると少しずつ元気が減る（夜は減りやすい）
+      const recovery = vehicleProfile.stationRestMultiplier;
+      if (isLateNight || isEveningNight) {
+        journey.energy = Math.max(0, journey.energy - hours * 7.5 * lowHealthMult);
+      } else if (isStarving) {
+        journey.energy = Math.max(0, journey.energy - hours * 6.0 * lowHealthMult);
+      } else if (isHungry) {
+        journey.energy = Math.max(0, journey.energy - hours * 2.5 * lowHealthMult);
+      } else {
+        const fedBonus = isWellFed ? 0.6 : 1.0;
+        journey.energy = Math.max(0, journey.energy - hours * 1.8 * fedBonus * lowHealthMult);
+      }
+      journey.fatigue = Math.max(0, journey.fatigue - minutes * 0.08 * recovery);
+    }
+
+    syncExtraMetricsUI();
   }
+
   function recordStationVisit(stationName, fulfillmentBonus = 0) {
     if (!stationName || journey.visitedStations.has(stationName)) return;
     journey.visitedStations.add(stationName);
     journey.fulfillment = Math.min(100, journey.fulfillment + 8 + Math.max(0, Number(fulfillmentBonus) || 0));
   }
+
+  document.getElementById("btn-exit-gate")?.addEventListener("click", () => {
+    setOutsideGateState(true);
+    document.getElementById("outside-result-area")?.classList.add("hidden");
+    ui.setAnnouncement(`${sim.currentStation}駅の改札を出ました（天気：${WEATHER_LABELS[currentWeather]}）。発車時刻前に改札へお戻りください。`);
+  });
+
+  document.getElementById("btn-enter-gate")?.addEventListener("click", () => {
+    setOutsideGateState(false);
+    refreshStationBoard();
+    ui.setAnnouncement(`${sim.currentStation}駅の改札に入りました。`);
+  });
+
+  document.querySelectorAll("[data-outside-action]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      performOutsideAction(btn.dataset.outsideAction);
+    });
+  });
+
+  document.getElementById("btn-open-stamp-book")?.addEventListener("click", () => {
+    renderCollectionBook();
+    document.getElementById("stamp-book-modal")?.classList.remove("hidden");
+  });
+
+  document.getElementById("btn-close-stamp-book")?.addEventListener("click", () => {
+    document.getElementById("stamp-book-modal")?.classList.add("hidden");
+  });
+
   ui.bindTimeScale((scale) => {
     timeScale = scale;
   });
+
   ui.bindSkip(() => {
     const targetSec = sim.getNextTargetTime(gameTimeSeconds, selectedLineId, selectedDirId);
     if (targetSec !== null && targetSec > gameTimeSeconds) {
@@ -146,13 +1732,21 @@ async function init() {
       lastRenderedStateKey = "";
     }
   });
+
   ui.bindRest(() => {
     if (sim.mode !== "station") return;
     gameTimeSeconds += 30 * 60;
+    lastConditionTime = gameTimeSeconds;
+    journey.energy = Math.min(100, journey.energy + 18);
+    journey.health = Math.min(100, journey.health + 2);
+    journey.fatigue = Math.max(0, journey.fatigue - 16);
+    journey.satiety = Math.max(0, journey.satiety - 7);
+    syncExtraMetricsUI();
     lastRenderedStateKey = "";
     refreshStationBoard();
-    ui.setAnnouncement("駅で30分休憩しました。元気が戻り、疲労が少し下がります。");
+    ui.setAnnouncement("駅で30分休憩しました。元気が少し戻り、疲労が和らぎました。");
   });
+
   ui.bindChoice(
     () => {
       sim.stayOnTrain(gameTimeSeconds);
@@ -164,44 +1758,70 @@ async function init() {
       const stationName = sim.currentStation;
       lastRideProfile = sim.getVehicleConditionProfile();
       sim.alightTrain();
+      setOutsideGateState(false);
+      recordStationVisit(stationName, lastRideProfile.stationFulfillmentBonus);
       ui.hideChoicePanel();
       lastRenderedStateKey = "";
       ui.setAnnouncement(`${stationName}駅で下車しました。路線と方面を選んで乗り換えてください。`);
       refreshStationBoard();
     }
   );
+
   ui.bindReset(() => {
     sim.reset();
     gameTimeSeconds = initialGameTimeSeconds;
     lastResetServiceDay = Math.floor(gameTimeSeconds / 86400);
     lastConditionTime = gameTimeSeconds;
+    startCalendarDate = createRandomStartDate();
+    currentCalendarDate = getCalendarDate(startCalendarDate, 0);
+    dailyWeatherSchedule = createDailyWeatherSchedule(currentCalendarDate.month, isSnowyRegion(sim.currentStation, ""));
+    currentWeather = getWeatherAtTime(dailyWeatherSchedule, gameTimeSeconds);
+    applyWeatherVisuals(currentWeather);
+    lastAppliedAtmoKey = "";
+    updateSceneryAtmosphere(gameTimeSeconds, currentWeather);
+
     journey.energy = 100;
+    journey.health = 100;
+    journey.satiety = 80;
     journey.fatigue = 0;
     journey.fulfillment = 0;
     journey.distanceKm = 0;
     journey.visitedStations = new Set([sim.initialStation]);
+    syncExtraMetricsUI();
+    collectedStamps.clear();
+    collectedPhotos.length = 0;
+    collectedSouvenirs.length = 0;
+    renderCollectionBook();
     lastRideProfile = sim.getVehicleConditionProfile();
     lastRenderedStateKey = "";
     selectedLineId = null;
     selectedDirId = null;
+    setOutsideGateState(false);
     ui.hideChoicePanel();
-    ui.setAnnouncement("路線と方面を選び、ホームに入線している列車に乗車してください。");
+    ui.setAnnouncement(`路線と方面を選び、ホームに入線している列車に乗車してください（本日の天気：${WEATHER_LABELS[currentWeather]}）。`);
     refreshStationBoard();
   });
+
   refreshStationBoard();
   let lastTime = performance.now();
+
   function gameLoop(now) {
     const deltaTime = (now - lastTime) / 1000;
     lastTime = now;
     const gameDeltaSeconds = sim.mode !== "arrived_choice" ? deltaTime * timeScale : 0;
     gameTimeSeconds += gameDeltaSeconds;
+
+    checkDayAndWeatherTransition(true);
+    updateSceneryAtmosphere(gameTimeSeconds, currentWeather);
+
     const wasOnTrain = sim.mode !== "station";
     const previousRemainingDistance = sim.remainingDistance;
     const vehicleProfile = wasOnTrain ? sim.getVehicleConditionProfile() : lastRideProfile;
     if (wasOnTrain) lastRideProfile = vehicleProfile;
     const event = sim.update(gameTimeSeconds, gameDeltaSeconds);
-    updateJourneyCondition(gameTimeSeconds - lastConditionTime, wasOnTrain, vehicleProfile);
-    journey.distanceKm += Math.max(0, previousRemainingDistance - sim.remainingDistance);
+    const deltaDistanceKm = Math.max(0, previousRemainingDistance - sim.remainingDistance);
+    updateJourneyCondition(gameTimeSeconds - lastConditionTime, deltaDistanceKm, wasOnTrain, vehicleProfile);
+    journey.distanceKm += deltaDistanceKm;
     lastConditionTime = gameTimeSeconds;
     if (event) {
       if (event.type === "depart") {
@@ -209,35 +1829,38 @@ async function init() {
       } else if (event.type === "pass") {
         ui.setAnnouncement(`${event.stationName}駅を通過しました。`);
       } else if (event.type === "arrive") {
-        recordStationVisit(event.station.name, event.fulfillmentBonus);
         ui.showChoicePanel(event.station.name, event.station.departure);
         ui.setAnnouncement(`${event.station.name}駅に到着しました。降りるか乗り続けるか選択してください。`);
       } else if (event.type === "terminal") {
+        setOutsideGateState(false);
         recordStationVisit(event.station.name, event.fulfillmentBonus);
         lastRenderedStateKey = "";
         ui.setAnnouncement(`終点、${event.station.name}駅に到着しました。乗り換える場合は路線と方面から選択してください。`);
         refreshStationBoard();
       }
     }
-    const currentServiceDay = Math.floor(gameTimeSeconds / 86400);
-    const serviceDayEnd = lastResetServiceDay * 86400 + serviceDayEndSeconds;
-    if (currentServiceDay > lastResetServiceDay && gameTimeSeconds >= serviceDayEnd && sim.mode === "station") {
-      lastResetServiceDay = currentServiceDay;
-      sim.reset();
-      selectedLineId = null;
-      selectedDirId = null;
-      lastRenderedStateKey = "";
-      ui.hideChoicePanel();
-      ui.setAnnouncement(`${currentServiceDay + 1}日目になりました。初期駅から新しい一日を始めます。`);
-      refreshStationBoard();
-    }
-    if (sim.mode === "station" && selectedLineId && selectedDirId) {
+
+    if (sim.mode === "station" && selectedLineId && selectedDirId && !isOutsideGate) {
       const deps = sim.getDepartures(selectedLineId, selectedDirId, gameTimeSeconds);
       const stateKey = buildBoardStateKey(deps);
       if (stateKey !== lastRenderedStateKey) {
         refreshStationBoard();
       }
     }
+
+    const gateControls = document.getElementById("station-gate-controls");
+    if (gateControls) {
+      gateControls.classList.toggle("hidden", sim.mode !== "station");
+    }
+
+    const formattedTime = formatSecondsToTime(gameTimeSeconds);
+    if (hudTimeEl) hudTimeEl.textContent = formattedTime;
+    if (hudStationEl) {
+      hudStationEl.textContent = sim.mode === "station"
+        ? (isOutsideGate ? `${sim.currentStation}駅前` : `${sim.currentStation}駅`)
+        : "走行中";
+    }
+
     const env = sim.getEnvironmentContext(selectedLineId);
     const stationTrain = sim.getStationTrainVisualState(gameTimeSeconds, selectedLineId, selectedDirId);
     scenery.update(sim.currentSpeed, gameDeltaSeconds, env, stationTrain);
@@ -245,10 +1868,10 @@ async function init() {
     const signboardInfo = sim.getStationSignboardInfo(selectedLineId, selectedDirId);
     ui.update(
       sim.getStatus(),
-      formatSecondsToTime(gameTimeSeconds),
+      formattedTime,
       canSkip,
       signboardInfo,
-      currentServiceDay + 1,
+      Math.floor(gameTimeSeconds / 86400) + 1,
       {
         energy: journey.energy,
         fatigue: journey.fatigue,

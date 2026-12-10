@@ -17,6 +17,7 @@
         <div class="status-bar">
           <span id="current-day" class="day-counter">1日目</span>
           <span id="current-station-badge" class="location-badge">現在地: -</span>
+          <span id="current-weather-badge" class="weather-badge">天気: -</span>
           <span>時刻: <strong id="current-time">00:00:00</strong></span>
         </div>
         <div class="time-controls">
@@ -26,19 +27,27 @@
           <button type="button" data-scale="60">60倍速</button>
           <label class="time-scale-slider" for="time-scale-range">
             <span>倍率 <output id="time-scale-value" for="time-scale-range">10倍</output></span>
-            <input id="time-scale-range" type="range" min="0" max="1000" step="1" value="615" aria-label="時間の進行倍率（0.25倍から100倍）">
-            <span class="time-scale-range-labels"><span>0.25倍</span><span>100倍</span></span>
+            <input id="time-scale-range" type="range" min="0" max="1000" step="1" value="474" aria-label="時間の進行倍率（0.25倍から600倍）">
+            <span class="time-scale-range-labels"><span>0.25倍</span><span>600倍</span></span>
           </label>
           <button type="button" id="btn-skip" class="btn-skip">次の発着までスキップ</button>
           <button type="button" id="btn-rest" class="btn-rest">駅で30分休憩</button>
         </div>
       </div>
-      <p class="data-disclaimer">駅・路線・方面データのみを収録しています。時刻表と列車データはありません。</p>
+      <p class="data-disclaimer">時刻は現実のものではありません。</p>
     </header>
     <section class="journey-panel" aria-label="旅のコンディション">
-      <div class="journey-panel-heading"><strong>旅の記録</strong><span>車両タイプ: <b id="condition-vehicle-type">未乗車</b></span></div>
+      <div class="journey-panel-heading"><strong>旅の記録</strong><span hidden>車両タイプ: <b id="condition-vehicle-type">未乗車</b></span></div>
       <div class="journey-metric">
         <span title="乗車中は少しずつ下がり、駅で休むと回復します。">元気</span><progress id="condition-energy" max="100" value="100"></progress><output id="condition-energy-value">100</output>
+      </div>
+      <div class="journey-metric">
+        <label for="condition-health">健康度</label>
+        <progress id="condition-health" max="100" value="100"></progress>
+        <output id="condition-health-value" for="condition-health">100</output>
+      </div>
+      <div class="journey-metric">
+        <span title="時間の経過でお腹がすきます。空腹になると元気が減りやすくなります。">満腹度</span><progress id="condition-satiety" max="100" value="80"></progress><output id="condition-satiety-value">80</output>
       </div>
       <div class="journey-metric">
         <span title="乗車中に増え、休憩すると下がります。">疲労</span><progress id="condition-fatigue" max="100" value="0"></progress><output id="condition-fatigue-value">0</output>
@@ -184,6 +193,11 @@
           <button type="button" id="btn-alight" class="btn-secondary">この駅で降りる（乗り換え）</button>
         </div>
       </div>
+      <div id="station-gate-controls" class="station-gate-controls">
+        <button type="button" id="btn-exit-gate" class="gate-btn gate-btn-primary">改札を出る（駅前へ）</button>
+        <button type="button" id="btn-enter-gate" class="gate-btn gate-btn-accent hidden">改札に入る（ホームへ戻る）</button>
+        <button type="button" id="btn-open-stamp-book" class="gate-btn">旅の記録帳（スタンプ <span id="stamp-count">0</span> / 写真 <span id="photo-count">0</span> / お土産 <span id="souvenir-count">0</span>）</button>
+      </div>
       <section id="timetable-board" class="timetable-board">
         <div class="board-header">
           <h2 id="board-title">発車時刻表</h2>
@@ -214,6 +228,64 @@
           </table>
         </div>
       </section>
+      <!-- 改札外パネル（改札を出ている間だけ表示） -->
+      <section id="outside-gate-panel" class="timetable-board outside-gate-panel hidden">
+        <div class="board-header">
+          <h2 id="outside-station-title">〇〇駅 駅前エリア</h2>
+          <span class="outside-status-tag">改札外散策中</span>
+        </div>
+        <p id="outside-station-desc" class="outside-station-desc">駅前の散策や食事ができます。発車時刻前に「改札に入る」からホームへお戻りください。</p>
+
+        <div class="outside-actions-grid">
+          <button type="button" class="outside-action-btn" data-outside-action="stamp">
+            <span class="action-title">駅スタンプを押す</span>
+            <span class="action-meta">所要 2分 / 満足度 +4</span>
+          </button>
+          <button type="button" class="outside-action-btn" data-outside-action="eat_meal">
+            <span class="action-title">駅前食堂でご飯を食べる</span>
+            <span class="action-meta">所要 35分 / 満腹度 +75・元気 +30</span>
+          </button>
+          <button type="button" class="outside-action-btn" data-outside-action="eat_ekiben">
+            <span class="action-title">ご当地駅弁を味わう</span>
+            <span class="action-meta">所要 20分 / 満腹度 +45・元気 +18</span>
+          </button>
+          <button type="button" class="outside-action-btn" data-outside-action="rest">
+            <span class="action-title">駅前カフェで休憩する</span>
+            <span class="action-meta">所要 30分 / 疲労 -30・元気 +20</span>
+          </button>
+          <button type="button" class="outside-action-btn" data-outside-action="photo">
+            <span class="action-title">駅前の風景を撮影する</span>
+            <span class="action-meta">所要 5分 / 満足度 +4</span>
+          </button>
+          <button type="button" class="outside-action-btn" data-outside-action="souvenir">
+            <span class="action-title">駅前でお土産を買う</span>
+            <span class="action-meta">所要 10分 / 満足度 +5</span>
+          </button>
+          <button type="button" class="outside-action-btn" data-outside-action="hotel">
+            <span class="action-title">ホテルに泊まる</span>
+            <span class="action-meta">時刻選択 / 元気・健康度を大幅回復</span>
+          </button>
+        </div>
+
+        <div id="outside-result-area" class="outside-result-area hidden"></div>
+      </section>
+
+      <!-- スタンプ＆お土産記録帳モーダル -->
+      <!-- スタンプ・写真・お土産記録帳モーダル -->
+      <div id="stamp-book-modal" class="stamp-book-modal hidden">
+        <div class="stamp-book-content">
+          <div class="stamp-book-header">
+            <h3>旅の記録帳（スタンプ・風景写真・お土産）</h3>
+            <button type="button" id="btn-close-stamp-book" class="btn-reset">閉じる</button>
+          </div>
+          <h4 class="book-section-title">収集した駅スタンプ</h4>
+          <div id="stamp-book-list" class="stamp-book-list"></div>
+          <h4 class="book-section-title" style="margin-top: 18px;">撮影した風景写真（クリックで拡大）</h4>
+          <div id="photo-book-list" class="photo-book-list"></div>
+          <h4 class="book-section-title" style="margin-top: 18px;">購入したご当地お土産</h4>
+          <div id="souvenir-book-list" class="souvenir-book-list"></div>
+        </div>
+      </div>
     </main>
   </div>
   <script type="module" src="js/main.js"></script>

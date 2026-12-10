@@ -92,7 +92,8 @@ header h1 {
   display: grid;
   grid-template-columns: auto;
   gap: 1px;
-  min-width: 150px;
+  width: 225px;
+  max-width: 100%;
   padding: 0 5px;
   color: var(--text-sub);
   font-size: 0.72rem;
@@ -1577,8 +1578,8 @@ span.stops-preview {
   z-index: 2;
 }
 .viaduct-side-wall.is-shinkansen {
-  height: 36px;
-  bottom: 48px;
+  height: 28px;
+  bottom: 56px;
   background: repeating-linear-gradient(to right, #aeb8c2 0 30px, #82909d 30px 34px);
   border-top: 3px solid #f4f6f8;
   border-bottom: 2px solid #65717c;
@@ -1623,4 +1624,877 @@ span.stops-preview {
 .scenery.is-shinkansen-elevated .track-bed {
   background: linear-gradient(to bottom, #b7bec7 0%, #949ca6 45%, #757d87 100%);
   border-top-color: #e3e7ec;
+}
+
+/* =========================================
+   現在時刻の常時固定表示（元の時計が隠れた時のみ表示）
+   ========================================= */
+.floating-clock-hud {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 1500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+}
+
+.floating-clock-hud.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.floating-clock-hud .hud-station {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e3a5f;
+  background: #f1f5f9;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.floating-clock-hud .hud-time {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #0f172a;
+}
+
+/* =========================================
+   改札内外コントロール・駅前アクションUI（既存トーン準拠）
+   ========================================= */
+.station-gate-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.station-gate-controls.hidden {
+  display: none;
+}
+
+.gate-btn {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.88rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.gate-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.gate-btn.hidden {
+  display: none;
+}
+
+.gate-btn-primary {
+  background: #1e3a5f;
+  border-color: #1e3a5f;
+  color: #ffffff;
+}
+
+.gate-btn-primary:hover {
+  background: #284b7a;
+}
+
+.gate-btn-accent {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.gate-btn-accent:hover {
+  background: #1d4ed8;
+}
+
+.outside-gate-panel.hidden {
+  display: none;
+}
+
+.outside-status-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e3a5f;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 3px 9px;
+  border-radius: 4px;
+}
+
+.outside-station-desc {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.outside-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.outside-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.outside-action-btn:hover {
+  background: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.outside-action-btn:active {
+  background: #dbeafe;
+}
+
+.outside-action-btn .action-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #1e293b;
+}
+
+.outside-action-btn .action-meta {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+/* 改札外アクションの結果表示カード */
+.outside-result-area {
+  margin-top: 14px;
+  padding: 14px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #1e3a5f;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  animation: resultPopIn 0.18s ease-out;
+}
+
+.outside-result-area.hidden {
+  display: none;
+}
+
+.outside-result-area.is-warning {
+  border-left-color: #b45309;
+  background: #fffbeb;
+}
+
+@keyframes resultPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.outside-result-title {
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: #0f172a;
+}
+
+.outside-result-desc {
+  font-size: 0.84rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.outside-result-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.stat-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.stat-badge.plus {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.stat-badge.minus {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.stat-badge.time {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+/* 駅スタンプ・記録帳モーダル */
+.station-stamp-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  background: #fffdf9;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.stamp-stamped-date {
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.stamp-book-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.stamp-book-modal.hidden {
+  display: none;
+}
+
+.stamp-book-content {
+  background: #ffffff;
+  color: #0f172a;
+  width: 100%;
+  max-width: 720px;
+  max-height: 85vh;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.stamp-book-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+.stamp-book-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.book-section-title {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  color: #1e3a5f;
+  border-left: 3px solid #1e3a5f;
+  padding-left: 8px;
+}
+
+.stamp-book-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+
+.souvenir-book-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.souvenir-item-card {
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.84rem;
+}
+
+.souvenir-item-card strong {
+  display: block;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.souvenir-item-card span {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+/* =========================================
+   スマホ用レスポンシブCSS (768px以下)
+   ========================================= */
+@media (max-width: 768px) {
+  body {
+    font-size: 14px;
+    padding: 0;
+    margin: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 8px 16px;
+    box-sizing: border-box;
+  }
+
+  .floating-clock-hud {
+    top: 6px;
+    right: 8px;
+    padding: 4px 10px;
+    gap: 6px;
+  }
+
+  .floating-clock-hud .hud-station {
+    font-size: 0.72rem;
+    padding: 1px 6px;
+  }
+
+  .floating-clock-hud .hud-time {
+    font-size: 0.85rem;
+  }
+
+  #scenery {
+    height: 185px !important;
+    min-height: 170px;
+  }
+
+  .journey-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    padding: 8px;
+    font-size: 0.82rem;
+  }
+
+  .journey-panel-heading {
+    grid-column: 1 / -1;
+  }
+
+  .journey-metric {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .journey-metric progress {
+    width: 52px;
+    flex: 1;
+  }
+
+  .info-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  button {
+    min-height: 38px;
+    font-size: 13px;
+  }
+
+  .time-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tab-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  table {
+    width: 100%;
+    font-size: 0.8rem;
+  }
+
+  th, td {
+    padding: 6px 4px;
+    white-space: nowrap;
+  }
+
+  .station-gate-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  #btn-open-stamp-book {
+    grid-column: 1 / -1;
+  }
+
+  .outside-actions-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .outside-action-btn {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+  }
+
+  .stamp-book-list {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .souvenir-book-list {
+    grid-template-columns: 1fr;
+  }
+}
+/* =========================================
+   ステータスバー天気バッジ＆HUD天気表示
+   ========================================= */
+.weather-badge {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 2px 9px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.floating-clock-hud .hud-weather {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0369a1;
+  background: #e0f2fe;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid #bae6fd;
+}
+
+#condition-health {
+  accent-color: #0284c7;
+}
+
+/* ホテルチェックアウト時刻選択UI */
+.hotel-checkout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.hotel-plan-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 11px;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.hotel-plan-btn:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.hotel-plan-btn strong {
+  font-size: 0.88rem;
+  color: #1e3a5f;
+}
+
+.hotel-plan-btn span {
+  font-size: 0.74rem;
+  color: #475569;
+}
+
+/* =========================================
+   車窓（.scenery）の連続時間帯変化＆駅名標発光＆天気エフェクト
+   ========================================= */
+.scenery {
+  --sky-top: #0ea5e9;
+  --sky-mid: #7dd3fc;
+  --sky-bottom: #e0f2fe;
+  --star-opacity: 0;
+  --sign-glow: 0;
+  --scenery-brightness: 1;
+  --scenery-sepia: 0;
+  --scenery-saturate: 1;
+  --scenery-contrast: 1;
+  --station-brightness: 1;
+  --station-sepia: 0;
+}
+
+.scenery .sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--sky-top) 0%,
+    var(--sky-mid) 56%,
+    var(--sky-bottom) 100%
+  ) !important;
+}
+
+/* 星空レイヤー（夜〜明け方にじわっと浮かび上がる） */
+.scenery .sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--star-opacity);
+  background-image:
+    radial-gradient(1.5px 1.5px at 8% 18%, rgba(255, 255, 255, 0.95), transparent),
+    radial-gradient(1.2px 1.2px at 16% 35%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(2px 2px at 27% 14%, rgba(254, 249, 195, 1), transparent),
+    radial-gradient(1.2px 1.2px at 38% 28%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.6px 1.6px at 49% 12%, rgba(255, 255, 255, 0.92), transparent),
+    radial-gradient(1.2px 1.2px at 61% 32%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(2px 2px at 73% 16%, rgba(254, 249, 195, 0.95), transparent),
+    radial-gradient(1.2px 1.2px at 84% 26%, rgba(255, 255, 255, 0.88), transparent),
+    radial-gradient(1.6px 1.6px at 93% 15%, rgba(255, 255, 255, 0.92), transparent),
+    radial-gradient(1.2px 1.2px at 21% 46%, rgba(255, 255, 255, 0.72), transparent),
+    radial-gradient(1.4px 1.4px at 67% 44%, rgba(255, 255, 255, 0.78), transparent);
+}
+
+.scenery .ridge-layer,
+.scenery .far-layer,
+.scenery .near-layer,
+.scenery .sea-layer,
+.scenery .viaduct-layer,
+.scenery .poles,
+.scenery .catenary-system,
+.scenery .track-bed {
+  filter:
+    brightness(var(--scenery-brightness))
+    sepia(var(--scenery-sepia))
+    saturate(var(--scenery-saturate))
+    contrast(var(--scenery-contrast));
+}
+
+.scenery .station-platform,
+.scenery .station-train-layer {
+  filter:
+    brightness(var(--station-brightness))
+    sepia(var(--station-sepia));
+}
+
+/* 夜の駅名標バックライト発光（内照式サイン風） */
+.scenery .station-signboard,
+.scenery .pass-signboard {
+  transition: box-shadow 0.4s ease, background-color 0.4s ease, filter 0.4s ease;
+}
+
+.scenery.is-night-sign .station-signboard {
+  background-color: #ffffff;
+  border-color: #1e293b;
+  filter: brightness(calc(1 + var(--sign-glow) * 0.14));
+  box-shadow:
+    0 0 calc(20px * var(--sign-glow)) rgba(255, 251, 235, 0.92),
+    0 0 calc(40px * var(--sign-glow)) rgba(186, 230, 253, 0.52),
+    inset 0 0 calc(12px * var(--sign-glow)) rgba(254, 249, 195, 0.65),
+    0 7px 18px rgba(0, 0, 0, 0.55);
+}
+
+.scenery.is-night-sign .pass-signboard {
+  background-color: #ffffff;
+  filter: brightness(calc(1 + var(--sign-glow) * 0.14));
+  box-shadow:
+    0 0 calc(14px * var(--sign-glow)) rgba(255, 251, 235, 0.88),
+    0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* 雪の日は線路バラストにうっすら雪化粧 */
+.scenery.weather-snow .track-bed {
+  box-shadow: inset 0 6px 10px rgba(248, 250, 252, 0.55);
+}
+
+/* 天気エフェクトレイヤー（雨・雪） */
+.weather-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+}
+
+.weather-layer.is-rain::before,
+.weather-layer.is-rain::after {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  background-image: repeating-linear-gradient(
+    102deg,
+    transparent 0px,
+    transparent 16px,
+    rgba(224, 242, 254, 0.46) 17px,
+    transparent 18px
+  );
+  background-size: 64px 64px;
+  animation: weatherRainFall 0.45s linear infinite;
+}
+
+.weather-layer.is-rain::after {
+  opacity: 0.58;
+  background-size: 96px 96px;
+  animation-duration: 0.65s;
+}
+
+@keyframes weatherRainFall {
+  from {
+    transform: translate(12px, -64px);
+  }
+  to {
+    transform: translate(-12px, 0px);
+  }
+}
+
+.weather-layer.is-snow::before,
+.weather-layer.is-snow::after {
+  content: "";
+  position: absolute;
+  inset: -80px 0 0 0;
+  background-image:
+    radial-gradient(2.5px 2.5px at 12% 18%, rgba(255, 255, 255, 0.92), transparent),
+    radial-gradient(2px 2px at 28% 52%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(3px 3px at 45% 26%, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(2px 2px at 63% 70%, rgba(255, 255, 255, 0.82), transparent),
+    radial-gradient(2.5px 2.5px at 79% 34%, rgba(255, 255, 255, 0.92), transparent),
+    radial-gradient(2px 2px at 91% 62%, rgba(255, 255, 255, 0.85), transparent);
+  background-size: 160px 140px;
+  animation: weatherSnowFall 3.2s linear infinite;
+}
+
+.weather-layer.is-snow::after {
+  background-size: 220px 190px;
+  opacity: 0.72;
+  animation-duration: 4.8s;
+  animation-direction: alternate;
+}
+
+@keyframes weatherSnowFall {
+  from {
+    transform: translateX(-14px) translateY(0px);
+  }
+  to {
+    transform: translateX(18px) translateY(140px);
+  }
+}
+
+/* =========================================
+   記録帳内の風景写真ギャラリー
+   ========================================= */
+.photo-book-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.photo-book-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.photo-book-card:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.photo-book-card svg {
+  width: 100%;
+  height: auto;
+  max-width: 240px;
+}
+
+.photo-book-card.is-zoomed {
+  grid-column: 1 / -1;
+  background: #ffffff;
+  border-color: #1e3a5f;
+}
+
+.photo-book-card.is-zoomed svg {
+  max-width: 440px;
+}
+
+.photo-book-meta {
+  font-size: 0.75rem;
+  color: #475569;
+  margin-top: 4px;
+}
+
+@media (max-width: 768px) {
+  .photo-book-list {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
+/* =========================================
+   夜の駅ホーム電灯（照明器具＆ライトビーム）
+   ========================================= */
+.station-lamps-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+}
+
+.station-lamp {
+  position: absolute;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.station-lamp-stem {
+  width: 2px;
+  height: 7px;
+  background: #3a3f45;
+}
+
+.station-lamp-bulb {
+  width: 10px;
+  height: 4px;
+  border-radius: 2px 2px 4px 4px;
+  background: #fff6d6;
+  box-shadow: 0 0 6px rgba(255, 230, 150, 0.9);
+}
+
+.station-lamp-beam {
+  width: 125px;
+  height: 155px;
+  margin-top: -1px;
+  clip-path: polygon(36% 0%, 64% 0%, 100% 100%, 0% 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 251, 235, 0.42) 0%,
+    rgba(254, 249, 195, 0.16) 55%,
+    rgba(254, 249, 195, 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+/* 夜・夕暮れになると電灯が点灯 */
+.scenery.is-night-sign .station-lamp-bulb,
+.is-night-sign .station-lamp-bulb {
+  background: #fffbeb;
+  border-color: #fde68a;
+  box-shadow:
+    0 0 12px rgba(255, 251, 235, 0.98),
+    0 0 26px rgba(253, 224, 71, 0.85),
+    0 0 44px rgba(254, 240, 138, 0.45);
+}
+
+.scenery.is-night-sign .station-lamp-beam,
+.is-night-sign .station-lamp-beam {
+  opacity: calc(var(--sign-glow, 1) * 0.92);
+}
+/* ホテルのチェックアウト時刻入力ボックス */
+.hotel-time-picker-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+  margin-top: 6px;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+.hotel-time-picker-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #1e3a5f;
+}
+
+.hotel-time-picker-label input[type="time"] {
+  font-size: 1.15rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+.hotel-checkout-preview {
+  width: 100%;
+  padding: 8px 10px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.hotel-checkout-preview strong {
+  color: #0f172a;
 }

@@ -47,7 +47,7 @@ export class UI {
   }
   bindTimeScale(callback) {
     const minScale = 0.25;
-    const maxScale = 100;
+    const maxScale = 600;
     const maxPosition = Number(this.scaleRange?.max) || 1000;
     const scaleAt = (position) => minScale * (maxScale / minScale) ** (position / maxPosition);
     const positionAt = (scale) => maxPosition * Math.log(scale / minScale) / Math.log(maxScale / minScale);
