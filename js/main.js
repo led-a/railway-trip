@@ -1232,7 +1232,7 @@ async function init() {
   const MAP_VIEW_WIDTH = 900;
   const MAP_VIEW_HEIGHT = 380;
   const MAP_MIN_ZOOM = 0.75;
-  const MAP_MAX_ZOOM = 3.5;
+  const MAP_MAX_ZOOM = 10;
   const mapPointers = new Map();
   let mapGesture = null;
 
