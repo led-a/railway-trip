@@ -3289,3 +3289,256 @@ span.stops-preview {
     font-size: .68rem;
   }
 }
+
+
+/* 長い駅名標・旅の地図・ローカル音声 */
+.station-signboard {
+  box-sizing: border-box;
+  max-width: min(92%, 460px);
+}
+.sign-top {
+  min-width: 0;
+  overflow: hidden;
+}
+.sign-main-name,
+.sign-hiragana,
+.sign-main-romaji {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.sign-main-name {
+  width: 100%;
+  letter-spacing: .06em;
+  line-height: 1.12;
+}
+.sign-hiragana {
+  width: 100%;
+  line-height: 1.12;
+}
+.sign-romaji-center {
+  max-width: 86%;
+}
+.sign-main-romaji {
+  max-width: 100%;
+  letter-spacing: 0 !important;
+}
+.pass-signboard {
+  box-sizing: border-box;
+  max-width: 230px;
+  padding-inline: 7px;
+}
+.pass-sign-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.08;
+  letter-spacing: .025em;
+}
+.pass-sign-hiragana,
+.pass-sign-romaji {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+/* スタンプを余白のある記念印に。文字列はSVG側で幅に合わせて縮小 */
+.station-stamp-card {
+  min-width: 0;
+  justify-content: center;
+  padding: 9px;
+  border-radius: 10px;
+  background: #fffaf1 !important;
+  border-color: #d8cbb4 !important;
+  box-shadow: 0 3px 10px rgba(79, 63, 42, .08);
+}
+.station-stamp-card svg {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  height: auto;
+  overflow: visible;
+}
+.stamp-stamped-date {
+  width: 100%;
+  text-align: center;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* 風景写真はイラスト付きポストカードとして統一 */
+.photo-book-card {
+  min-width: 0;
+  padding: 9px;
+  border-radius: 10px;
+  background: #fffaf1 !important;
+  border-color: #d8cbb4 !important;
+  box-shadow: 0 3px 10px rgba(79, 63, 42, .07);
+}
+.photo-book-card svg,
+.outside-result-area > svg {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  margin-inline: auto;
+}
+.photo-book-card.is-zoomed svg {
+  max-width: 560px;
+}
+.photo-book-meta {
+  width: 100%;
+  text-align: center;
+  color: var(--text-sub) !important;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* ローカル生成の効果音切り替え */
+.sound-toggle {
+  min-height: 36px;
+  padding: 7px 10px;
+  color: var(--text-main);
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  font-size: .8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.sound-toggle.is-muted {
+  color: var(--text-sub);
+  background: #e4ddcf;
+}
+
+/* 駅位置データだけで描く概略路線マップ */
+.journey-map-panel {
+  margin: 0 0 12px;
+  padding: 11px 12px;
+  color: var(--text-main);
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+}
+.journey-map-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.journey-map-heading > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.journey-map-heading strong {
+  color: var(--text-main);
+  font-size: .9rem;
+}
+.journey-map-heading span {
+  color: var(--text-sub);
+  font-size: .72rem;
+}
+.journey-map-toggle {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 7px 12px;
+  color: #fffaf1;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  font-size: .8rem;
+  font-weight: 800;
+}
+.journey-map-toggle:hover {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+}
+.journey-map-content {
+  margin-top: 10px;
+}
+.journey-map-content.hidden {
+  display: none !important;
+}
+.journey-map-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+.journey-map-meta strong {
+  color: var(--text-main);
+  font-size: .86rem;
+}
+.journey-map-meta span {
+  color: var(--text-sub);
+  font-size: .76rem;
+}
+.journey-map-view {
+  width: 100%;
+  min-height: 180px;
+  overflow: hidden;
+  border: 1px solid #d2c5af;
+  border-radius: 9px;
+  background: #f1eadc;
+}
+.journey-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 180px;
+}
+.journey-map-empty {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  text-align: center;
+  color: var(--text-sub);
+  font-size: .84rem;
+}
+.journey-map-note {
+  margin-top: 6px;
+  color: var(--text-sub);
+  font-size: .7rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .station-signboard {
+    width: 94%;
+    max-width: 460px;
+    padding: 6px 0 6px;
+  }
+  .sign-top {
+    padding-inline: 8px;
+  }
+  .sign-main-name {
+    letter-spacing: .025em;
+  }
+  .pass-signboard {
+    max-width: 230px;
+  }
+  .journey-map-panel {
+    padding: 9px;
+  }
+  .journey-map-view,
+  .journey-map-empty {
+    min-height: 150px;
+  }
+  .journey-map-svg {
+    min-height: 150px;
+  }
+  .sound-toggle {
+    width: auto;
+    min-width: 82px;
+  }
+}
