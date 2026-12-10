@@ -1428,7 +1428,7 @@ async function init() {
         : "再発見";
     }
     if (journeyEventEl) {
-      journeyEventEl.classList.remove("hidden", "is-rare");
+      journeyEventEl.classList.remove("hidden", "is-rare", "is-achievement");
       journeyEventEl.classList.toggle("is-rare", Boolean(event.rare));
     }
     const kicker = journeyEventEl?.querySelector(".journey-event-kicker");
