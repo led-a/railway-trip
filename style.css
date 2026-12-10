@@ -3522,3 +3522,188 @@ span.stops-preview {
   margin-left: auto !important;
   margin-right: auto !important;
 }
+
+
+/* 駅スタンプの図柄・文字をカードとSVGの両方で中央に固定 */
+.station-stamp-card {
+  box-sizing: border-box;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100%;
+  text-align: center !important;
+}
+.station-stamp-card > svg {
+  display: block;
+  flex: 0 0 auto;
+  width: 180px !important;
+  max-width: 100% !important;
+  height: auto;
+  margin: 0 auto !important;
+}
+.outside-result-area > .station-stamp-card {
+  margin-inline: auto;
+}
+.stamp-stamped-date {
+  display: block;
+  width: 100%;
+  text-align: center !important;
+}
+
+/* 地図を現在地中心にズーム */
+.journey-map-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.journey-map-controls button {
+  min-width: 36px;
+  min-height: 34px;
+  padding: 4px 10px;
+  color: var(--text-main);
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.journey-map-controls button.map-zoom-reset {
+  font-size: .74rem;
+}
+.journey-map-controls button:disabled {
+  opacity: .38;
+  cursor: default;
+}
+.journey-map-controls output {
+  min-width: 46px;
+  color: var(--text-sub);
+  font-size: .76rem;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.journey-map-view {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.journey-map-svg {
+  overflow: hidden;
+}
+
+/* 実績コレクション */
+.achievement-book-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 9px;
+}
+.achievement-book-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+}
+.achievement-book-icon {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  background: #f1e7d4;
+  border-radius: 50%;
+  font-size: 1.05rem;
+}
+.achievement-book-card strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text-main);
+  font-size: .88rem;
+}
+.achievement-book-card p,
+.achievement-book-card small,
+.achievement-book-empty {
+  color: var(--text-sub);
+  font-size: .76rem;
+  line-height: 1.5;
+}
+.achievement-book-card small {
+  display: block;
+  margin-top: 5px;
+}
+.achievement-book-empty {
+  grid-column: 1 / -1;
+  padding: 10px;
+}
+
+/* 実績解除イベント */
+.journey-event.is-achievement {
+  background: #f4efdf;
+  border-left-color: #b18a43;
+  border-color: #d9c89f;
+}
+.journey-event.is-achievement .journey-event-kicker,
+.journey-event.is-achievement .journey-event-reward {
+  color: #76551e;
+  background: #eee2c4;
+  border-color: #d9c89f;
+}
+
+/* 車両デザイン刷新。形式ごとに前面・帯・窓配置を変えた専用イラスト */
+.station-train {
+  width: min(96%, 790px);
+  height: 122px;
+  bottom: 23px;
+  max-width: none;
+  filter: drop-shadow(0 5px 6px rgba(12, 20, 27, .23));
+}
+.train-illustration {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.train-svg-door-left,
+.train-svg-door-right {
+  transition: transform .34s ease;
+  transform-box: fill-box;
+}
+.train-svg-door-left {
+  transform: translateX(calc(var(--door-open, 0) * -10px));
+}
+.train-svg-door-right {
+  transform: translateX(calc(var(--door-open, 0) * 10px));
+}
+.station-train.is-shinkansen {
+  width: min(99%, 850px);
+  height: 126px;
+}
+.station-train.is-sleeper {
+  height: 116px;
+}
+.station-train.is-sightseeing {
+  height: 120px;
+}
+@media (max-width: 640px) {
+  .station-train {
+    width: 100%;
+    height: 92px;
+    bottom: 22px;
+  }
+  .station-train.is-shinkansen {
+    width: 100%;
+    height: 96px;
+  }
+  .journey-map-controls {
+    justify-content: center;
+  }
+  .achievement-book-list {
+    grid-template-columns: 1fr;
+  }
+}
