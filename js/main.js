@@ -978,6 +978,26 @@ async function init() {
   const journeyMapPositionLabel = document.getElementById("journey-map-position");
   let journeyMapOpen = false;
   let lastJourneyMapKey = "";
+  let prefectureBoundaryData = null;
+  let prefectureBoundaryPromise = null;
+
+  function loadPrefectureBoundaries() {
+    if (prefectureBoundaryData || prefectureBoundaryPromise) return;
+    prefectureBoundaryPromise = fetch("./data/prefecture-boundaries.json")
+      .then((response) => {
+        if (!response.ok) throw new Error("都道府県境界データの読み込みに失敗しました。");
+        return response.json();
+      })
+      .then((data) => {
+        prefectureBoundaryData = data;
+        lastJourneyMapKey = "";
+        if (journeyMapOpen) updateJourneyMap(true);
+      })
+      .catch((error) => {
+        console.warn("都道府県境界データを読み込めませんでした。", error);
+        prefectureBoundaryPromise = null;
+      });
+  }
 
   function normalizeMapStationName(name) {
     return String(name || "").normalize("NFKC")
@@ -997,6 +1017,7 @@ async function init() {
 
   function updateJourneyMap(force = false) {
     if (!journeyMapOpen || !journeyMapView) return;
+    loadPrefectureBoundaries();
 
     let routeName = "";
     let routePoints = [];
@@ -1090,10 +1111,20 @@ async function init() {
       gx: point.lng * longitudeScale,
       gy: point.lat
     }));
-    const minX = Math.min(...projected.map((point) => point.gx));
-    const maxX = Math.max(...projected.map((point) => point.gx));
-    const minY = Math.min(...projected.map((point) => point.gy));
-    const maxY = Math.max(...projected.map((point) => point.gy));
+    const routeMinX = Math.min(...projected.map((point) => point.gx));
+    const routeMaxX = Math.max(...projected.map((point) => point.gx));
+    const routeMinY = Math.min(...projected.map((point) => point.gy));
+    const routeMaxY = Math.max(...projected.map((point) => point.gy));
+    const routeSpanX = Math.max(0.002, routeMaxX - routeMinX);
+    const routeSpanY = Math.max(0.002, routeMaxY - routeMinY);
+
+    // 駅の並びだけでなく周辺の県境も見えるよう、地理的な余白を追加する。
+    const mapPaddingX = Math.max(0.015, routeSpanX * 0.14);
+    const mapPaddingY = Math.max(0.015, routeSpanY * 0.16);
+    const minX = routeMinX - mapPaddingX;
+    const maxX = routeMaxX + mapPaddingX;
+    const minY = routeMinY - mapPaddingY;
+    const maxY = routeMaxY + mapPaddingY;
     const spanX = Math.max(0.002, maxX - minX);
     const spanY = Math.max(0.002, maxY - minY);
     const scale = Math.min((width - padding * 2) / spanX, (height - padding * 2) / spanY);
@@ -1119,11 +1150,32 @@ async function init() {
         index === currentPointIndex || index === nextPointIndex || index % labelEvery === 0;
       if (!important) return "";
       const safeName = escapeSvgText(point.name);
-      const anchor = point.x > width - 110 ? "end" : "start";
-      const labelX = point.x + (anchor === "end" ? -9 : 9);
-      const labelY = Math.max(20, Math.min(height - 10, point.y - 10));
-      return '<text x="' + labelX.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="' + anchor + '" font-size="' + fitSvgTextFontSize(point.name, 11, 72, 8) + '" font-weight="700" fill="#4a4238" stroke="#f8f3e9" stroke-width="3.5" paint-order="stroke">' + safeName + '</text>';
+      const labelX = Math.max(44, Math.min(width - 44, point.x));
+      const labelY = Math.max(22, Math.min(height - 10, point.y - 13));
+      return '<text x="' + labelX.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" font-size="' + fitSvgTextFontSize(point.name, 11, 78, 8) + '" font-weight="700" fill="#4a4238" stroke="#fffaf0" stroke-width="4" paint-order="stroke">' + safeName + '</text>';
     }).join("");
+
+    // 47都道府県の外周線を、駅と同じ投影・縮尺で重ねる。
+    const prefectureBoundaryPaths = (prefectureBoundaryData?.features || []).flatMap((feature) =>
+      (feature.rings || []).map((ring) => {
+        if (!Array.isArray(ring) || ring.length < 4) return "";
+        const points = ring.map(([lng, lat]) => ({
+          gx: Number(lng) * longitudeScale,
+          gy: Number(lat)
+        }));
+        const ringMinX = Math.min(...points.map((point) => point.gx));
+        const ringMaxX = Math.max(...points.map((point) => point.gx));
+        const ringMinY = Math.min(...points.map((point) => point.gy));
+        const ringMaxY = Math.max(...points.map((point) => point.gy));
+        if (ringMaxX < minX || ringMinX > maxX || ringMaxY < minY || ringMinY > maxY) return "";
+        const commands = points.map((point, index) => {
+          const projectedPoint = project(point);
+          return (index === 0 ? "M" : "L") +
+            projectedPoint.x.toFixed(1) + " " + projectedPoint.y.toFixed(1);
+        }).join(" ");
+        return '<path d="' + commands + ' Z" fill="none" stroke="#aa9c86" stroke-width="1.8" opacity=".82" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+      })
+    ).join("");
     const stationDots = mapPoints.map((point, index) => {
       const isCurrent = index === currentPointIndex;
       const isNext = index === nextPointIndex;
@@ -1140,6 +1192,7 @@ async function init() {
         '</defs>' +
         '<rect width="900" height="380" rx="12" fill="#f1eadc"/>' +
         '<rect width="900" height="380" rx="12" fill="url(#journeyMapGrid)"/>' +
+        prefectureBoundaryPaths +
         '<path d="' + path + '" fill="none" stroke="#d5c5a9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<path d="' + path + '" fill="none" stroke="#65856e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
         stationDots +
