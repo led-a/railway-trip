@@ -3181,3 +3181,111 @@ span.stops-preview {
   background: var(--panel-bg) !important;
 }
 .hotel-checkout-preview strong { color: var(--text-main) !important; }
+
+
+/* トンネル内では雨雪を表示しない */
+.scenery.is-in-tunnel .weather-layer {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+.scenery.is-in-tunnel.weather-snow .track-bed {
+  box-shadow: none !important;
+}
+
+/* 車窓の発見イベント */
+.journey-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  margin: 0 0 12px;
+  color: var(--text-main);
+  background: #f7f1e5;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 2px 7px rgba(90, 72, 48, .07);
+  animation: discoveryPopIn .24s ease-out;
+}
+.journey-event.hidden {
+  display: none;
+}
+.journey-event-kicker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  color: var(--accent-dark);
+  background: #e9e3d4;
+  border: 1px solid #d5cbb8;
+  border-radius: 6px;
+  font-size: .72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.journey-event-copy {
+  min-width: 0;
+}
+.journey-event-copy strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-main);
+  font-size: .9rem;
+}
+.journey-event-copy p {
+  color: var(--text-sub);
+  font-size: .78rem;
+  line-height: 1.45;
+}
+.journey-event-reward {
+  padding: 5px 8px;
+  color: #526b48;
+  background: #e7ecdf;
+  border: 1px solid #cbd8be;
+  border-radius: 6px;
+  font-size: .72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.journey-event.is-rare {
+  background: #fbf2df;
+  border-color: #dfc58e;
+  border-left-color: #b98535;
+}
+.journey-event.is-rare .journey-event-kicker {
+  color: #875b22;
+  background: #f3e3bd;
+  border-color: #dfc58e;
+}
+.journey-event.is-rare .journey-event-reward {
+  color: #875b22;
+  background: #f3e3bd;
+  border-color: #dfc58e;
+}
+@keyframes discoveryPopIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 768px) {
+  .journey-event {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 9px 10px;
+    margin-bottom: 10px;
+  }
+  .journey-event-kicker {
+    grid-column: 1 / -1;
+    justify-self: start;
+    font-size: .68rem;
+  }
+  .journey-event-copy strong {
+    font-size: .83rem;
+  }
+  .journey-event-copy p {
+    font-size: .73rem;
+  }
+  .journey-event-reward {
+    font-size: .68rem;
+  }
+}
