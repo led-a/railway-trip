@@ -2306,7 +2306,7 @@ async function init() {
     const stationTrain = sim.getStationTrainVisualState(gameTimeSeconds, selectedLineId, selectedDirId);
     scenery.update(sim.currentSpeed, gameDeltaSeconds, env, stationTrain);
     sound.setTrainRunning(
-      sim.mode === "running",
+      sim.mode === "running" && timeScale > 0,
       sim.currentSpeed,
       Boolean(sceneryEl?.classList.contains("is-in-tunnel"))
     );
