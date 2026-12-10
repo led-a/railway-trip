@@ -389,7 +389,9 @@ function getStationMotif(stationName, sceneryHint = "") {
   return "train";
 }
 
-function createStationStampSvg(stationName, sceneryHint = "") {\n  const special = STATION_SPECIAL_STAMPS[stationName];\n  if (special) return createSpecialStationStampSvg(stationName, special);
+function createStationStampSvg(stationName, sceneryHint = "") {
+  const special = STATION_SPECIAL_STAMPS[stationName];
+  if (special) return createSpecialStationStampSvg(stationName, special);
   const h = hashStationName(stationName);
   const colors = ["#c93a2b", "#1f4e78", "#236b48", "#6b3582", "#8c4a27"];
   const color = colors[h % colors.length];
@@ -399,7 +401,9 @@ function createStationStampSvg(stationName, sceneryHint = "") {\n  const special
   const catchphrases = {
     sea: "潮風と波音の旅情",
     mountain: "緑と清流のふるさと",
-    city: "人と鉄道が行き交う街",\n    town: "商店街と暮らしが息づく街",\n    rural: "田畑と山並みが広がる駅",
+    city: "人と鉄道が行き交う街",
+    town: "商店街と暮らしが息づく街",
+    rural: "田畑と山並みが広がる駅",
     historic: "歴史と文化が息づく駅",
     train: "鉄路がつなぐ思い出の駅"
   };
@@ -593,6 +597,26 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
       <rect x="140" y="40" width="5" height="4" fill="${winLight}"/>
       <rect x="150" y="50" width="5" height="4" fill="${winLight}"/>
     `;
+  } else if (motif === "town") {
+    const wall = isNight ? "#475569" : "#e7d7bd";
+    const wall2 = isNight ? "#334155" : "#cdbda3";
+    const windowColor = isNight || weather !== "sunny" ? "#fde68a" : "#dbeafe";
+    backdropSvg =
+      '<rect x="14" y="76" width="212" height="28" fill="#b7a88f"/>' +
+      '<rect x="20" y="51" width="42" height="47" fill="' + wall + '"/><path d="M17 52 L41 38 L65 52 Z" fill="' + wall2 + '"/>' +
+      '<rect x="27" y="61" width="10" height="12" fill="' + windowColor + '"/><rect x="44" y="61" width="10" height="12" fill="' + windowColor + '"/>' +
+      '<rect x="76" y="39" width="48" height="59" fill="' + wall2 + '"/><path d="M72 40 L100 25 L128 40 Z" fill="' + wall + '"/>' +
+      '<rect x="84" y="50" width="11" height="12" fill="' + windowColor + '"/><rect x="104" y="50" width="11" height="12" fill="' + windowColor + '"/>' +
+      '<rect x="142" y="58" width="36" height="40" fill="' + wall + '"/><path d="M138 59 L160 46 L182 59 Z" fill="' + wall2 + '"/>' +
+      '<rect x="150" y="68" width="8" height="10" fill="' + windowColor + '"/><rect x="164" y="68" width="8" height="10" fill="' + windowColor + '"/>';
+  } else if (motif === "rural") {
+    const field = weather === "snow" ? "#dbe4e6" : isNight ? "#36543e" : "#78965b";
+    const farField = weather === "snow" ? "#e8eeee" : isNight ? "#263f35" : "#9bb47a";
+    backdropSvg =
+      '<path d="M14 78 Q55 48 93 75 T170 68 T226 78 V104 H14 Z" fill="' + farField + '"/>' +
+      '<rect x="14" y="78" width="212" height="26" fill="' + field + '"/>' +
+      '<path d="M18 86 Q62 78 108 88 T222 86 M18 95 Q62 87 108 97 T222 95" stroke="' + (weather === "snow" ? "#f8fafc" : "#c5d39a") + '" stroke-width="1.8" fill="none"/>' +
+      '<path d="M150 78 V57 H179 V78 M146 57 L164 45 L183 57" stroke="' + (isNight ? "#263238" : "#7b6347") + '" stroke-width="2" fill="' + (isNight ? "#334155" : "#d7c5a8") + '"/>';
   } else if (motif === "historic") {
     backdropSvg = `
       <polygon points="14,96 90,54 176,96" fill="${weather === "snow" ? "#e2e8f0" : isNight ? "#1e293b" : "#4d7c0f"}"/>
