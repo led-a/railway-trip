@@ -3912,3 +3912,84 @@ span.stops-preview {
     transform: none;
   }
 }
+
+
+/* 架線柱の支持金具を独立パーツで明瞭に描画 */
+#scenery .pole {
+  z-index: 6;
+  isolation: isolate;
+}
+#scenery .pole::before,
+#scenery .pole::after {
+  display: none;
+}
+#scenery .pole-crossarm,
+#scenery .pole-lower-arm,
+#scenery .pole-stay,
+#scenery .pole-insulator,
+#scenery .pole-wire-seat {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+#scenery .pole-crossarm {
+  top: 9px;
+  left: -31px;
+  width: 42px;
+  height: 4px;
+  border: 1px solid #4e514f;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, #d0ccc0 0%, #8b887f 48%, #555750 100%);
+  box-shadow: 0 1px 1px rgba(0,0,0,.35);
+  transform: rotate(-7deg);
+  transform-origin: right center;
+  z-index: 3;
+}
+#scenery .pole-lower-arm {
+  top: 25px;
+  left: -27px;
+  width: 37px;
+  height: 3px;
+  border: 1px solid #4e514f;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, #c8c5ba, #666960);
+  transform: rotate(-4deg);
+  transform-origin: right center;
+  z-index: 3;
+}
+#scenery .pole-stay {
+  top: 11px;
+  left: -24px;
+  width: 29px;
+  height: 2px;
+  background: #555951;
+  box-shadow: 0 1px 0 rgba(225,223,210,.65);
+  transform: rotate(29deg);
+  transform-origin: right center;
+  z-index: 4;
+}
+#scenery .pole-insulator {
+  top: 3px;
+  left: -31px;
+  width: 6px;
+  height: 11px;
+  border: 1px solid #4c5555;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #e4e1d5 0 2px,
+    #777e7a 2px 3px
+  );
+  box-shadow: 0 1px 2px rgba(0,0,0,.32);
+  z-index: 5;
+}
+#scenery .pole-wire-seat {
+  top: 12px;
+  left: -34px;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, #d8d5c9, #686b65);
+  box-shadow: 0 1px 1px rgba(0,0,0,.35);
+  z-index: 5;
+}
