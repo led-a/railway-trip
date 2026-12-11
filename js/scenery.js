@@ -100,77 +100,136 @@ function escapeTrainSvgText(value) {
 
 function createStationTrainArtwork(vehicleType, lineColor, trainType, destination) {
   const designs = {
-    commuter: { body: "#e0e7e9", roof: "#8d9da4", lower: "#aeb9bf", glass: "#24475b", stripe: lineColor, stripe2: "#f6f5ed", nose: "square", window: "normal", doors: true },
-    regional: { body: "#f1eadb", roof: "#b5aa96", lower: "#d5c9b5", glass: "#315267", stripe: lineColor, stripe2: "#f7f2e6", nose: "square", window: "normal", doors: true },
-    limited_express: { body: "#f4f2e9", roof: "#aeb8bc", lower: "#d4d8d7", glass: "#193e52", stripe: lineColor, stripe2: "#c5a15f", nose: "express", window: "wide", doors: false },
-    shinkansen: { body: "#f7f8f5", roof: "#aab6bd", lower: "#dfe4e6", glass: "#1d4058", stripe: "#2879a7", stripe2: "#78b9d0", nose: "shinkansen", window: "small", doors: false },
-    sightseeing: { body: "#e5e5d6", roof: "#52685a", lower: "#29483d", glass: "#182f35", stripe: "#315f48", stripe2: "#d7b56f", nose: "express", window: "panorama", doors: false },
-    sleeper: { body: "#253a55", roof: "#182b41", lower: "#17283b", glass: "#f3dca4", stripe: "#c9a35b", stripe2: "#f0d99e", nose: "square", window: "small", doors: false }
+    commuter: {
+      body: "#e0e7e9", roof: "#8d9da4", lower: "#aeb9bf", glass: "#24475b",
+      stripe: lineColor, stripe2: "#f6f5ed", nose: "square",
+      windowXs: [68, 205, 395, 585], windowWidth: 52, windowHeight: 30, windowY: 40, windowRadius: 5,
+      doors: [132, 322, 512]
+    },
+    regional: {
+      body: "#f1eadb", roof: "#a99f8e", lower: "#d5c9b5", glass: "#315267",
+      stripe: lineColor, stripe2: "#f7f2e6", nose: "square",
+      windowXs: [82, 250, 420, 590], windowWidth: 58, windowHeight: 31, windowY: 39, windowRadius: 5,
+      doors: [155, 520]
+    },
+    limited_express: {
+      body: "#f4f2e9", roof: "#aeb8bc", lower: "#d4d8d7", glass: "#193e52",
+      stripe: lineColor, stripe2: "#c5a15f", nose: "express",
+      windowXs: [72, 220, 370, 610], windowWidth: 66, windowHeight: 34, windowY: 39, windowRadius: 7,
+      doors: [140, 548]
+    },
+    shinkansen: {
+      body: "#f7f8f5", roof: "#aab6bd", lower: "#dfe4e6", glass: "#173b55",
+      stripe: "#2879a7", stripe2: "#78b9d0", nose: "shinkansen",
+      windowXs: [188, 276, 364, 452], windowWidth: 52, windowHeight: 25, windowY: 44, windowRadius: 5,
+      doors: [116, 548]
+    },
+    sightseeing: {
+      body: "#e5e5d6", roof: "#52685a", lower: "#29483d", glass: "#182f35",
+      stripe: "#315f48", stripe2: "#d7b56f", nose: "express",
+      windowXs: [74, 230, 386, 520], windowWidth: 78, windowHeight: 43, windowY: 37, windowRadius: 10,
+      doors: [145, 548]
+    },
+    sleeper: {
+      body: "#253a55", roof: "#182b41", lower: "#17283b", glass: "#f3dca4",
+      stripe: "#c9a35b", stripe2: "#f0d99e", nose: "square",
+      windowXs: [76, 210, 344, 478, 590], windowWidth: 48, windowHeight: 25, windowY: 43, windowRadius: 4,
+      doors: [145, 548]
+    }
   };
+
   const design = designs[vehicleType] || designs.regional;
   const safeType = escapeTrainSvgText(trainType || "普通");
   const safeDestination = escapeTrainSvgText(destination || "行先");
   const id = "station-train-" + vehicleType.replace(/[^a-z0-9_-]/gi, "");
+
+  // 新幹線は先端一点に収束させず、長い曲線で絞って先端にも丸みを持たせる。
   const bodyPath = design.nose === "shinkansen"
-    ? "M24 43 Q24 25 60 25 H574 Q638 25 674 43 L748 75 L674 107 Q638 125 574 125 H60 Q24 125 24 107 Z"
+    ? "M24 45 Q24 26 57 26 H492 C590 26 666 34 711 50 C737 59 750 67 750 75 C750 83 737 91 711 100 C666 116 590 124 492 124 H57 Q24 124 24 105 Z"
     : design.nose === "express"
-      ? "M24 35 Q24 23 46 23 H671 Q701 23 718 48 V102 Q701 127 671 127 H46 Q24 127 24 108 Z"
-      : "M24 32 Q24 22 44 22 H692 Q714 22 714 43 V107 Q714 128 692 128 H44 Q24 128 24 108 Z";
+      ? "M24 40 Q24 25 50 25 H654 C695 25 722 39 738 62 Q746 75 738 88 C722 111 695 125 654 125 H50 Q24 125 24 110 Z"
+      : "M24 34 Q24 23 45 23 H690 Q714 23 714 45 V105 Q714 127 690 127 H45 Q24 127 24 106 Z";
 
-  const windowXs = design.window === "panorama"
-    ? [76, 190, 304, 418, 532]
-    : design.window === "wide"
-      ? [72, 174, 276, 378, 480, 570]
-      : design.window === "small"
-        ? [72, 150, 228, 306, 384, 462, 540]
-        : [72, 172, 272, 372, 472, 560];
-  const windowMarkup = windowXs.map((x) => {
-    const w = design.window === "panorama" ? 76 : design.window === "wide" ? 62 : design.window === "small" ? 42 : 50;
-    const y = design.window === "small" ? 43 : 39;
-    const h = design.window === "panorama" ? 42 : design.window === "small" ? 22 : 30;
-    const rx = design.window === "panorama" ? 10 : design.window === "small" ? 5 : 4;
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
-      '<path d="M' + (x + 5) + ' ' + (y + 4) + ' H' + (x + w - 5) + '" stroke="#ffffff" stroke-opacity=".38" stroke-width="1.4"/>';
-  }).join("");
-
-  const doorMarkup = (design.doors ? [132, 320, 494] : []).map((x) =>
+  const windowMarkup = design.windowXs.map((x) =>
     '<g>' +
-      '<rect x="' + x + '" y="35" width="31" height="71" rx="2" fill="#34434a" stroke="' + design.roof + '" stroke-width="2"/>' +
-      '<rect x="' + (x + 3) + '" y="39" width="25" height="62" fill="#e9e7dd"/>' +
-      '<rect class="train-svg-door-left" x="' + (x + 3) + '" y="39" width="11" height="62" fill="' + design.body + '" stroke="' + design.roof + '" stroke-width=".8"/>' +
-      '<rect class="train-svg-door-right" x="' + (x + 17) + '" y="39" width="11" height="62" fill="' + design.body + '" stroke="' + design.roof + '" stroke-width=".8"/>' +
+      '<rect x="' + x + '" y="' + design.windowY + '" width="' + design.windowWidth + '" height="' + design.windowHeight + '" rx="' + design.windowRadius + '" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
+      '<path d="M' + (x + 5) + ' ' + (design.windowY + 4) + ' H' + (x + design.windowWidth - 7) + '" stroke="#ffffff" stroke-opacity=".42" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<path d="M' + (x + 5) + ' ' + (design.windowY + design.windowHeight - 4) + ' H' + (x + design.windowWidth - 7) + '" stroke="#0d2535" stroke-opacity=".22" stroke-width="1"/>' +
+    '</g>'
+  ).join("");
+
+  // 全形式に乗降ドアを描画。外枠下端をホーム高さ合わせの基準にする。
+  const doorMarkup = design.doors.map((x) =>
+    '<g class="train-svg-door">' +
+      '<rect class="train-platform-alignment-edge" x="' + x + '" y="39" width="34" height="70" rx="2.5" fill="#354651" stroke="' + design.roof + '" stroke-width="1.8"/>' +
+      '<rect x="' + (x + 2.5) + '" y="42" width="29" height="64" rx="1" fill="#e9edf0"/>' +
+      '<rect class="train-svg-door-left" x="' + (x + 3.5) + '" y="43" width="12.5" height="62" fill="url(#' + id + '-body)" stroke="' + design.roof + '" stroke-width=".8"/>' +
+      '<rect class="train-svg-door-right" x="' + (x + 18) + '" y="43" width="12.5" height="62" fill="url(#' + id + '-body)" stroke="' + design.roof + '" stroke-width=".8"/>' +
+      '<path d="M' + (x + 17) + ' 43 V105" stroke="#65727b" stroke-width="1"/>' +
+      '<path d="M' + (x + 4) + ' 100 H' + (x + 15) + ' M' + (x + 19) + ' 100 H' + (x + 30) + '" stroke="' + design.stripe + '" stroke-width="2" opacity=".8"/>' +
     '</g>'
   ).join("");
 
   const stripe = design.nose === "shinkansen"
-    ? '<path d="M32 75 H626 Q660 75 702 75" fill="none" stroke="' + design.stripe + '" stroke-width="10"/><path d="M32 88 H622" fill="none" stroke="' + design.stripe2 + '" stroke-width="3"/>'
-    : '<rect x="28" y="84" width="650" height="9" fill="' + design.stripe + '"/><rect x="28" y="80" width="650" height="2.5" fill="' + design.stripe2 + '"/>';
+    ? '<path d="M28 88 H490 C568 88 632 83 685 76" fill="none" stroke="' + design.stripe + '" stroke-width="10"/>' +
+      '<path d="M28 97 H484 C563 97 628 88 680 80" fill="none" stroke="' + design.stripe2 + '" stroke-width="3.5"/>' +
+      '<path d="M28 105 H480" fill="none" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.5"/>'
+    : '<path d="M28 84 H685" fill="none" stroke="' + design.stripe + '" stroke-width="9"/>' +
+      '<path d="M28 79 H680" fill="none" stroke="' + design.stripe2 + '" stroke-width="2.5"/>';
+
   const cab = design.nose === "shinkansen"
-    ? '<path d="M644 39 Q690 43 735 74 Q694 75 651 71 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/><path d="M672 82 Q705 84 728 78" fill="none" stroke="' + design.stripe + '" stroke-width="4"/>'
-    : '<path d="M656 39 H691 Q702 39 704 51 V74 H656 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/><path d="M663 44 H690 Q696 44 698 51 V68 H663 Z" fill="#b8d1dc" fill-opacity=".24"/>';
-  const wheels = [92, 248, 408, 560, 678].map((x) =>
-    '<g><rect x="' + (x - 22) + '" y="119" width="44" height="9" rx="3" fill="#303941"/><circle cx="' + (x - 11) + '" cy="132" r="8" fill="#222a30" stroke="#7c8588" stroke-width="2"/><circle cx="' + (x + 11) + '" cy="132" r="8" fill="#222a30" stroke="#7c8588" stroke-width="2"/></g>'
+    ? '<path d="M645 42 C681 45 714 57 738 72 Q742 75 738 78 C714 93 681 105 645 108 Q660 75 645 42 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
+      '<path d="M666 48 C697 52 720 62 735 74" fill="none" stroke="#ffffff" stroke-opacity=".42" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M668 101 C695 94 718 85 735 77" fill="none" stroke="#0b2435" stroke-opacity=".32" stroke-width="2"/>'
+    : design.nose === "express"
+      ? '<path d="M657 39 H690 Q716 40 731 63 Q738 75 731 87 Q716 110 690 111 H657 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
+        '<path d="M665 45 H690 Q711 47 724 67" fill="none" stroke="#ffffff" stroke-opacity=".38" stroke-width="2"/>'
+      : '<path d="M660 39 H690 Q702 39 704 51 V74 H660 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
+        '<path d="M666 44 H690 Q696 44 698 51 V68 H666 Z" fill="#b8d1dc" fill-opacity=".24"/>';
+
+  const roofDetails = design.nose === "shinkansen"
+    ? '<path d="M64 28 H486 C586 28 662 36 705 51" fill="none" stroke="#ffffff" stroke-opacity=".78" stroke-width="2"/>' +
+      '<path d="M84 31 H475" stroke="#c5cdd2" stroke-width="1" opacity=".8"/>' +
+      '<rect x="245" y="26" width="104" height="5" rx="2.5" fill="' + design.roof + '" opacity=".5"/>' +
+      '<rect x="365" y="26" width="74" height="4" rx="2" fill="' + design.roof + '" opacity=".42"/>'
+    : '<path d="M48 26 H660" stroke="#ffffff" stroke-opacity=".62" stroke-width="2"/>';
+
+  const bogies = [132, 586].map((x) =>
+    '<g>' +
+      '<path d="M' + (x - 26) + ' 116 H' + (x + 47) + ' L' + (x + 42) + ' 128 H' + (x - 21) + ' Z" fill="#343d44" stroke="#69747c" stroke-width="1.5"/>' +
+      '<rect x="' + (x - 17) + '" y="119" width="54" height="5" rx="2" fill="#59636b"/>' +
+      '<circle cx="' + x + '" cy="132" r="8" fill="#20272d" stroke="#78838a" stroke-width="2"/>' +
+      '<circle cx="' + (x + 30) + '" cy="132" r="8" fill="#20272d" stroke="#78838a" stroke-width="2"/>' +
+      '<circle cx="' + x + '" cy="132" r="2.5" fill="#aeb7bc"/>' +
+      '<circle cx="' + (x + 30) + '" cy="132" r="2.5" fill="#aeb7bc"/>' +
+    '</g>'
   ).join("");
+
+  const destinationPanelX = design.nose === "shinkansen" ? 594 : 620;
+  const headlightX = design.nose === "shinkansen" ? 739 : 704;
 
   return '<svg class="train-illustration" viewBox="0 0 760 150" role="img" aria-label="' + safeType + ' ' + safeDestination + '行の車両">' +
     '<defs>' +
-      '<linearGradient id="' + id + '-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + design.body + '"/><stop offset="60%" stop-color="' + design.body + '"/><stop offset="100%" stop-color="' + design.lower + '"/></linearGradient>' +
+      '<linearGradient id="' + id + '-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + design.body + '"/><stop offset="58%" stop-color="' + design.body + '"/><stop offset="100%" stop-color="' + design.lower + '"/></linearGradient>' +
       '<linearGradient id="' + id + '-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + design.glass + '"/><stop offset="100%" stop-color="#101d2a"/></linearGradient>' +
+      '<linearGradient id="' + id + '-skirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#69747c"/><stop offset="100%" stop-color="#303941"/></linearGradient>' +
     '</defs>' +
-    '<ellipse cx="380" cy="139" rx="345" ry="6" fill="#17212a" fill-opacity=".28"/>' +
-    wheels +
+    '<ellipse cx="380" cy="141" rx="340" ry="5" fill="#17212a" fill-opacity=".24"/>' +
     '<path d="' + bodyPath + '" fill="url(#' + id + '-body)" stroke="' + design.roof + '" stroke-width="2.5"/>' +
-    '<path d="M48 26 H660" stroke="#ffffff" stroke-opacity=".62" stroke-width="2"/>' +
+    roofDetails +
+    '<path d="M38 111 H690" stroke="' + design.roof + '" stroke-opacity=".55" stroke-width="1.4"/>' +
+    '<path d="M48 112 H680 V124 H48 Z" fill="url(#' + id + '-skirt)" opacity=".9"/>' +
+    '<path d="M58 115 H690" stroke="#ffffff" stroke-opacity=".35" stroke-width="1"/>' +
     windowMarkup +
     stripe +
     doorMarkup +
     cab +
-    '<rect x="628" y="25" width="35" height="13" rx="2" fill="#101820" stroke="' + design.roof + '" stroke-width="1"/>' +
-    '<text x="645.5" y="34.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="#ffd77e">' + safeDestination + '</text>' +
-    '<circle cx="704" cy="92" r="4.5" fill="#fff5c4" stroke="#b7a77f" stroke-width="1"/>' +
-    '<circle cx="704" cy="106" r="3.5" fill="#c44c45"/>' +
-    '<rect x="32" y="96" width="620" height="5" fill="' + design.lower + '" opacity=".75"/>' +
-    '<text x="55" y="117" font-size="7" font-weight="800" letter-spacing="1.2" fill="' + (vehicleType === "sleeper" ? "#f4d99c" : "#45545d") + '">' + safeType + '</text>' +
+    '<rect x="' + destinationPanelX + '" y="29" width="42" height="15" rx="2" fill="#101820" stroke="' + design.roof + '" stroke-width="1"/>' +
+    '<text x="' + (destinationPanelX + 21) + '" y="39.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="#ffd77e">' + safeDestination + '</text>' +
+    '<circle cx="' + headlightX + '" cy="91" r="5" fill="#fff5c4" stroke="#b7a77f" stroke-width="1"/>' +
+    '<circle cx="' + (headlightX - 7) + '" cy="105" r="3.5" fill="#c44c45"/>' +
+    bogies +
+    '<text x="55" y="119" font-size="7" font-weight="800" letter-spacing="1.2" fill="' + (vehicleType === "sleeper" ? "#f4d99c" : "#45545d") + '">' + safeType + '</text>' +
   '</svg>';
 }
 
@@ -901,16 +960,18 @@ export class Scenery {
     if (this.stationTrainLayer.classList.contains("hidden")) return;
 
     const sceneryRect = this.root.getBoundingClientRect();
-    if (sceneryRect.height <= 0) return;
+    const platformRect = this.stationPlatform.getBoundingClientRect();
+    if (sceneryRect.height <= 0 || platformRect.height <= 0) return;
 
-    const doorEl = this.stationTrain.querySelector(".train-door");
+    // SVG化後の実際のドア下端を使う。旧HTML用の .train-door は現在の車両には存在しない。
+    const doorEl = this.stationTrain.querySelector(".train-platform-alignment-edge");
     if (!doorEl) return;
 
     const doorRect = doorEl.getBoundingClientRect();
     if (doorRect.height <= 0) return;
 
-    // 画面一番下（sceneryRect.bottom）から列車ドア下端（doorRect.bottom）までの高さをホーム床面にする
-    const targetDeckHeight = Math.max(20, Math.round(sceneryRect.bottom - doorRect.bottom));
+    // ホーム床面の上端をドアの下端に一致させる。
+    const targetDeckHeight = Math.max(1, Math.round(platformRect.bottom - doorRect.bottom));
     if (this.lastPlatformDeckHeight !== targetDeckHeight) {
       this.lastPlatformDeckHeight = targetDeckHeight;
       this.root.style.setProperty("--platform-deck-height", `${targetDeckHeight}px`);
