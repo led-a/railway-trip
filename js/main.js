@@ -876,10 +876,9 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
         '<rect x="14" y="12" width="212" height="100" fill="url(#' + gradId + ')"/>' +
         sunMoonSvg +
         backdropSvg +
+        '<rect x="14" y="92" width="212" height="20" fill="' + groundColor + '"/>' +
         sceneDetailsSvg +
         photoScene.svg +
-        '<rect x="14" y="92" width="212" height="20" fill="' + groundColor + '"/> +
-
         '<line x1="14" y1="95" x2="226" y2="95" stroke="#facc15" stroke-width="1.5" stroke-dasharray="4 3"/>' +
         '<polygon points="18,76 48,64 78,76" fill="' + (weather === "snow" ? "#e2e8f0" : "#1e3a5f") + '"/>' +
         '<rect x="22" y="76" width="52" height="22" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>' +
