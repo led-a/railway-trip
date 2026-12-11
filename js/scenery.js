@@ -747,6 +747,15 @@ export class Scenery {
       const x = i * POLE_SPAN_WIDTH;
       const poleEl = document.createElement("div");
       poleEl.className = "pole";
+      // 架線を保持する腕金・碍子・斜材を独立パーツとして描画する。
+      // 疑似要素だけに頼らず、車両や高架レイヤーの変更でも部材が消えないようにする。
+      poleEl.innerHTML = `
+        <span class="pole-crossarm" aria-hidden="true"></span>
+        <span class="pole-lower-arm" aria-hidden="true"></span>
+        <span class="pole-stay" aria-hidden="true"></span>
+        <span class="pole-insulator" aria-hidden="true"></span>
+        <span class="pole-wire-seat" aria-hidden="true"></span>
+      `;
       poleEl.style.transform = `translate3d(${x}px, 0, 0px)`;
       this.polesLayer.appendChild(poleEl);
       this.poles.push({ el: poleEl, x });
