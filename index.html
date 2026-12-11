@@ -178,8 +178,9 @@
           <div class="value" id="schedule-display">-</div>
         </div>
         <div class="info-item">
-          <div class="label">次駅まで残り</div>
+          <div class="label" id="distance-label">次駅まで残り</div>
           <div class="value" id="distance-display">0.0 km</div>
+          <small class="value-sub" id="distance-subdisplay"></small>
         </div>
         <div class="info-item">
           <div class="label">速度 / 制限</div>
@@ -206,7 +207,7 @@
             <button type="button" id="btn-map-zoom-reset" class="map-zoom-reset" disabled>全体表示</button>
           </div>
           <div id="journey-map-view" class="journey-map-view" role="img" aria-label="列車の現在位置を示す概略路線図"></div>
-          <p class="journey-map-note">駅の位置を結んだ概略図に、都道府県境を重ねています。位置データ：国土数値情報「鉄道データ」（2024）。都道府県境：国土交通省「行政区域データ 2025年版」を加工。駅間は概略線です。</p>
+          <p class="journey-map-note">停車駅は緑、通過駅は茶色、現在地は赤で表示。位置データ：国土数値情報「鉄道データ」（2024）。都道府県境：国土交通省「行政区域データ 2025年版」を加工。駅間は概略線です。</p>
         </div>
       </section>
       <div id="journey-event" class="journey-event hidden" aria-live="polite">
