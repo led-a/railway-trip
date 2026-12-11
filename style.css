@@ -3993,3 +3993,278 @@ span.stops-preview {
   box-shadow: 0 1px 1px rgba(0,0,0,.35);
   z-index: 5;
 }
+
+
+/* 始発・終着駅では隣駅のない側の空欄を詰め、ラインカラーだけを看板中央に固定 */
+.station-signboard.no-left-neighbor .sign-band-row,
+.station-signboard.no-right-neighbor .sign-band-row {
+  position: relative;
+}
+.station-signboard.no-left-neighbor .sign-side-left,
+.station-signboard.no-right-neighbor .sign-side-right {
+  display: none !important;
+}
+.station-signboard.no-left-neighbor .sign-line-square {
+  position: absolute !important;
+  left: calc(50% + 1.174cqw) !important;
+  transform: translateX(-50%);
+  z-index: 4;
+  margin: 0;
+}
+.station-signboard.no-right-neighbor .sign-line-square {
+  position: absolute !important;
+  left: calc(50% - 1.174cqw) !important;
+  transform: translateX(-50%);
+  z-index: 4;
+  margin: 0;
+}
+.station-signboard.no-left-neighbor .sign-romaji-left,
+.station-signboard.no-right-neighbor .sign-romaji-right {
+  display: none !important;
+}
+.station-signboard.no-left-neighbor .sign-romaji-row {
+  padding-left: 0;
+}
+.station-signboard.no-right-neighbor .sign-romaji-row {
+  padding-right: 0;
+}
+#station-signboard .sign-top,
+#station-signboard .sign-main-name,
+#station-signboard .sign-hiragana,
+#station-signboard .sign-main-romaji,
+#station-signboard .sign-romaji-center {
+  text-align: center !important;
+}
+
+.value-sub {
+  display: block;
+  min-height: 1em;
+  margin-top: 2px;
+  color: var(--text-sub);
+  font-size: .68rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* スマートフォンはカードの入れ子を減らし、情報を一目で追える面構成にする */
+@media (max-width: 768px) {
+  .container {
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  header {
+    gap: 6px;
+    padding-bottom: 8px;
+    margin-bottom: 9px;
+  }
+
+  header h1 {
+    font-size: 1.04rem;
+    line-height: 1.3;
+  }
+
+  .data-disclaimer {
+    margin: 0;
+    font-size: .68rem;
+  }
+
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 2px 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .status-bar > span,
+  .status-bar .location-badge,
+  .status-bar .weather-badge {
+    min-height: 24px;
+    padding: 2px 4px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    font-size: .72rem;
+  }
+
+  .time-controls {
+    gap: 5px;
+    padding: 7px;
+    border-radius: 8px;
+  }
+
+  .time-controls button {
+    min-height: 36px;
+    padding: 5px 3px;
+    font-size: .74rem;
+  }
+
+  .time-scale-slider {
+    padding: 0 3px;
+  }
+
+  .journey-panel {
+    gap: 5px 12px;
+    padding: 8px 10px;
+    margin-bottom: 9px;
+    border-radius: 8px;
+  }
+
+  .journey-panel-heading {
+    margin-bottom: 1px;
+  }
+
+  .journey-metric {
+    padding: 3px 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    font-size: .73rem;
+  }
+
+  .journey-metric progress {
+    height: 6px;
+  }
+
+  .journey-metric output {
+    font-size: .78rem;
+  }
+
+  .journey-visits {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 0;
+    border-top: 1px solid rgba(130, 115, 92, .16);
+    font-size: .72rem;
+  }
+
+  .journey-visits strong {
+    font-size: .8rem;
+  }
+
+  .window-frame {
+    height: 190px;
+    margin-bottom: 8px;
+    border-radius: 9px;
+  }
+
+  .info-panel {
+    gap: 0;
+    margin-bottom: 8px;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0;
+  }
+
+  .info-item {
+    padding: 7px 5px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .info-item:nth-child(odd) {
+    border-right: 1px solid var(--border-color);
+  }
+
+  .info-item:nth-child(-n+2) {
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .label {
+    font-size: .67rem;
+    margin-bottom: 2px;
+  }
+
+  .value {
+    font-size: .82rem;
+  }
+
+  .value-sub {
+    font-size: .62rem;
+  }
+
+  .journey-map-panel {
+    margin-top: 8px;
+    padding: 9px 10px;
+    border-radius: 8px;
+  }
+
+  .journey-map-heading strong {
+    font-size: .83rem;
+  }
+
+  .journey-map-heading span,
+  .journey-map-note {
+    font-size: .66rem;
+  }
+
+  .journey-map-controls {
+    gap: 4px;
+  }
+
+  .journey-map-controls button {
+    min-height: 32px;
+    min-width: 34px;
+  }
+
+  .log-box {
+    margin-bottom: 9px;
+    border-left-width: 3px;
+  }
+
+  .choice-panel {
+    margin-bottom: 9px;
+  }
+
+  .station-gate-controls {
+    gap: 5px;
+    margin: 8px 0;
+  }
+
+  .gate-btn {
+    min-height: 38px;
+    padding: 7px 8px;
+    font-size: .76rem;
+  }
+
+  .timetable-board {
+    padding: 10px 9px;
+    margin-top: 8px;
+    border-radius: 8px;
+  }
+
+  .board-header {
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .selector-group {
+    margin-bottom: 7px;
+  }
+
+  .selector-label {
+    padding-top: 7px;
+    font-size: .74rem;
+  }
+
+  .tab-btn {
+    min-height: 34px;
+    padding: 5px 9px;
+    font-size: .74rem;
+  }
+
+  .outside-actions-grid {
+    gap: 5px;
+  }
+
+  .outside-action-btn {
+    min-height: 42px;
+    padding: 8px 10px;
+  }
+}
