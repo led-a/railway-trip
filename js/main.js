@@ -1244,36 +1244,104 @@ async function init() {
       const rawStops = sim.activeTrain.stops || [];
       const fallbackLineId = sim.activeLine?.id || selectedLineId;
       routeName = sim.activeLine?.name || stationCoordinateData?.lines?.[fallbackLineId]?.name || "乗車中の路線";
-      routePoints = rawStops.map((stop, index) => {
+      const currentStop = rawStops[sim.stopIndex];
+      const nextStopIndex = typeof sim.getNextStopIndex === "function"
+        ? sim.getNextStopIndex(sim.activeTrain, sim.stopIndex)
+        : sim.stopIndex + 1;
+      const nextStop = nextStopIndex >= 0 ? rawStops[nextStopIndex] : null;
+
+      // 停車駅だけでなく、各停車駅間にある通過駅も時系列順に路線図へ追加する。
+      rawStops.forEach((stop, index) => {
         const lineId = stop.lineId || fallbackLineId;
         const coordinate = findStationCoordinate(stop.name, lineId);
-        return coordinate ? { name: stop.name, lat: coordinate.lat, lng: coordinate.lng, rawIndex: index } : null;
-      }).filter(Boolean);
+        if (coordinate) {
+          routePoints.push({
+            name: stop.name, lat: coordinate.lat, lng: coordinate.lng,
+            rawIndex: index, kind: "stop",
+            segmentFromIndex: index > 0 ? index - 1 : null,
+            segmentProgress: index > 0 ? 1 : 0
+          });
+        }
 
-      const currentStop = rawStops[sim.stopIndex];
-      const nextStop = typeof sim.getNextStop === "function"
-        ? sim.getNextStop(sim.activeTrain, sim.stopIndex)
-        : rawStops[sim.stopIndex + 1];
+        const followingStop = rawStops[index + 1];
+        if (!followingStop || typeof sim.computePassStationsBetween !== "function") return;
+        const passingStations = sim.computePassStationsBetween(stop, followingStop);
+        passingStations.forEach((passingStation) => {
+          const passingCoordinate = findStationCoordinate(passingStation.name, lineId);
+          if (!passingCoordinate) return;
+          const segmentProgress = Math.max(0, Math.min(1, Number(passingStation.progress) || 0));
+          routePoints.push({
+            name: passingStation.name,
+            lat: passingCoordinate.lat,
+            lng: passingCoordinate.lng,
+            rawIndex: index + segmentProgress,
+            kind: "pass",
+            segmentFromIndex: index,
+            segmentProgress
+          });
+        });
+      });
+
       const currentLineId = currentStop?.lineId || fallbackLineId;
       const nextLineId = nextStop?.lineId || currentLineId;
       const currentCoord = currentStop ? findStationCoordinate(currentStop.name, currentLineId) : null;
       const nextCoord = nextStop ? findStationCoordinate(nextStop.name, nextLineId) : null;
-      currentPointIndex = routePoints.findIndex((point) => point.rawIndex === sim.stopIndex);
-      nextPointIndex = routePoints.findIndex((point) => point.rawIndex === sim.stopIndex + 1);
+      currentPointIndex = routePoints.findIndex((point) =>
+        point.kind === "stop" && point.rawIndex === sim.stopIndex
+      );
+      const progress = sim.mode === "running"
+        ? Math.max(0, Math.min(1, Number(sim.getSegmentProgress?.() || 0)))
+        : 0;
+      const segmentRoutePoints = routePoints
+        .filter((point) => point.segmentFromIndex === sim.stopIndex && Number.isFinite(point.segmentProgress))
+        .sort((a, b) => a.segmentProgress - b.segmentProgress);
+      let nextRoutePoint = segmentRoutePoints.find((point) => point.segmentProgress > progress + 0.00001) || null;
+      if (!nextRoutePoint && nextStop) {
+        nextRoutePoint = routePoints.find((point) =>
+          point.kind === "stop" && point.rawIndex === nextStopIndex
+        ) || null;
+      }
+      nextPointIndex = nextRoutePoint ? routePoints.indexOf(nextRoutePoint) : -1;
 
       if (currentCoord && nextCoord && sim.mode === "running") {
-        const progress = Math.max(0, Math.min(1, Number(sim.getSegmentProgress?.() || 0)));
+        let previousRoutePoint = {
+          lat: currentCoord.lat, lng: currentCoord.lng, segmentProgress: 0
+        };
+        let followingRoutePoint = {
+          lat: nextCoord.lat, lng: nextCoord.lng, segmentProgress: 1
+        };
+        segmentRoutePoints.forEach((point) => {
+          if (point.segmentProgress <= progress + 0.00001) previousRoutePoint = point;
+          else if (followingRoutePoint.segmentProgress === 1 && point.segmentProgress < 1) followingRoutePoint = point;
+        });
+        const localSpan = Math.max(0.00001, followingRoutePoint.segmentProgress - previousRoutePoint.segmentProgress);
+        const localProgress = Math.max(0, Math.min(1,
+          (progress - previousRoutePoint.segmentProgress) / localSpan
+        ));
         currentPosition = {
-          lat: currentCoord.lat + (nextCoord.lat - currentCoord.lat) * progress,
-          lng: currentCoord.lng + (nextCoord.lng - currentCoord.lng) * progress
+          lat: previousRoutePoint.lat + (followingRoutePoint.lat - previousRoutePoint.lat) * localProgress,
+          lng: previousRoutePoint.lng + (followingRoutePoint.lng - previousRoutePoint.lng) * localProgress
         };
         positionText = currentStop.name + "駅 → " + nextStop.name + "駅の間";
       } else if (currentCoord) {
         currentPosition = currentCoord;
         positionText = currentStop.name + "駅";
       }
+
       if (sim.mode === "running" && nextStop) {
-        positionText += "（次駅まで " + Number(sim.remainingDistance || 0).toFixed(1) + " km）";
+        const nextPassingStation = (sim.segmentPassStations || []).find((station) =>
+          !station.triggered && Number(station.progress) > progress + 0.00001
+        );
+        if (nextPassingStation) {
+          const distanceToPassingStation = Math.max(0,
+            (Number(nextPassingStation.progress) - progress) * Number(sim.segmentTotalDistance || 0)
+          );
+          positionText += "（次の通過駅：" + nextPassingStation.name + "まで " +
+            distanceToPassingStation.toFixed(1) + " km ／ 次駅まで " +
+            Number(sim.remainingDistance || 0).toFixed(1) + " km）";
+        } else {
+          positionText += "（次駅まで " + Number(sim.remainingDistance || 0).toFixed(1) + " km）";
+        }
       }
     } else {
       const availableLines = sim.getAvailableLinesAtCurrentStation();
@@ -1402,8 +1470,9 @@ async function init() {
     const stationDots = mapPoints.map((point, index) => {
       const isCurrent = index === currentPointIndex;
       const isNext = index === nextPointIndex;
-      const radius = (isCurrent ? 7 : isNext ? 5.5 : 3.1) * mapUnitScale;
-      const fill = isCurrent ? "#b66c4d" : isNext ? "#a98b55" : "#6c8b73";
+      const isPassing = point.kind === "pass";
+      const radius = (isCurrent ? 7 : isNext ? 5.5 : isPassing ? 2.8 : 3.3) * mapUnitScale;
+      const fill = isCurrent ? "#b66c4d" : isNext ? "#a98b55" : isPassing ? "#b48752" : "#6c8b73";
       return '<circle cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="' + radius.toFixed(2) + '" fill="' + fill + '" stroke="#fffaf0" stroke-width="' + (2 * mapUnitScale).toFixed(2) + '"/>';
     }).join("");
 
