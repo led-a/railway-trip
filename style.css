@@ -4278,3 +4278,67 @@ span.stops-preview {
     padding: 8px 10px;
   }
 }
+
+
+/* スマホ駅名標: 始発・終着側の余白と中央配置を最終調整 */
+@media (max-width: 768px) {
+  /* 隣駅がない側だけ帯の外側余白をなくす */
+  #station-signboard.no-left-neighbor .sign-band-row {
+    margin-left: 0 !important;
+  }
+  #station-signboard.no-right-neighbor .sign-band-row {
+    margin-right: 0 !important;
+  }
+
+  /* ラインカラーは余白を詰めた後も帯全体の中央に固定 */
+  #station-signboard.no-left-neighbor .sign-line-square,
+  #station-signboard.no-right-neighbor .sign-line-square {
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+  }
+
+  /* 駅名・かなは看板幅いっぱいの中央揃えにする */
+  #station-signboard .sign-top {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center !important;
+  }
+  #station-signboard .sign-main-name,
+  #station-signboard .sign-hiragana {
+    display: block;
+    align-self: stretch;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    text-align: center !important;
+    box-sizing: border-box;
+  }
+
+  /* ローマ字も固定幅の影響を受けず、看板の中央に配置 */
+  #station-signboard .sign-romaji-row {
+    position: relative;
+  }
+  #station-signboard .sign-romaji-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    left: 50% !important;
+    right: auto !important;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--arrow-width)) !important;
+    padding: 0;
+    text-align: center !important;
+  }
+  #station-signboard .sign-main-romaji {
+    display: block;
+    width: max-content;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    text-align: center !important;
+  }
+}
