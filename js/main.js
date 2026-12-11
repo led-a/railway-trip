@@ -336,8 +336,189 @@ const STATION_SPECIAL_STAMPS = Object.freeze({
   "新青森":"祭りの灯|北国の夜を彩るあかり|lantern|city|#a34b37",
   "奥津軽いまべつ":"津軽の海峡|海峡を越える旅のしるし|bridge|rural|#477184",
   "木古内":"海峡の駅|海と山に囲まれた道のり|sea|sea|#34748a",
-  "新函館北斗":"北斗の旅印|北の大地へ続く線路|train|town|#3e647d"
+  "新函館北斗":"北斗の旅印|北の大地へ続く線路|train|town|#3e647d",
+  "札幌":"北の時計台|レンガの街に旅の時を刻む|station|city|#49677d",
+  "函館":"港の赤レンガ|海峡の風と異国情緒|port|sea|#9b5544",
+  "横浜":"港町の灯|海と街をつなぐ旅の景色|bridge|sea|#3b7187",
+  "京都":"古都の五重塔|千年の街並みを訪ねて|castle|historic|#9b6547",
+  "大阪":"水都の城|石垣と水辺に広がる街|castle|city|#62718b",
+  "金沢":"鼓門の旅印|伝統の意匠が迎える駅|station|historic|#9b7048",
+  "神戸":"港のシンボル|山と海に抱かれた街|port|sea|#47788a",
+  "奈良":"古都の森|歴史の小径と若草の風|tree|historic|#71804d",
+  "広島":"川辺の街|水辺に灯る街の景色|bridge|city|#54778a",
+  "博多":"祭りの玄関|熱気と人情が行き交う街|lantern|city|#a34b37",
+  "長野":"善光寺の門前|山の空気と祈りの街|castle|historic|#62745a"
 });
+
+
+const STATION_PHOTO_SCENES = Object.freeze({
+  "東京": { type: "tokyo", title: "丸の内駅舎" },
+  "上野": { type: "ueno", title: "上野の森" },
+  "大宮": { type: "omiya", title: "鉄道のまち" },
+  "高崎": { type: "takasaki", title: "だるまの街" },
+  "越後湯沢": { type: "echigo", title: "雪国の山並み" },
+  "長岡": { type: "nagaoka", title: "長岡の花火" },
+  "新潟": { type: "niigata", title: "萬代橋と信濃川" },
+  "仙台": { type: "sendai", title: "杜の都" },
+  "盛岡": { type: "morioka", title: "岩手山と北上川" },
+  "八戸": { type: "hachinohe", title: "港の風景" },
+  "新青森": { type: "aomori", title: "ねぶたの灯" },
+  "札幌": { type: "sapporo", title: "札幌時計台" },
+  "函館": { type: "hakodate", title: "赤レンガ倉庫" },
+  "金沢": { type: "kanazawa", title: "鼓門" },
+  "京都": { type: "kyoto", title: "古都の五重塔" },
+  "大阪": { type: "osaka", title: "大阪城" },
+  "横浜": { type: "yokohama", title: "みなとみらい" },
+  "神戸": { type: "kobe", title: "神戸ポートタワー" },
+  "奈良": { type: "nara", title: "奈良公園" },
+  "広島": { type: "hiroshima", title: "川辺のドーム" },
+  "博多": { type: "hakata", title: "博多駅前" },
+  "長野": { type: "nagano", title: "善光寺の山門" }
+});
+
+function createStationPhotoLandmarkSvg(stationName, isNight, weather) {
+  const scene = STATION_PHOTO_SCENES[stationName];
+  if (!scene) return { svg: "", title: "" };
+  const dark = isNight || weather === "rain";
+  const ink = dark ? "#1d3340" : "#344b4b";
+  const light = isNight ? "#ffe1a0" : "#f8e5bd";
+  const green = dark ? "#294c42" : "#63835c";
+  const red = dark ? "#995347" : "#bf6851";
+  let svg = "";
+
+  switch (scene.type) {
+    case "tokyo":
+      svg = '<path d="M24 91 V66 Q24 55 38 55 H198 Q210 55 210 66 V91 Z" fill="' + (dark ? "#743f3a" : "#a94e3e") + '"/>' +
+        '<path d="M28 58 Q31 29 57 29 Q83 29 86 58 M144 58 Q147 29 173 29 Q199 29 202 58" fill="' + red + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M35 61 H199 M35 70 H199 M35 80 H199" stroke="#e4b78a" stroke-width="2" opacity=".8"/>' +
+        '<path d="M94 91 V69 Q106 53 118 69 V91" fill="' + ink + '"/>' +
+        '<g fill="' + light + '"><rect x="43" y="67" width="8" height="12"/><rect x="61" y="67" width="8" height="12"/><rect x="151" y="67" width="8" height="12"/><rect x="169" y="67" width="8" height="12"/></g>';
+      break;
+    case "ueno":
+      svg = '<path d="M14 94 Q78 82 124 93 T226 91 V108 H14 Z" fill="' + (dark ? "#244c4c" : "#7da3a0") + '"/>' +
+        '<path d="M48 92 Q43 65 57 44 M57 48 Q34 27 24 39 M57 48 Q79 23 100 34" fill="none" stroke="' + ink + '" stroke-width="5" stroke-linecap="round"/>' +
+        '<g fill="' + (weather === "snow" ? "#f8fafc" : "#e9a9b5") + '"><circle cx="25" cy="37" r="7"/><circle cx="43" cy="28" r="8"/><circle cx="65" cy="30" r="8"/><circle cx="84" cy="39" r="8"/><circle cx="101" cy="31" r="7"/></g>' +
+        '<path d="M154 95 V61 H194 V95 M149 61 L174 43 L199 61" fill="' + (dark ? "#485d63" : "#c9b99c") + '" stroke="' + ink + '" stroke-width="2"/>';
+      break;
+    case "omiya":
+      svg = '<path d="M28 79 H180 V91 H28 Z" fill="' + ink + '"/>' +
+        '<rect x="50" y="52" width="105" height="29" rx="5" fill="' + (dark ? "#293b46" : "#344d5a") + '" stroke="' + light + '" stroke-width="2"/>' +
+        '<rect x="63" y="57" width="22" height="11" fill="' + light + '"/><rect x="92" y="57" width="22" height="11" fill="' + light + '"/>' +
+        '<circle cx="75" cy="83" r="9" fill="#26343b" stroke="' + light + '" stroke-width="2"/><circle cx="139" cy="83" r="9" fill="#26343b" stroke="' + light + '" stroke-width="2"/>' +
+        '<path d="M47 51 H30 L23 60 H47 M115 52 V40 H131 V52 M122 37 Q111 26 121 17 Q135 9 128 0" fill="none" stroke="' + ink + '" stroke-width="4"/>';
+      break;
+    case "takasaki":
+      svg = '<path d="M20 96 Q38 69 62 81 T110 78 T158 81 T222 74 V108 H20 Z" fill="' + green + '"/>' +
+        '<path d="M116 43 C87 43 76 62 82 84 Q88 100 116 100 Q144 100 150 84 C156 62 145 43 116 43 Z" fill="' + red + '" stroke="' + ink + '" stroke-width="2.5"/>' +
+        '<path d="M92 62 Q105 54 116 62 Q127 54 140 62" fill="none" stroke="#f4d6a0" stroke-width="3"/>' +
+        '<circle cx="105" cy="72" r="3" fill="#172b36"/><circle cx="127" cy="72" r="3" fill="#172b36"/><path d="M103 86 Q116 92 129 86" fill="none" stroke="#f4d6a0" stroke-width="2.5"/>';
+      break;
+    case "echigo":
+      svg = '<polygon points="10,94 65,28 103,72 145,19 226,96" fill="' + (dark ? "#344b61" : "#607c91") + '"/>' +
+        '<path d="M50 46 L65 28 L79 45 L68 42 L64 49 Z M129 39 L145 19 L161 39 L148 35 L144 43 Z" fill="#f8fafc"/>' +
+        '<path d="M30 92 V72 H88 V92 M24 72 L58 53 L94 72" fill="' + (dark ? "#745447" : "#c69d75") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M48 72 V84 M67 72 V84 M36 91 H83 M105 90 Q96 76 108 66 Q117 58 109 48 M122 91 Q113 77 125 67" fill="none" stroke="' + light + '" stroke-width="3"/>';
+      break;
+    case "nagaoka":
+      svg = '<g fill="none" stroke-width="2.4"><circle cx="65" cy="48" r="19" stroke="#f8c56b"/><circle cx="65" cy="48" r="8" stroke="#fff0bd"/><circle cx="164" cy="35" r="24" stroke="#e7a2a8"/><circle cx="164" cy="35" r="11" stroke="#fff0bd"/><path d="M65 18 V7 M65 89 V78 M35 48 H24 M106 48 H95 M44 27 L36 19 M86 69 L94 77 M164 3 V12 M164 58 V68 M132 35 H120 M196 35 H208 M142 13 L134 5 M185 56 L194 65" stroke="#f8d98a"/></g>' +
+        '<path d="M14 97 Q52 88 86 96 T156 96 T226 94" stroke="#e0b6a0" stroke-width="2" fill="none"/>';
+      break;
+    case "niigata":
+      svg = '<rect x="14" y="83" width="212" height="25" fill="' + (dark ? "#16495d" : "#5a9cad") + '"/>' +
+        '<path d="M26 87 Q40 48 62 87 M62 87 Q83 48 104 87 M104 87 Q125 48 146 87 M146 87 Q167 48 188 87" fill="none" stroke="' + (dark ? "#d5c5a9" : "#efe1c6") + '" stroke-width="6"/>' +
+        '<path d="M20 83 H204 M26 88 H198 M34 95 H190 M50 101 H174" stroke="#d8edf0" stroke-width="1.4" opacity=".85"/>';
+      break;
+    case "sendai":
+      svg = '<path d="M14 97 H226" stroke="' + ink + '" stroke-width="4"/>' +
+        '<g fill="' + green + '"><circle cx="36" cy="53" r="27"/><circle cx="84" cy="44" r="30"/><circle cx="143" cy="48" r="31"/><circle cx="195" cy="55" r="25"/></g>' +
+        '<g stroke="#d2b58b" stroke-width="5"><path d="M36 57 V98 M84 51 V98 M143 56 V98 M195 61 V98"/></g>' +
+        '<g fill="' + light + '"><circle cx="30" cy="43" r="2"/><circle cx="77" cy="35" r="2"/><circle cx="137" cy="38" r="2"/></g>';
+      break;
+    case "morioka":
+      svg = '<polygon points="18,95 87,25 146,95" fill="' + (dark ? "#30465b" : "#657f91") + '"/>' +
+        '<path d="M72 41 L87 25 L101 42 L90 38 L86 45 L80 39 Z" fill="#f8fafc"/>' +
+        '<path d="M14 82 Q66 70 114 82 T226 80 V108 H14 Z" fill="' + (dark ? "#1d5260" : "#6ba1a2") + '"/>' +
+        '<path d="M24 79 H203 M38 78 Q57 45 76 78 M76 78 Q96 45 116 78 M116 78 Q136 45 156 78 M156 78 Q176 45 196 78" fill="none" stroke="' + red + '" stroke-width="5"/>';
+      break;
+    case "hachinohe":
+      svg = '<rect x="14" y="67" width="212" height="41" fill="' + (dark ? "#16495d" : "#5b9ba9") + '"/>' +
+        '<path d="M33 79 H114 L99 93 H50 Z" fill="' + (dark ? "#293c47" : "#f4eee0") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M66 78 V53 H91 V78 M76 53 V44 H82 V53 M146 91 Q157 72 168 91 M168 91 Q180 70 193 91" fill="none" stroke="' + light + '" stroke-width="2"/>';
+      break;
+    case "aomori":
+      svg = '<path d="M68 28 L164 28 L180 44 V86 L164 101 H68 L52 86 V44 Z" fill="' + (dark ? "#aa4e37" : "#d56c42") + '" stroke="' + ink + '" stroke-width="2.5"/>' +
+        '<path d="M82 38 H150 V89 H82 Z" fill="#f6c56f" opacity=".85"/>' +
+        '<g fill="' + red + '" stroke="#f8d98a" stroke-width="2"><circle cx="92" cy="53" r="8"/><circle cx="118" cy="48" r="9"/><circle cx="143" cy="58" r="8"/></g>' +
+        '<path d="M105 33 V16 M131 33 V14 M82 91 L70 105 M151 91 L165 106" stroke="' + light + '" stroke-width="3"/>';
+      break;
+    case "sapporo":
+      svg = '<path d="M61 99 V53 H179 V99 Z" fill="' + (dark ? "#4d5860" : "#d8c5a5") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M50 55 H190 M71 44 H169 M79 44 V31 H161 V44" fill="none" stroke="' + ink + '" stroke-width="4"/>' +
+        '<path d="M108 53 V30 H132 V53" fill="' + red + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<circle cx="120" cy="67" r="10" fill="' + light + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M120 67 L120 60 M120 67 L126 70" stroke="' + ink + '" stroke-width="2"/>';
+      break;
+    case "hakodate":
+      svg = '<rect x="24" y="57" width="70" height="39" fill="' + (dark ? "#804c42" : "#ad6250") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M20 57 L38 43 H81 L98 57 M107 49 L126 35 H179 L198 49" fill="' + red + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<rect x="111" y="49" width="83" height="47" fill="' + (dark ? "#875348" : "#b76b55") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<g fill="' + light + '"><rect x="39" y="68" width="10" height="11"/><rect x="62" y="68" width="10" height="11"/><rect x="130" y="61" width="11" height="12"/><rect x="160" y="61" width="11" height="12"/></g>';
+      break;
+    case "kanazawa":
+      svg = '<path d="M60 99 V61 Q60 52 72 52 H168 Q180 52 180 61 V99" fill="none" stroke="' + red + '" stroke-width="11"/>' +
+        '<path d="M60 62 L39 37 L58 24 L81 53 M180 62 L201 37 L182 24 L159 53" fill="' + (dark ? "#76564a" : "#b98658") + '" stroke="' + ink + '" stroke-width="3"/>' +
+        '<path d="M72 98 V72 M90 98 V72 M150 98 V72 M168 98 V72 M45 103 H195" stroke="' + light + '" stroke-width="3"/>';
+      break;
+    case "kyoto":
+      svg = '<path d="M116 28 L151 43 L151 51 H81 V43 Z" fill="' + red + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M88 52 H144 V65 H88 Z M94 66 H138 V78 H94 Z M100 79 H132 V96 H100 Z" fill="' + (dark ? "#8a5748" : "#b87d58") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M75 53 L116 37 L157 53 M82 67 L116 55 L150 67 M90 80 L116 70 L142 80" fill="none" stroke="' + ink + '" stroke-width="3"/>' +
+        '<path d="M109 28 V17 H123 V28" fill="none" stroke="' + light + '" stroke-width="2"/>';
+      break;
+    case "osaka":
+      svg = '<path d="M28 101 H204 L190 89 H42 Z" fill="' + (dark ? "#475866" : "#a7a99c") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M66 90 V67 H87 V55 H103 V67 H129 V55 H145 V67 H166 V90 Z" fill="' + (dark ? "#e0d2b0" : "#f1e5c9") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M57 67 L95 49 L134 67 M79 55 L116 37 L153 55" fill="' + (dark ? "#32634e" : "#4e8061") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M101 38 V26 H131 V38" fill="' + light + '" stroke="' + ink + '" stroke-width="2"/>';
+      break;
+    case "yokohama":
+      svg = '<circle cx="151" cy="54" r="31" fill="none" stroke="' + (dark ? "#d2b87f" : "#f1eee2") + '" stroke-width="4"/>' +
+        '<circle cx="151" cy="54" r="4" fill="' + red + '"/>' +
+        '<g stroke="' + (dark ? "#d2b87f" : "#f1eee2") + '" stroke-width="1.5"><path d="M151 23 V85 M120 54 H182 M129 32 L173 76 M173 32 L129 76"/></g>' +
+        '<path d="M39 98 V59 H52 V98 M54 98 V43 H72 V98 M76 98 V69 H92 V98" fill="' + (dark ? "#334b59" : "#657d86") + '"/>' +
+        '<path d="M14 101 H226" stroke="#4e8a9b" stroke-width="4"/>';
+      break;
+    case "kobe":
+      svg = '<path d="M112 99 V39 L121 27 L130 39 V99 Z" fill="' + red + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M105 47 H137 M109 54 H133 M112 65 H130 M112 82 H130" stroke="' + light + '" stroke-width="3"/>' +
+        '<path d="M22 96 H207 M33 96 V76 H58 V96 M165 96 V68 H196 V96" stroke="' + ink + '" stroke-width="3" fill="none"/>' +
+        '<path d="M20 102 Q60 94 100 102 T180 102 T226 101" stroke="#5b9ba9" stroke-width="3" fill="none"/>';
+      break;
+    case "nara":
+      svg = '<path d="M45 92 Q31 72 42 55 L56 66 L69 55 L82 67 Q88 90 68 99 Z" fill="' + (dark ? "#9a7552" : "#c69a6a") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M49 62 L45 43 L60 58 M67 59 L78 43 L76 66" fill="none" stroke="' + ink + '" stroke-width="3"/>' +
+        '<circle cx="56" cy="76" r="2" fill="' + ink + '"/><circle cx="70" cy="76" r="2" fill="' + ink + '"/>' +
+        '<path d="M126 99 V62 H183 V99 M119 62 L154 42 L190 62" fill="' + (dark ? "#76564a" : "#b98761") + '" stroke="' + ink + '" stroke-width="2"/>';
+      break;
+    case "hiroshima":
+      svg = '<path d="M82 98 V70 L96 60 L113 64 L127 53 L143 59 L143 98 Z" fill="' + (dark ? "#60717a" : "#9da9a3") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M95 61 L101 40 L116 35 L131 43 L136 59 M103 39 L111 27 L124 34 L131 45" fill="none" stroke="' + ink + '" stroke-width="3"/>' +
+        '<path d="M14 101 Q62 92 110 101 T226 100" stroke="#6ca2a4" stroke-width="3" fill="none"/>';
+      break;
+    case "hakata":
+      svg = '<path d="M25 55 Q116 15 207 55 V99 H25 Z" fill="' + (dark ? "#465d67" : "#d8d5ca") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M39 61 Q116 32 193 61" fill="none" stroke="' + light + '" stroke-width="4"/>' +
+        '<g fill="' + (dark ? "#f7d78b" : "#f7f2e6") + '"><rect x="48" y="67" width="15" height="25"/><rect x="78" y="62" width="15" height="30"/><rect x="108" y="60" width="15" height="32"/><rect x="138" y="62" width="15" height="30"/><rect x="168" y="67" width="15" height="25"/></g>' +
+        '<path d="M14 99 H226" stroke="' + ink + '" stroke-width="3"/>';
+      break;
+    case "nagano":
+      svg = '<path d="M18 94 L116 35 L214 94" fill="' + (dark ? "#754e43" : "#a56d55") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M32 94 V69 H200 V94 M50 69 V54 H182 V69" fill="' + (dark ? "#8b5b48" : "#bf8d68") + '" stroke="' + ink + '" stroke-width="2"/>' +
+        '<path d="M76 94 V72 H156 V94 M99 72 V54 H133 V72 M116 35 V20" fill="none" stroke="' + light + '" stroke-width="3"/>';
+      break;
+  }
+  return { svg, title: scene.title };
+}
 
 function escapeSvgText(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -382,14 +563,22 @@ function createSpecialStationStampSvg(stationName, data) {
     lantern:'<path d="M64 48 H96 L104 61 V98 L96 111 H64 L56 98 V61 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>',
     sea:'<path d="M25 84 Q43 74 61 84 T97 84 T133 84 M25 103 Q43 93 61 103 T97 103 T133 103" fill="none" stroke="' + ink + '" stroke-width="2.5"/><path d="M57 77 L80 48 L103 77 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="2.5"/>'
   };
-  const frame = hashStationName(stationName) % 2
-    ? '<path d="M90 5 L166 48 V132 L90 175 L14 132 V48 Z" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/><path d="M90 11 L160 51 V129 L90 169 L20 129 V51 Z" fill="none" stroke="' + gold + '" stroke-width="1.2"/>'
-    : '<circle cx="90" cy="90" r="85" fill="#fffaf0" stroke="' + ink + '" stroke-width="3"/><circle cx="90" cy="90" r="78" fill="none" stroke="' + gold + '" stroke-width="1.3" stroke-dasharray="3 2"/>';
+  const stampHash = hashStationName(stationName);
+  const paperId = "specialStampPaper_" + stampHash;
+  const paperFill = "url(#" + paperId + ")";
+  const frame = stampHash % 2
+    ? '<path d="M90 5 L166 48 V132 L90 175 L14 132 V48 Z" fill="' + paperFill + '" stroke="' + ink + '" stroke-width="3"/><path d="M90 11 L160 51 V129 L90 169 L20 129 V51 Z" fill="none" stroke="' + gold + '" stroke-width="1.2"/>'
+    : '<circle cx="90" cy="90" r="85" fill="' + paperFill + '" stroke="' + ink + '" stroke-width="3"/><circle cx="90" cy="90" r="78" fill="none" stroke="' + gold + '" stroke-width="1.3" stroke-dasharray="3 2"/>';
+  const ornaments = '<circle cx="90" cy="88" r="51" fill="' + ink + '" fill-opacity=".045" stroke="' + gold + '" stroke-width="1.1"/>' +
+    '<circle cx="90" cy="88" r="46" fill="none" stroke="' + ink + '" stroke-opacity=".18" stroke-width=".7" stroke-dasharray="1.5 3"/>' +
+    '<g fill="none" stroke="' + gold + '" stroke-width=".8" opacity=".82"><path d="M24 52 Q32 44 40 52 M140 52 Q148 44 156 52 M24 124 Q32 132 40 124 M140 124 Q148 132 156 124"/><path d="M45 17 H62 M118 17 H135 M45 163 H62 M118 163 H135"/></g>';
   return '<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + safeStation + 'の特別記念スタンプ">' +
-    frame +
+    '<defs><linearGradient id="' + paperId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fffdf5"/><stop offset="100%" stop-color="#eee2c9"/></linearGradient><pattern id="specialStampGrain_' + stampHash + '" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 2 H8 M2 0 V8" stroke="' + gold + '" stroke-opacity=".08" stroke-width=".5"/></pattern><filter id="specialStampInk_' + stampHash + '" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.4" stdDeviation="1.2" flood-color="' + ink + '" flood-opacity=".2"/></filter></defs>' +
+    '<rect x="1" y="1" width="178" height="178" rx="15" fill="url(#specialStampGrain_' + stampHash + ')" stroke="' + gold + '" stroke-opacity=".45"/>' +
+    frame + ornaments +
     '<text x="90" y="24" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.5" fill="' + ink + '">RAILWAY JOURNEY / SPECIAL</text>' +
     '<text x="90" y="40" text-anchor="middle" font-size="' + fitSvgTextFontSize(title, 11, 146, 6) + '" font-weight="800" fill="' + ink + '">' + safeTitle + '</text>' +
-    '<g transform="translate(26 25) scale(.8)">' + (icons[type] || icons.train) + '</g>' +
+    '<g transform="translate(26 25) scale(.8)" filter="url(#specialStampInk_' + stampHash + ')">' + (icons[type] || icons.train) + '</g>' +
     '<path d="M25 133 H155" stroke="' + gold + '" stroke-width="1.1"/>' +
     '<text x="90" y="148" text-anchor="middle" font-size="' + fitSvgTextFontSize(stationName + "駅", 13, 148, 7) + '" font-weight="900" fill="' + ink + '">' + safeStation + '</text>' +
     '<text x="90" y="161" text-anchor="middle" font-size="' + fitSvgTextFontSize(phrase, 8, 148, 5) + '" font-weight="600" fill="' + ink + '">' + safePhrase + '</text>' +
@@ -465,8 +654,17 @@ function createStationStampSvg(stationName, sceneryHint = "") {
   }
 
   const safePhrase = escapeSvgText(catchphrases[motif] || catchphrases.train);
+  const stampHash = hashStationName(stationName);
+  const paperId = "genericStampPaper_" + stampHash;
+  borderSvg = borderSvg.replace('fill="#fffaf1"', 'fill="url(#' + paperId + ')"');
+  const genericOrnaments = '<circle cx="90" cy="87" r="54" fill="' + color + '" fill-opacity=".035" stroke="' + color + '" stroke-opacity=".35" stroke-width="1.1"/>' +
+    '<circle cx="90" cy="87" r="48" fill="none" stroke="' + color + '" stroke-opacity=".22" stroke-width=".8" stroke-dasharray="2 3"/>' +
+    '<path d="M24 26 H38 M142 26 H156 M24 154 H38 M142 154 H156" stroke="' + color + '" stroke-width="1.4" stroke-linecap="round" opacity=".65"/>';
   return '<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + safeStation + 'の駅スタンプ">' +
+    '<defs><linearGradient id="' + paperId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fffef9"/><stop offset="100%" stop-color="#efe5d2"/></linearGradient></defs>' +
+    '<rect x="1" y="1" width="178" height="178" rx="15" fill="#f6efdf" stroke="' + color + '" stroke-opacity=".35"/>' +
     borderSvg +
+    genericOrnaments +
     '<text x="90" y="30" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.6" fill="' + color + '">JAPAN RAILWAY JOURNEY</text>' +
     '<text x="90" y="43" text-anchor="middle" font-size="' + fitSvgTextFontSize(catchphrases[motif] || catchphrases.train, 9, 144, 5) + '" font-weight="700" fill="' + color + '">' + safePhrase + '</text>' +
     '<g transform="translate(20 18)">' + centerArt + '</g>' +
