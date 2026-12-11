@@ -734,6 +734,10 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
   const atmo = computeAtmosphereStyle(gameTimeSeconds, weather);
 
   const isNight = hour >= 19 || hour < 5;
+  const photoScene = createStationPhotoLandmarkSvg(stationName, isNight, weather);
+  const sceneDetailsSvg = '<path d="M18 28 Q35 17 52 27 T86 26 T120 28" fill="none" stroke="#fffaf0" stroke-opacity=".34" stroke-width="1.5"/>' +
+    '<path d="M178 22 Q192 14 207 24" fill="none" stroke="#fffaf0" stroke-opacity=".26" stroke-width="1.2"/>' +
+    '<g fill="none" stroke="' + (weather === "snow" ? "#f8fafc" : "#d8d2bd") + '" stroke-opacity=".5" stroke-width="1"><path d="M18 106 l9 -8 l8 8 M197 107 l8 -9 l8 9"/></g>';
   let sunMoonSvg = "";
   if (weather === "sunny") {
     if (isNight) {
@@ -872,7 +876,10 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
         '<rect x="14" y="12" width="212" height="100" fill="url(#' + gradId + ')"/>' +
         sunMoonSvg +
         backdropSvg +
-        '<rect x="14" y="92" width="212" height="20" fill="' + groundColor + '"/>' +
+        sceneDetailsSvg +
+        photoScene.svg +
+        '<rect x="14" y="92" width="212" height="20" fill="' + groundColor + '"/> +
+
         '<line x1="14" y1="95" x2="226" y2="95" stroke="#facc15" stroke-width="1.5" stroke-dasharray="4 3"/>' +
         '<polygon points="18,76 48,64 78,76" fill="' + (weather === "snow" ? "#e2e8f0" : "#1e3a5f") + '"/>' +
         '<rect x="22" y="76" width="52" height="22" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>' +
@@ -888,7 +895,7 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
       '<rect x="16" y="16" width="288" height="168" rx="5" fill="url(#' + shadeId + ')" opacity=".42"/>' +
       '<rect x="16" y="16" width="288" height="168" rx="5" fill="none" stroke="#fffdf8" stroke-width="2"/>' +
       '<rect x="25" y="24" width="94" height="19" rx="9.5" fill="#fffaf0" fill-opacity=".92"/>' +
-      '<text x="72" y="36.5" text-anchor="middle" font-size="8" font-weight="900" letter-spacing="1.2" fill="#4a4238">JOURNEY SNAP</text>' +
+      '<text x="72" y="36.5" text-anchor="middle" font-size="8" font-weight="900" letter-spacing="1.2" fill="#4a4238">' + (photoScene.title ? escapeSvgText(photoScene.title) : "JOURNEY SNAP") + '</text>' +
       '<rect x="245" y="24" width="49" height="19" rx="9.5" fill="#fffaf0" fill-opacity=".92"/>' +
       '<text x="269.5" y="36.5" text-anchor="middle" font-size="8" font-weight="800" fill="#4a4238">' + escapeSvgText(weatherLabel) + '</text>' +
       '<path d="M23 174 L31 174 L31 182 M297 174 L289 174 L289 182" fill="none" stroke="#fffdf8" stroke-width="2.2" opacity=".9"/>' +
@@ -900,7 +907,8 @@ function createDetailedPhotoSvg(stationName, gameTimeSeconds, calendarDate, weat
       '<text x="292" y="226" text-anchor="end" font-size="7" font-weight="600" fill="#8c806e">RAILWAY POSTCARD</text>' +
       '<circle cx="293" cy="205" r="2" fill="' + (weather === "snow" ? "#7c9ca9" : weather === "rain" ? "#527d91" : "#b68d4d") + '"/>' +
     '</svg>',
-    weatherLabel
+    weatherLabel,
+    sceneTitle: photoScene.title || ""
   };
 }
 
@@ -2089,7 +2097,7 @@ async function init() {
             (item) => `
             <div class="photo-book-card" data-photo-card="${item.id}">
               ${item.svg}
-              <span class="photo-book-meta">${item.dateText} ${item.timeText} 撮影（${item.weatherLabel}）</span>
+              <span class="photo-book-meta">${item.dateText} ${item.timeText} 撮影（${item.weatherLabel}）${item.sceneTitle ? "・" + item.sceneTitle : ""}</span>
             </div>
           `
           )
@@ -2502,14 +2510,15 @@ async function init() {
         svg: photoData.svg,
         dateText,
         timeText,
-        weatherLabel: photoData.weatherLabel
+        weatherLabel: photoData.weatherLabel,
+        sceneTitle: photoData.sceneTitle
       });
       renderCollectionBook();
 
       showOutsideActionResult({
         visualHtml: photoData.svg,
         title: `${station}駅前の風景を撮影しました`,
-        desc: `旅の記録帳のアルバムに保存しました（現在 ${collectedPhotos.length} 枚撮影）。`,
+        desc: `${photoData.sceneTitle ? "「" + photoData.sceneTitle + "」を描いた駅限定の風景カードを" : "風景カードを"}旅の記録帳に保存しました（現在 ${collectedPhotos.length} 枚撮影）。`,
         badges: [
           { text: "所要 5分", type: "time" },
           { text: "満足度 +4", type: "plus" }
