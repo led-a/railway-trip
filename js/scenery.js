@@ -120,7 +120,7 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
     },
     shinkansen: {
       body: "#f7f8f5", roof: "#aab6bd", lower: "#dfe4e6", glass: "#173b55",
-      stripe: "#2879a7", stripe2: "#78b9d0", nose: "shinkansen",
+      stripe: lineColor, stripe2: lineColor, nose: "shinkansen",
       windowXs: [188, 276, 364, 452], windowWidth: 52, windowHeight: 25, windowY: 44, windowRadius: 5,
       doors: [116, 548]
     },
@@ -143,9 +143,9 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
   const safeDestination = escapeTrainSvgText(destination || "行先");
   const id = "station-train-" + vehicleType.replace(/[^a-z0-9_-]/gi, "");
 
-  // 新幹線は先端一点に収束させず、長い曲線で絞って先端にも丸みを持たせる。
+  // 新幹線は車体下部からも長く伸び、先端へ向けて滑らかに上昇する形状。
   const bodyPath = design.nose === "shinkansen"
-    ? "M24 45 Q24 26 57 26 H492 C590 26 666 34 711 50 C737 59 750 67 750 75 C750 83 744 92 728 102 C706 115 680 121 650 123 C610 127 562 124 520 124 H57 Q24 124 24 105 Z"
+    ? "M24 45 Q24 26 57 26 H492 C590 26 666 34 711 50 C737 59 750 67 750 75 C748 91 728 108 699 119 C665 131 624 130 582 128 C530 125 480 123 430 124 H57 Q24 124 24 105 Z"
     : design.nose === "express"
       ? "M24 40 Q24 25 50 25 H654 C695 25 722 39 738 62 Q746 75 738 88 C722 111 695 125 654 125 H50 Q24 125 24 110 Z"
       : "M24 34 Q24 23 45 23 H690 Q714 23 714 45 V105 Q714 127 690 127 H45 Q24 127 24 106 Z";
@@ -171,14 +171,13 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
   ).join("");
 
   const stripe = design.nose === "shinkansen"
-    ? '<path d="M28 88 H490 C570 88 650 84 719 78" fill="none" stroke="' + design.stripe + '" stroke-width="10"/>' +
-      '<path d="M28 97 H484 C568 97 650 90 713 82" fill="none" stroke="' + design.stripe2 + '" stroke-width="3.5"/>' +
-      '<path d="M28 105 H480" fill="none" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.5"/>'
+    ? '<path d="M28 108 H390 C520 108 630 96 720 78" fill="none" stroke="' + design.stripe + '" stroke-width="12" stroke-linecap="round"/>' +
+      '<path d="M28 101 H390 C520 101 630 89 714 73" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>'
     : '<path d="M28 84 H685" fill="none" stroke="' + design.stripe + '" stroke-width="9"/>' +
       '<path d="M28 79 H680" fill="none" stroke="' + design.stripe2 + '" stroke-width="2.5"/>';
 
   const cab = design.nose === "shinkansen"
-    ? '<path d="M645 42 C681 45 714 57 738 72 Q742 75 738 79 C720 96 686 108 650 113 Q660 75 645 42 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
+    ? '<path d="M645 42 C681 45 714 57 738 72 Q742 75 738 79 C720 99 686 115 650 121 Q660 75 645 42 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
       '<path d="M666 48 C697 52 720 62 735 74" fill="none" stroke="#ffffff" stroke-opacity=".42" stroke-width="2" stroke-linecap="round"/>' +
       '<path d="M668 101 C695 94 718 85 735 77" fill="none" stroke="#0b2435" stroke-opacity=".32" stroke-width="2"/>'
     : design.nose === "express"
