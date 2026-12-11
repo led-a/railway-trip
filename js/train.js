@@ -1315,12 +1315,23 @@ export class TrainSimulator {
     const runningText = this.currentPassingStationName
       ? `${this.currentPassingStationName}駅 通過中`
       : `${currStop.name} → ${nextStop.name} を走行中`;
+    const segmentProgress = this.getSegmentProgress();
+    const nextPassingStation = (this.segmentPassStations || []).find((station) =>
+      !station.triggered && Number(station.progress) > segmentProgress + 0.00001
+    );
+    const nextPassingStationInfo = nextPassingStation ? {
+      name: nextPassingStation.name,
+      distanceKm: Math.max(0,
+        (Number(nextPassingStation.progress) - segmentProgress) * Number(this.segmentTotalDistance || 0)
+      )
+    } : null;
     return {
       title,
       locationBadge: runningText,
       route: runningText,
       schedule: `${nextStop.name} ${nextStop.arrival}着`,
       remainingDistance: this.remainingDistance,
+      nextPassingStation: nextPassingStationInfo,
       speedText: `${Math.round(this.currentSpeed)} / ${maxSpeed} km/h`
     };
   }
