@@ -4291,9 +4291,13 @@ span.stops-preview {
   }
 
   /* ラインカラーは余白を詰めた後も帯全体の中央に固定 */
-  #station-signboard.no-left-neighbor .sign-line-square,
+  /* 片側の余白を0にした分、反対側に残る余白の半分だけ中央位置を補正 */
+  #station-signboard.no-left-neighbor .sign-line-square {
+    left: calc(50% + 1.174cqw) !important;
+    transform: translate(-50%, -50%) !important;
+  }
   #station-signboard.no-right-neighbor .sign-line-square {
-    left: 50% !important;
+    left: calc(50% - 1.174cqw) !important;
     transform: translate(-50%, -50%) !important;
   }
 
