@@ -110,8 +110,13 @@ export class TrainSimulator {
     const absoluteDay = this.serviceYearIndex * 365 + this.serviceDayOfYear + Math.max(0, Math.floor(Number(daysAhead) || 0));
     const yearIndex = Math.floor(absoluteDay / 365);
     const dayOfYear = absoluteDay % 365;
-    const typeKey = String(train.temporaryTypeId || train.generatorTypeId || train.type || train.id || "temporary");
-    const cacheKey = `${yearIndex}|${typeKey}|${rate}`;
+    // 同じ種別の臨時列車でも運転日を個別に抽選する。
+    // これにより時刻表に登録された最大本数の中から、日ごとに異なる本数・列車が選ばれる。
+    const trainKey = String(
+      train.id ||
+      `${train.temporaryTypeId || train.generatorTypeId || train.type || "temporary"}|${train.origin || ""}|${train.destination || ""}|${train.stops?.[0]?.departure || ""}`
+    );
+    const cacheKey = `${yearIndex}|${trainKey}|${rate}`;
 
     if (!this.temporaryOperatingDayCache.has(cacheKey)) {
       const candidates = Array.from({ length: 365 }, (_, index) => index);
