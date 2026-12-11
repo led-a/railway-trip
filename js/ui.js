@@ -19,6 +19,8 @@ export class UI {
     this.routeDisplay = document.getElementById("route-display");
     this.scheduleDisplay = document.getElementById("schedule-display");
     this.distanceDisplay = document.getElementById("distance-display");
+    this.distanceLabel = document.getElementById("distance-label");
+    this.distanceSubdisplay = document.getElementById("distance-subdisplay");
     this.speedDisplay = document.getElementById("speed-display");
     this.announcement = document.getElementById("announcement");
     this.scaleButtons = document.querySelectorAll(".time-controls button[data-scale]");
@@ -293,7 +295,19 @@ export class UI {
     this.stationBadge.textContent = status.locationBadge;
     this.routeDisplay.textContent = status.route;
     this.scheduleDisplay.textContent = status.schedule;
-    this.distanceDisplay.textContent = `${status.remainingDistance.toFixed(1)} km`;
+    if (status.nextPassingStation) {
+      if (this.distanceLabel) {
+        this.distanceLabel.textContent = `${status.nextPassingStation.name}駅（通過）まで`;
+      }
+      this.distanceDisplay.textContent = `${status.nextPassingStation.distanceKm.toFixed(1)} km`;
+      if (this.distanceSubdisplay) {
+        this.distanceSubdisplay.textContent = `次の停車駅まで ${status.remainingDistance.toFixed(1)} km`;
+      }
+    } else {
+      if (this.distanceLabel) this.distanceLabel.textContent = "次駅まで残り";
+      this.distanceDisplay.textContent = `${status.remainingDistance.toFixed(1)} km`;
+      if (this.distanceSubdisplay) this.distanceSubdisplay.textContent = "";
+    }
     this.speedDisplay.textContent = status.speedText;
     this.skipButton.disabled = !canSkip;
     this.updateSignboard(signboardInfo);
