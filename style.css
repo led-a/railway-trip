@@ -4006,17 +4006,27 @@ span.stops-preview {
 }
 .station-signboard.no-left-neighbor .sign-line-square {
   position: absolute !important;
-  left: calc(50% + 1.174cqw) !important;
-  transform: translateX(-50%);
+  top: 50%;
+  left: calc(50% + 6px) !important;
+  transform: translate(-50%, -50%);
   z-index: 4;
   margin: 0;
 }
 .station-signboard.no-right-neighbor .sign-line-square {
   position: absolute !important;
-  left: calc(50% - 1.174cqw) !important;
-  transform: translateX(-50%);
+  top: 50%;
+  left: calc(50% - 6px) !important;
+  transform: translate(-50%, -50%);
   z-index: 4;
   margin: 0;
+}
+@media (max-width: 768px) {
+  .station-signboard.no-left-neighbor .sign-line-square {
+    left: calc(50% + 4px) !important;
+  }
+  .station-signboard.no-right-neighbor .sign-line-square {
+    left: calc(50% - 4px) !important;
+  }
 }
 .station-signboard.no-left-neighbor .sign-romaji-left,
 .station-signboard.no-right-neighbor .sign-romaji-right {
