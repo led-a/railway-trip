@@ -62,15 +62,19 @@ const HOKURIKU_JR_EAST_STATIONS = new Set([
 ]);
 
 function getStationSignCompany(line, station) {
+  // 駅ごとの管理会社指定を最優先する。
   if (station?.stationManagerCompany) return station.stationManagerCompany;
-  if (line?.company) return line.company;
+
+  // 北陸新幹線は上越妙高までJR東日本、その先はJR西日本。
+  // 路線全体の company 設定より区間ごとの会社境界を優先する。
   if (line?.name === "北陸新幹線") {
     return HOKURIKU_JR_EAST_STATIONS.has(normalizeStationName(station?.name || ""))
       ? "JR東日本"
       : "JR西日本";
   }
   if (line?.name === "北海道新幹線") return "JR北海道";
-  return "JR東日本";
+
+  return line?.company || "JR東日本";
 }
 
 
