@@ -127,7 +127,9 @@ export class UI {
       size = Math.max(minSize, baseSize * width / Math.max(1, measured));
     }
     element.style.fontSize = size.toFixed(2) + "px";
-    element.style.maxWidth = width + "px";
+    // 幅は親のグリッド列に追従させ、測定用のpx幅を要素へ固定しない。
+    element.style.maxWidth = "100%";
+    element.style.minWidth = "0";
     element.style.whiteSpace = "nowrap";
   }
 
