@@ -79,7 +79,7 @@ function getStationSignCompany(line, station) {
   if (line?.name === "北海道新幹線") return "JR北海道";
 
   // 現在の標準路線データはJR東日本の路線ID(jreast-*)を持つ。
-  return line?.company || (String(line?.id || "").startsWith("jreast-") ? "JR東日本" : "JR東日本");
+  return line?.company || "JR東日本";
 }
 
 
