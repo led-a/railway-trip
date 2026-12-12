@@ -155,10 +155,11 @@ export class UI {
     }
     const signWidth = this.signboard.clientWidth || 460;
     const signScale = Math.min(1, signWidth / 460);
-    const signTextWidth = signWidth - 48 * signScale;
+    const signTextWidth = Math.max(80, signWidth - 104 * signScale);
+    const readingTextWidth = Math.max(58, (signTextWidth - 12 * signScale) / 2);
     this.fitSignText(this.signName, 40 * signScale, 11 * signScale, signTextWidth);
-    this.fitSignText(this.signHiragana, 16 * signScale, 8 * signScale, signTextWidth);
-    this.fitSignText(this.signRomaji, 17 * signScale, 8 * signScale, signTextWidth);
+    this.fitSignText(this.signHiragana, 16 * signScale, 8 * signScale, readingTextWidth);
+    this.fitSignText(this.signRomaji, 17 * signScale, 8 * signScale, readingTextWidth);
     if (this.signLineSquare) {
       const companyColor = info.signboardColor || (signCompany === "JR西日本" ? "#008b68" : "#0068b7");
       this.signLineSquare.style.background = info.previousLineColor
