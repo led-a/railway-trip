@@ -142,12 +142,19 @@ export class UI {
     const signCompany = String(info.signCompany || "JR東日本");
     this.signboard.dataset.company = signCompany;
     const signDesignCompany = signCompany === "JR西日本" ? "JR西日本" : "JR東日本";
+    const signDesignColor = info.signboardColor ||
+      (signDesignCompany === "JR西日本" ? "#008b68" : "#0068b7");
+    this.signboard.dataset.company = signCompany;
     this.signboard.dataset.signDesignCompany = signDesignCompany;
+    this.signboard.classList.remove("sign-design-jr-east", "sign-design-jr-west");
     this.signboard.classList.toggle("company-jr-west", signCompany === "JR西日本");
     this.signboard.classList.toggle("company-jr-hokkaido", signCompany === "JR北海道");
     this.signboard.classList.toggle("company-jr-east", signCompany === "JR東日本");
-    this.signboard.classList.toggle("sign-design-jr-west", signDesignCompany === "JR西日本");
-    this.signboard.classList.toggle("sign-design-jr-east", signDesignCompany === "JR東日本");
+    this.signboard.classList.add(signDesignCompany === "JR西日本"
+      ? "sign-design-jr-west"
+      : "sign-design-jr-east");
+    // CSSクラスの競合・古いスタイルが残っても、会社別の帯色を確実に適用する。
+    this.signboard.style.setProperty("--sign-band-color", signDesignColor);
     if (this.signCompanyMark) {
       const isJrCompany = /^JR/.test(signCompany);
       this.signCompanyMark.textContent = isJrCompany ? "JR" : "";
@@ -171,10 +178,9 @@ export class UI {
     this.fitSignText(this.signHiragana, 16 * signScale, 8 * signScale, readingTextWidth);
     this.fitSignText(this.signRomaji, 17 * signScale, 8 * signScale, readingTextWidth);
     if (this.signLineSquare) {
-      const companyColor = info.signboardColor || (signDesignCompany === "JR西日本" ? "#008b68" : "#0068b7");
       this.signLineSquare.style.background = info.previousLineColor
-        ? `linear-gradient(to right, ${info.previousLineColor} 0 50%, ${companyColor} 50% 100%)`
-        : companyColor;
+        ? `linear-gradient(to right, ${info.previousLineColor} 0 50%, ${signDesignColor} 50% 100%)`
+        : signDesignColor;
     }
     if (this.signPrevName) {
       this.signPrevName.textContent = info.prevName ? formatSignboardStationName(info.prevName) : "";
