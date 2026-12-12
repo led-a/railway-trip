@@ -4346,3 +4346,191 @@ span.stops-preview {
     text-align: center !important;
   }
 }
+
+
+/* 駅名標: JR東日本を標準、JR西日本は久宝寺駅の緑帯を参考にする */
+#station-signboard {
+  --sign-band-color: #0068b7;
+  --sign-band-height: 46px;
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, 94%);
+  max-width: 94%;
+  box-sizing: border-box;
+  padding: 0 !important;
+  overflow: hidden;
+  background: #f7f8f7;
+  border: 2px solid #b8c2ca;
+  border-radius: 2px;
+  box-shadow: 0 7px 18px rgba(0,0,0,.28);
+  color: #17232d;
+}
+#station-signboard.company-jr-west { --sign-band-color: #008b68; }
+#station-signboard.company-jr-hokkaido { --sign-band-color: #0068b7; }
+#station-signboard::before,
+#station-signboard::after {
+  top: -22px;
+  height: 22px;
+  width: 3px;
+  background: #68737a;
+}
+#station-signboard .sign-company-mark {
+  position: absolute;
+  z-index: 2;
+  top: 13px;
+  left: 20px;
+  color: #1472bd;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+#station-signboard .sign-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 98px;
+  padding: 10px 52px 8px !important;
+  gap: 2px;
+  text-align: center !important;
+  background: #f7f8f7;
+}
+#station-signboard .sign-main-name {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 auto !important;
+  color: #17212a;
+  font-size: clamp(28px, 8vw, 42px) !important;
+  font-weight: 850;
+  letter-spacing: .12em;
+  line-height: 1.05;
+  text-align: center !important;
+  white-space: nowrap;
+}
+#station-signboard .sign-main-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+#station-signboard .sign-hiragana,
+#station-signboard .sign-main-romaji {
+  display: inline-block;
+  width: auto;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0;
+  color: #18232c;
+  font-size: clamp(12px, 3.7vw, 17px) !important;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-align: center !important;
+}
+#station-signboard .sign-main-romaji {
+  font-family: Arial, Helvetica, sans-serif;
+  letter-spacing: .01em;
+}
+#station-signboard #sign-line-color.sign-band-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--sign-band-height);
+  min-height: var(--sign-band-height);
+  margin: 0 !important;
+  padding: 0 8px;
+  overflow: hidden;
+  background: var(--sign-band-color);
+  color: #fff;
+}
+#station-signboard .sign-side-box {
+  display: flex;
+  align-items: center;
+  flex: 1 1 50%;
+  min-width: 0;
+  gap: 7px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  color: #fff;
+}
+#station-signboard .sign-side-left { justify-content: flex-start; text-align: left; }
+#station-signboard .sign-side-right { justify-content: flex-end; text-align: right; }
+#station-signboard .sign-neighbor-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1;
+}
+#station-signboard .sign-neighbor-kanji {
+  display: block;
+  overflow: hidden;
+  color: #fff;
+  font-size: clamp(13px, 3.5vw, 18px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: .015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#station-signboard .sign-neighbor-hiragana,
+#station-signboard .sign-neighbor-romaji {
+  display: block;
+  overflow: hidden;
+  color: rgba(255,255,255,.95);
+  font-family: Arial, "Noto Sans JP", sans-serif;
+  font-size: clamp(8px, 2.15vw, 11px);
+  font-weight: 500;
+  line-height: 1.08;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#station-signboard .sign-arrow {
+  flex: 0 0 auto;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: clamp(21px, 6vw, 30px);
+  font-weight: 400;
+  line-height: 1;
+}
+#station-signboard.no-left-neighbor .sign-side-left,
+#station-signboard.no-right-neighbor .sign-side-right { visibility: hidden; }
+@media (max-width: 640px) {
+  #station-signboard {
+    width: min(520px, 96%);
+    max-width: 96%;
+    top: 12px;
+    --sign-band-height: 42px;
+  }
+  #station-signboard .sign-company-mark {
+    top: 11px;
+    left: 13px;
+    font-size: 19px;
+  }
+  #station-signboard .sign-top {
+    min-height: 90px;
+    padding: 8px 40px 7px !important;
+  }
+  #station-signboard .sign-main-name { font-size: clamp(25px, 9vw, 36px) !important; }
+  #station-signboard .sign-main-reading { gap: 8px; }
+  #station-signboard #sign-line-color.sign-band-row { padding: 0 3px; }
+  #station-signboard .sign-side-box { gap: 4px; padding: 0 2px; }
+  #station-signboard .sign-neighbor-kanji { font-size: clamp(12px, 3.7vw, 15px); }
+  #station-signboard .sign-neighbor-hiragana,
+  #station-signboard .sign-neighbor-romaji { font-size: clamp(7px, 2.5vw, 9px); }
+}
