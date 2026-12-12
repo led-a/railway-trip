@@ -916,6 +916,7 @@ export class TrainSimulator {
       }
       const lineStations = this.getLineStations(line.id, line.name);
       const stIdx = lineStations.findIndex((s) => this.isSameStation(s.name, this.currentStation));
+      const stationDetails = stIdx >= 0 ? lineStations[stIdx] : null;
       const selectedDir = line.directions.find((d) => d.id === selectedDirId);
       const isReverse = selectedDir
         ? (selectedDir.orientation || this.inferDirectionLabelOrientation(selectedDir.name)) === "up"
@@ -940,9 +941,13 @@ export class TrainSimulator {
         stationRomaji: getStationRomaji(this.currentStation),
         lineName: line.name,
         lineColor: getLineThemeColor(line.name),
+        signCompany: stationDetails?.stationManagerCompany || line.company || "JR東日本",
+        signboardColor: stationDetails?.signboardColor || line.signboardColor || "",
         prevName: leftName,
+        prevHiragana: leftName ? getStationHiragana(leftName) : "",
         prevRomaji: leftName ? getStationRomaji(leftName) : "",
         nextName: rightName,
+        nextHiragana: rightName ? getStationHiragana(rightName) : "",
         nextRomaji: rightName ? getStationRomaji(rightName) : ""
       };
     }
@@ -967,6 +972,7 @@ export class TrainSimulator {
       const lineStations = this.getLineStations(displayLineId, displayLineName);
       const stIdx = lineStations.findIndex((s) => this.isSameStation(s.name, curr.name));
       const displayLine = this.lines.find((line) => line.id === displayLineId || line.name === displayLineName);
+      const stationDetails = stIdx >= 0 ? lineStations[stIdx] : curr;
       const isCircularLine = Boolean(displayLine?.circular);
 
       let isReverse = false;
@@ -1031,9 +1037,13 @@ export class TrainSimulator {
         lineName: displayLineName,
         lineColor,
         previousLineColor,
+        signCompany: stationDetails?.stationManagerCompany || displayLine?.company || "JR東日本",
+        signboardColor: stationDetails?.signboardColor || displayLine?.signboardColor || "",
         prevName: leftName,
+        prevHiragana: leftName ? getStationHiragana(leftName) : "",
         prevRomaji: leftName ? getStationRomaji(leftName) : "",
         nextName: rightName,
+        nextHiragana: rightName ? getStationHiragana(rightName) : "",
         nextRomaji: rightName ? getStationRomaji(rightName) : ""
       };
     }
