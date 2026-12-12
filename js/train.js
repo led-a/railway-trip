@@ -65,21 +65,24 @@ const OITO_JR_WEST_STATIONS = new Set([
 ]);
 
 function getStationSignCompany(line, station) {
-  // 駅ごとの管理会社指定を最優先する。
-  if (station?.stationManagerCompany) return station.stationManagerCompany;
-
-  // 会社境界をまたぐ路線は、路線会社より駅・区間の会社を優先する。
   const stationName = normalizeStationName(station?.name || "");
+
+  // 会社境界をまたぐ路線は、駅ごとの管理会社を判定する。
   if (line?.name === "北陸新幹線") {
+    if (station?.stationManagerCompany) return station.stationManagerCompany;
     return HOKURIKU_JR_EAST_STATIONS.has(stationName) ? "JR東日本" : "JR西日本";
   }
   if (line?.name === "大糸線") {
+    if (station?.stationManagerCompany) return station.stationManagerCompany;
     return OITO_JR_WEST_STATIONS.has(stationName) ? "JR西日本" : "JR東日本";
   }
   if (line?.name === "北海道新幹線") return "JR北海道";
 
-  // 現在の標準路線データはJR東日本の路線ID(jreast-*)を持つ。
-  return line?.company || "JR東日本";
+  // 標準データの jreast-* 路線は、古いJSONに別会社情報が残っていてもJR東日本を優先。
+  if (String(line?.id || "").startsWith("jreast-")) return "JR東日本";
+
+  // その他の追加路線のみ、個別の駅管理会社・路線会社設定を使う。
+  return station?.stationManagerCompany || line?.company || "JR東日本";
 }
 
 
