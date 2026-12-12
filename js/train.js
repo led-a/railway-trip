@@ -58,23 +58,28 @@ const VEHICLE_CONDITION_PROFILES = Object.freeze({
 });
 const VALID_VEHICLE_TYPES = new Set(Object.keys(VEHICLE_CONDITION_PROFILES));
 const HOKURIKU_JR_EAST_STATIONS = new Set([
-  "東京", "上野", "大宮", "熊谷", "本庄早稲田", "高崎", "安中榛名", "軽井沢", "佐久平", "上田", "長野", "飯山", "上越妙高"
+  "高崎", "安中榛名", "軽井沢", "佐久平", "上田", "長野", "飯山", "上越妙高"
+]);
+const OITO_JR_WEST_STATIONS = new Set([
+  "南小谷", "中土", "北小谷", "平岩", "小滝", "根知", "頸城大野", "姫川", "糸魚川"
 ]);
 
 function getStationSignCompany(line, station) {
   // 駅ごとの管理会社指定を最優先する。
   if (station?.stationManagerCompany) return station.stationManagerCompany;
 
-  // 北陸新幹線は上越妙高までJR東日本、その先はJR西日本。
-  // 路線全体の company 設定より区間ごとの会社境界を優先する。
+  // 会社境界をまたぐ路線は、路線会社より駅・区間の会社を優先する。
+  const stationName = normalizeStationName(station?.name || "");
   if (line?.name === "北陸新幹線") {
-    return HOKURIKU_JR_EAST_STATIONS.has(normalizeStationName(station?.name || ""))
-      ? "JR東日本"
-      : "JR西日本";
+    return HOKURIKU_JR_EAST_STATIONS.has(stationName) ? "JR東日本" : "JR西日本";
+  }
+  if (line?.name === "大糸線") {
+    return OITO_JR_WEST_STATIONS.has(stationName) ? "JR西日本" : "JR東日本";
   }
   if (line?.name === "北海道新幹線") return "JR北海道";
 
-  return line?.company || "JR東日本";
+  // 現在の標準路線データはJR東日本の路線ID(jreast-*)を持つ。
+  return line?.company || (String(line?.id || "").startsWith("jreast-") ? "JR東日本" : "JR東日本");
 }
 
 
