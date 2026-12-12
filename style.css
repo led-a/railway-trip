@@ -4408,7 +4408,7 @@ span.stops-preview {
   max-width: 100% !important;
   margin: 0 auto !important;
   color: #17212a;
-  font-size: clamp(28px, 8vw, 42px) !important;
+  font-size: clamp(28px, 8vw, 42px);
   font-weight: 850;
   letter-spacing: .12em;
   line-height: 1.05;
@@ -4433,7 +4433,7 @@ span.stops-preview {
   margin: 0 !important;
   padding: 0;
   color: #18232c;
-  font-size: clamp(12px, 3.7vw, 17px) !important;
+  font-size: clamp(12px, 3.7vw, 17px);
   font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
@@ -4526,7 +4526,7 @@ span.stops-preview {
     min-height: 90px;
     padding: 8px 40px 7px !important;
   }
-  #station-signboard .sign-main-name { font-size: clamp(25px, 9vw, 36px) !important; }
+  #station-signboard .sign-main-name { font-size: clamp(25px, 9vw, 36px); }
   #station-signboard .sign-main-reading { gap: 8px; }
   #station-signboard #sign-line-color.sign-band-row { padding: 0 3px; }
   #station-signboard .sign-side-box { gap: 4px; padding: 0 2px; }
