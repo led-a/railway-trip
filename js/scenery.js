@@ -145,7 +145,7 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
 
   // 新幹線は車体下部からも長く伸び、先端へ向けて滑らかに上昇する形状。
   const bodyPath = design.nose === "shinkansen"
-    ? "M24 45 Q24 26 57 26 H492 C590 26 666 34 711 50 C737 59 750 67 750 75 C748 91 728 108 699 119 C665 131 624 130 582 128 C530 125 480 123 430 124 H57 Q24 124 24 105 Z"
+    ? "M24 45 Q24 26 57 26 H492 C594 26 683 34 727 52 Q750 62 750 78 L750 96 Q749 110 728 118 Q704 125 672 125 H57 Q24 125 24 105 Z"
     : design.nose === "express"
       ? "M24 40 Q24 25 50 25 H654 C695 25 722 39 738 62 Q746 75 738 88 C722 111 695 125 654 125 H50 Q24 125 24 110 Z"
       : "M24 34 Q24 23 45 23 H690 Q714 23 714 45 V105 Q714 127 690 127 H45 Q24 127 24 106 Z";
@@ -171,10 +171,10 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
   ).join("");
 
   const stripe = design.nose === "shinkansen"
-    ? '<path d="M28 108 H390 C520 108 630 96 720 78" fill="none" stroke="' + design.stripe + '" stroke-width="12" stroke-linecap="round"/>' +
-      '<path d="M28 101 H390 C520 101 630 89 714 73" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>'
+    ? '<path d="M28 108 H736" fill="none" stroke="' + design.stripe + '" stroke-width="12" stroke-linecap="round"/>' +
+      '<path d="M28 101 H728" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>'
     : '<path d="M28 84 H685" fill="none" stroke="' + design.stripe + '" stroke-width="9"/>' +
-      '<path d="M28 79 H680" fill="none" stroke="' + design.stripe2 + '" stroke-width="2.5"/>';
+      '<path d="M28 79 H680" fill="none" stroke="' + design.stripe2 + '" stroke-width="2.5"/>;
 
   const cab = design.nose === "shinkansen"
     ? '<path d="M645 42 C681 45 714 57 738 72 Q742 75 738 79 C720 99 686 115 650 121 Q660 75 645 42 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
