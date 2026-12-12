@@ -46,6 +46,9 @@ export class UI {
     this.signPrevRomaji = document.getElementById("sign-prev-romaji");
     this.signNextName = document.getElementById("sign-next-name");
     this.signNextRomaji = document.getElementById("sign-next-romaji");
+    this.signPrevHiragana = document.getElementById("sign-prev-hiragana");
+    this.signNextHiragana = document.getElementById("sign-next-hiragana");
+    this.signCompanyMark = document.getElementById("sign-company-mark");
   }
   bindTimeScale(callback) {
     const minScale = 0.25;
@@ -134,6 +137,12 @@ export class UI {
       return;
     }
     this.signboard.classList.remove("hidden");
+    const signCompany = String(info.signCompany || "JR東日本");
+    this.signboard.dataset.company = signCompany;
+    this.signboard.classList.toggle("company-jr-west", signCompany === "JR西日本");
+    this.signboard.classList.toggle("company-jr-hokkaido", signCompany === "JR北海道");
+    this.signboard.classList.toggle("company-jr-east", signCompany !== "JR西日本");
+    if (this.signCompanyMark) this.signCompanyMark.textContent = "JR";
     this.signboard.classList.toggle("through-line-change", Boolean(info.previousLineColor));
     this.signboard.classList.toggle("no-left-neighbor", !info.prevName);
     this.signboard.classList.toggle("no-right-neighbor", !info.nextName);
@@ -151,19 +160,25 @@ export class UI {
     this.fitSignText(this.signHiragana, 16 * signScale, 8 * signScale, signTextWidth);
     this.fitSignText(this.signRomaji, 17 * signScale, 8 * signScale, signTextWidth);
     if (this.signLineSquare) {
-      const currentColor = info.lineColor || getLineThemeColor(info.lineName);
+      const companyColor = info.signboardColor || (signCompany === "JR西日本" ? "#008b68" : "#0068b7");
       this.signLineSquare.style.background = info.previousLineColor
-        ? `linear-gradient(to bottom, ${currentColor} 0 50%, ${info.previousLineColor} 50% 100%)`
-        : currentColor;
+        ? `linear-gradient(to right, ${info.previousLineColor} 0 50%, ${companyColor} 50% 100%)`
+        : companyColor;
     }
     if (this.signPrevName) {
       this.signPrevName.textContent = info.prevName ? formatSignboardStationName(info.prevName) : "";
+    }
+    if (this.signPrevHiragana) {
+      this.signPrevHiragana.textContent = info.prevHiragana || "";
     }
     if (this.signPrevRomaji) {
       this.signPrevRomaji.textContent = info.prevRomaji || "";
     }
     if (this.signNextName) {
       this.signNextName.textContent = info.nextName ? formatSignboardStationName(info.nextName) : "";
+    }
+    if (this.signNextHiragana) {
+      this.signNextHiragana.textContent = info.nextHiragana || "";
     }
     if (this.signNextRomaji) {
       this.signNextRomaji.textContent = info.nextRomaji || "";
