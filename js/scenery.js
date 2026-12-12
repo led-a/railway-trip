@@ -145,7 +145,7 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
 
   // 新幹線は車体下部を持ち上げず、水平に近い高さのまま前方へ長く伸ばす。
   const bodyPath = design.nose === "shinkansen"
-    ? "M24 45 Q24 26 57 26 H492 C594 26 683 34 727 52 Q750 62 750 78 L750 96 Q749 110 728 118 Q704 125 672 125 H57 Q24 125 24 105 Z"
+    ? "M24 45 Q24 26 57 26 H492 C594 26 683 34 727 52 Q750 62 750 78 L750 104 Q750 121 730 124 H57 Q24 124 24 105 Z"
     : design.nose === "express"
       ? "M24 40 Q24 25 50 25 H654 C695 25 722 39 738 62 Q746 75 738 88 C722 111 695 125 654 125 H50 Q24 125 24 110 Z"
       : "M24 34 Q24 23 45 23 H690 Q714 23 714 45 V105 Q714 127 690 127 H45 Q24 127 24 106 Z";
