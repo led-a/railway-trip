@@ -143,7 +143,7 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
   const safeDestination = escapeTrainSvgText(destination || "行先");
   const id = "station-train-" + vehicleType.replace(/[^a-z0-9_-]/gi, "");
 
-  // 新幹線は車体下部からも長く伸び、先端へ向けて滑らかに上昇する形状。
+  // 新幹線は車体下部を持ち上げず、水平に近い高さのまま前方へ長く伸ばす。
   const bodyPath = design.nose === "shinkansen"
     ? "M24 45 Q24 26 57 26 H492 C594 26 683 34 727 52 Q750 62 750 78 L750 96 Q749 110 728 118 Q704 125 672 125 H57 Q24 125 24 105 Z"
     : design.nose === "express"
@@ -174,7 +174,7 @@ function createStationTrainArtwork(vehicleType, lineColor, trainType, destinatio
     ? '<path d="M28 108 H736" fill="none" stroke="' + design.stripe + '" stroke-width="12" stroke-linecap="round"/>' +
       '<path d="M28 101 H728" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>'
     : '<path d="M28 84 H685" fill="none" stroke="' + design.stripe + '" stroke-width="9"/>' +
-      '<path d="M28 79 H680" fill="none" stroke="' + design.stripe2 + '" stroke-width="2.5"/>;
+      '<path d="M28 79 H680" fill="none" stroke="' + design.stripe2 + '" stroke-width="2.5"/>';
 
   const cab = design.nose === "shinkansen"
     ? '<path d="M645 42 C681 45 714 57 738 72 Q742 75 738 79 C720 99 686 115 650 121 Q660 75 645 42 Z" fill="url(#' + id + '-glass)" stroke="' + design.roof + '" stroke-width="2"/>' +
