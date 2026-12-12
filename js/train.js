@@ -57,6 +57,22 @@ const VEHICLE_CONDITION_PROFILES = Object.freeze({
   })
 });
 const VALID_VEHICLE_TYPES = new Set(Object.keys(VEHICLE_CONDITION_PROFILES));
+const HOKURIKU_JR_EAST_STATIONS = new Set([
+  "高崎", "安中榛名", "軽井沢", "佐久平", "上田", "長野", "飯山", "上越妙高"
+]);
+
+function getStationSignCompany(line, station) {
+  if (station?.stationManagerCompany) return station.stationManagerCompany;
+  if (line?.company) return line.company;
+  if (line?.name === "北陸新幹線") {
+    return HOKURIKU_JR_EAST_STATIONS.has(normalizeStationName(station?.name || ""))
+      ? "JR東日本"
+      : "JR西日本";
+  }
+  if (line?.name === "北海道新幹線") return "JR北海道";
+  return "JR東日本";
+}
+
 
 export class TrainSimulator {
   constructor(timetableData) {
@@ -941,7 +957,7 @@ export class TrainSimulator {
         stationRomaji: getStationRomaji(this.currentStation),
         lineName: line.name,
         lineColor: getLineThemeColor(line.name),
-        signCompany: stationDetails?.stationManagerCompany || line.company || "JR東日本",
+        signCompany: getStationSignCompany(line, stationDetails),
         signboardColor: stationDetails?.signboardColor || line.signboardColor || "",
         prevName: leftName,
         prevHiragana: leftName ? getStationHiragana(leftName) : "",
@@ -1037,7 +1053,7 @@ export class TrainSimulator {
         lineName: displayLineName,
         lineColor,
         previousLineColor,
-        signCompany: stationDetails?.stationManagerCompany || displayLine?.company || "JR東日本",
+        signCompany: getStationSignCompany(displayLine, stationDetails),
         signboardColor: stationDetails?.signboardColor || displayLine?.signboardColor || "",
         prevName: leftName,
         prevHiragana: leftName ? getStationHiragana(leftName) : "",
