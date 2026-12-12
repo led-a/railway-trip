@@ -141,9 +141,13 @@ export class UI {
     this.signboard.classList.remove("hidden");
     const signCompany = String(info.signCompany || "JR東日本");
     this.signboard.dataset.company = signCompany;
+    const signDesignCompany = signCompany === "JR西日本" ? "JR西日本" : "JR東日本";
+    this.signboard.dataset.signDesignCompany = signDesignCompany;
     this.signboard.classList.toggle("company-jr-west", signCompany === "JR西日本");
     this.signboard.classList.toggle("company-jr-hokkaido", signCompany === "JR北海道");
-    this.signboard.classList.toggle("company-jr-east", signCompany !== "JR西日本");
+    this.signboard.classList.toggle("company-jr-east", signCompany === "JR東日本");
+    this.signboard.classList.toggle("sign-design-jr-west", signDesignCompany === "JR西日本");
+    this.signboard.classList.toggle("sign-design-jr-east", signDesignCompany === "JR東日本");
     if (this.signCompanyMark) {
       const isJrCompany = /^JR/.test(signCompany);
       this.signCompanyMark.textContent = isJrCompany ? "JR" : "";
@@ -167,7 +171,7 @@ export class UI {
     this.fitSignText(this.signHiragana, 16 * signScale, 8 * signScale, readingTextWidth);
     this.fitSignText(this.signRomaji, 17 * signScale, 8 * signScale, readingTextWidth);
     if (this.signLineSquare) {
-      const companyColor = info.signboardColor || (signCompany === "JR西日本" ? "#008b68" : "#0068b7");
+      const companyColor = info.signboardColor || (signDesignCompany === "JR西日本" ? "#008b68" : "#0068b7");
       this.signLineSquare.style.background = info.previousLineColor
         ? `linear-gradient(to right, ${info.previousLineColor} 0 50%, ${companyColor} 50% 100%)`
         : companyColor;
