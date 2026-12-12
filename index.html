@@ -135,33 +135,31 @@
             <div id="catenary-spans" class="catenary-spans"></div>
             <div id="poles" class="poles"></div>
           </div>
-          <div id="station-signboard" class="station-signboard hidden">
+          <div id="station-signboard" class="station-signboard hidden company-jr-east">
+            <div class="sign-company-mark" id="sign-company-mark">JR</div>
             <div class="sign-top">
               <div id="sign-name" class="sign-main-name">-</div>
-              <div id="sign-hiragana" class="sign-hiragana">-</div>
-            </div>
-            <div class="sign-band-row">
-              <div class="sign-arrow-left"></div>
-              <div class="sign-band-body">
-                <div class="sign-side-box sign-side-left">
-                  <span id="sign-prev-name" class="sign-neighbor-kanji"></span>
-                </div>
-                <div id="sign-line-color" class="sign-line-square"></div>
-                <div class="sign-side-box sign-side-right">
-                  <span id="sign-next-name" class="sign-neighbor-kanji"></span>
-                </div>
-              </div>
-              <div class="sign-arrow-right"></div>
-            </div>
-            <div class="sign-romaji-row">
-              <div class="sign-romaji-side sign-romaji-left">
-                <span id="sign-prev-romaji" class="sign-neighbor-romaji"></span>
-              </div>
-              <div class="sign-romaji-center">
+              <div class="sign-main-reading">
+                <span id="sign-hiragana" class="sign-hiragana">-</span>
                 <span id="sign-romaji" class="sign-main-romaji">-</span>
               </div>
-              <div class="sign-romaji-side sign-romaji-right">
-                <span id="sign-next-romaji" class="sign-neighbor-romaji"></span>
+            </div>
+            <div id="sign-line-color" class="sign-band-row">
+              <div class="sign-side-box sign-side-left">
+                <span class="sign-arrow" aria-hidden="true">←</span>
+                <span class="sign-neighbor-copy">
+                  <span id="sign-prev-name" class="sign-neighbor-kanji"></span>
+                  <span id="sign-prev-hiragana" class="sign-neighbor-hiragana"></span>
+                  <span id="sign-prev-romaji" class="sign-neighbor-romaji"></span>
+                </span>
+              </div>
+              <div class="sign-side-box sign-side-right">
+                <span class="sign-neighbor-copy">
+                  <span id="sign-next-name" class="sign-neighbor-kanji"></span>
+                  <span id="sign-next-hiragana" class="sign-neighbor-hiragana"></span>
+                  <span id="sign-next-romaji" class="sign-neighbor-romaji"></span>
+                </span>
+                <span class="sign-arrow" aria-hidden="true">→</span>
               </div>
             </div>
           </div>
