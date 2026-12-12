@@ -4367,8 +4367,8 @@ span.stops-preview {
   box-shadow: 0 7px 18px rgba(0,0,0,.28);
   color: #17232d;
 }
-#station-signboard.company-jr-west { --sign-band-color: #008b68; }
-#station-signboard.company-jr-hokkaido { --sign-band-color: #0068b7; }
+#station-signboard.sign-design-jr-west { --sign-band-color: #008b68; }
+#station-signboard.sign-design-jr-east { --sign-band-color: #0068b7; }
 #station-signboard::before,
 #station-signboard::after {
   top: -22px;
