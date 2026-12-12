@@ -58,7 +58,7 @@ const VEHICLE_CONDITION_PROFILES = Object.freeze({
 });
 const VALID_VEHICLE_TYPES = new Set(Object.keys(VEHICLE_CONDITION_PROFILES));
 const HOKURIKU_JR_EAST_STATIONS = new Set([
-  "高崎", "安中榛名", "軽井沢", "佐久平", "上田", "長野", "飯山", "上越妙高"
+  "東京", "上野", "大宮", "熊谷", "本庄早稲田", "高崎", "安中榛名", "軽井沢", "佐久平", "上田", "長野", "飯山", "上越妙高"
 ]);
 
 function getStationSignCompany(line, station) {
