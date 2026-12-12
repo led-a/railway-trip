@@ -142,7 +142,11 @@ export class UI {
     this.signboard.classList.toggle("company-jr-west", signCompany === "JR西日本");
     this.signboard.classList.toggle("company-jr-hokkaido", signCompany === "JR北海道");
     this.signboard.classList.toggle("company-jr-east", signCompany !== "JR西日本");
-    if (this.signCompanyMark) this.signCompanyMark.textContent = "JR";
+    if (this.signCompanyMark) {
+      const isJrCompany = /^JR/.test(signCompany);
+      this.signCompanyMark.textContent = isJrCompany ? "JR" : "";
+      this.signCompanyMark.hidden = !isJrCompany;
+    }
     this.signboard.classList.toggle("through-line-change", Boolean(info.previousLineColor));
     this.signboard.classList.toggle("no-left-neighbor", !info.prevName);
     this.signboard.classList.toggle("no-right-neighbor", !info.nextName);
