@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>鉄道旅シミュレータ - 発車時刻表・車窓ゲーム</title>
-  <link rel="stylesheet" href="style.css?v=20261213-signboard-company-split2">
+  <link rel="stylesheet" href="style.css?v=20261213-signboard-exact-restore1">
 </head>
 <body>
   <div class="container">
@@ -135,31 +135,25 @@
             <div id="catenary-spans" class="catenary-spans"></div>
             <div id="poles" class="poles"></div>
           </div>
-          <div id="station-signboard" class="station-signboard-layer hidden">
-            <!-- JR東日本: 変更履歴に残る旧来の緑帯＋中央ラインカラー四角のデザイン -->
-            <div class="station-signboard signboard-design-jr-east hidden">
+          <div id="station-signboard-layer" class="station-signboard-layer hidden">
+            <!-- JR東日本: Git履歴の旧デザイン。緑帯の中央にラインカラー四角を配置 -->
+            <div id="station-signboard" class="station-signboard signboard-design-jr-east hidden">
               <div class="sign-top">
                 <div class="sign-main-name" data-sign-field="station-name">-</div>
                 <div class="sign-hiragana" data-sign-field="station-hiragana">-</div>
               </div>
               <div class="sign-band-row">
-                <div class="sign-arrow-left" aria-hidden="true"></div>
+                <div class="sign-arrow-left"></div>
                 <div class="sign-band-body">
                   <div class="sign-side-box sign-side-left">
-                    <div class="sign-east-neighbor-copy">
-                      <span class="sign-neighbor-kanji" data-sign-field="prev-name"></span>
-                      <span class="sign-neighbor-hiragana" data-sign-field="prev-hiragana"></span>
-                    </div>
+                    <span class="sign-neighbor-kanji" data-sign-field="prev-name"></span>
                   </div>
-                  <div class="sign-line-square" data-sign-field="jr-east-line-color" aria-label="路線カラー"></div>
+                  <div class="sign-line-square" data-sign-field="jr-east-line-color"></div>
                   <div class="sign-side-box sign-side-right">
-                    <div class="sign-east-neighbor-copy">
-                      <span class="sign-neighbor-kanji" data-sign-field="next-name"></span>
-                      <span class="sign-neighbor-hiragana" data-sign-field="next-hiragana"></span>
-                    </div>
+                    <span class="sign-neighbor-kanji" data-sign-field="next-name"></span>
                   </div>
                 </div>
-                <div class="sign-arrow-right" aria-hidden="true"></div>
+                <div class="sign-arrow-right"></div>
               </div>
               <div class="sign-romaji-row">
                 <div class="sign-romaji-side sign-romaji-left">
@@ -174,7 +168,7 @@
               </div>
             </div>
 
-            <!-- JR西日本: 白地の駅名部＋緑の横帯に隣駅・矢印をまとめる独立デザイン -->
+            <!-- JR西日本は独立した別デザイン -->
             <div class="station-signboard signboard-design-jr-west hidden">
               <div class="sign-company-mark">JR</div>
               <div class="sign-top">
@@ -364,6 +358,6 @@
       </div>
     </main>
   </div>
-  <script type="module" src="js/main.js?v=20261213-signboard-company-split2"></script>
+  <script type="module" src="js/main.js?v=20261213-signboard-exact-restore1"></script>
 </body>
 </html>
