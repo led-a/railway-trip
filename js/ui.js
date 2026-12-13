@@ -49,8 +49,8 @@ export class UI {
     this.directionTabs = document.getElementById("direction-tabs");
     this.timetableBody = document.getElementById("timetable-body");
     this.resetButton = document.getElementById("btn-reset");
-    this.signboard = document.getElementById("station-signboard");
-    this.signboardEast = this.signboard?.querySelector(".signboard-design-jr-east");
+    this.signboard = document.getElementById("station-signboard-layer");
+    this.signboardEast = document.getElementById("station-signboard");
     this.signboardWest = this.signboard?.querySelector(".signboard-design-jr-west");
   }
   bindTimeScale(callback) {
@@ -144,7 +144,6 @@ export class UI {
       return;
     }
 
-    // 会社名と駅・路線側の上書き設定から表示テンプレートを選ぶ。
     const signCompany = String(info.signCompany || "JR東日本");
     const requestedDesign = String(info.signboardDesign || "");
     const signDesign = ["jr-east", "jr-west"].includes(requestedDesign)
@@ -165,6 +164,7 @@ export class UI {
         element.textContent = value == null ? "" : String(value);
       });
     };
+
     setField("station-name", formatSignboardStationName(info.stationName));
     setField("station-hiragana", info.stationHiragana || "");
     setField("station-romaji", info.stationRomaji || "");
@@ -179,25 +179,33 @@ export class UI {
     activeBoard.classList.toggle("no-left-neighbor", !info.prevName);
     activeBoard.classList.toggle("no-right-neighbor", !info.nextName);
 
-    const signWidth = activeBoard.clientWidth || (signDesign === "jr-west" ? 520 : 460);
-    const signScale = Math.min(1, signWidth / (signDesign === "jr-west" ? 520 : 460));
-    const stationName = activeBoard.querySelector('[data-sign-field="station-name"]');
-    const stationHiragana = activeBoard.querySelector('[data-sign-field="station-hiragana"]');
-    const stationRomaji = activeBoard.querySelector('[data-sign-field="station-romaji"]');
-    const mainTextWidth = Math.max(80, signWidth - 104 * signScale);
-    this.fitSignText(stationName, 40 * signScale, 11 * signScale, mainTextWidth);
-    this.fitSignText(stationHiragana, 16 * signScale, 8 * signScale, mainTextWidth / 2);
-    this.fitSignText(stationRomaji, 17 * signScale, 8 * signScale, mainTextWidth / 2);
-
     if (signDesign === "jr-east") {
-      const lineColor = info.lineColor || info.signboardColor || getLineThemeColor(info.lineName);
+      // Git履歴の旧ロジックを復元。中央の四角に現路線色、
+      // 路線変更駅では上下半分に旧路線色も表示する。
+      const lineColor = info.lineColor || getLineThemeColor(info.lineName);
       const lineSquare = activeBoard.querySelector('[data-sign-field="jr-east-line-color"]');
       if (lineSquare) {
         lineSquare.style.background = info.previousLineColor
           ? `linear-gradient(to bottom, ${lineColor} 0 50%, ${info.previousLineColor} 50% 100%)`
           : lineColor;
       }
+
+      const signWidth = activeBoard.clientWidth || 460;
+      const signScale = Math.min(1, signWidth / 460);
+      const signTextWidth = signWidth - 48 * signScale;
+      this.fitSignText(activeBoard.querySelector('[data-sign-field="station-name"]'), 40 * signScale, 11 * signScale, signTextWidth);
+      this.fitSignText(activeBoard.querySelector('[data-sign-field="station-hiragana"]'), 16 * signScale, 8 * signScale, signTextWidth);
+      this.fitSignText(activeBoard.querySelector('[data-sign-field="station-romaji"]'), 17 * signScale, 8 * signScale, signTextWidth);
+      return;
     }
+
+    // JR西日本テンプレート専用の文字フィット。東日本側の寸法には影響させない。
+    const signWidth = activeBoard.clientWidth || 520;
+    const signScale = Math.min(1, signWidth / 520);
+    const signTextWidth = Math.max(80, signWidth - 104 * signScale);
+    this.fitSignText(activeBoard.querySelector('[data-sign-field="station-name"]'), 40 * signScale, 11 * signScale, signTextWidth);
+    this.fitSignText(activeBoard.querySelector('[data-sign-field="station-hiragana"]'), 16 * signScale, 8 * signScale, signTextWidth / 2);
+    this.fitSignText(activeBoard.querySelector('[data-sign-field="station-romaji"]'), 17 * signScale, 8 * signScale, signTextWidth / 2);
   }
   getTypeBadgeClass(type) {
     if (type.includes("特急")) {
