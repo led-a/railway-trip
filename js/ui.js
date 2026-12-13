@@ -1,5 +1,17 @@
 import { getLineThemeColor, formatSignboardStationName } from "./utils.js";
 
+// 会社ごとに駅名標テンプレートを割り当てる。
+// JR東日本は変更履歴に残る旧デザイン、JR西日本は独立した緑帯デザイン。
+const SIGNBOARD_DESIGN_BY_COMPANY = Object.freeze({
+  "JR東日本": "jr-east",
+  "JR西日本": "jr-west",
+  // 専用デザインを追加するまではJR東日本テンプレートを暫定使用。
+  "JR北海道": "jr-east",
+  "JR東海": "jr-east",
+  "JR四国": "jr-east",
+  "JR九州": "jr-east"
+});
+
 export class UI {
   constructor() {
     this.trainTitle = document.getElementById("train-title");
@@ -135,18 +147,9 @@ export class UI {
     // 会社名と駅・路線側の上書き設定から表示テンプレートを選ぶ。
     const signCompany = String(info.signCompany || "JR東日本");
     const requestedDesign = String(info.signboardDesign || "");
-    const signDesignByCompany = {
-      "JR東日本": "jr-east",
-      "JR西日本": "jr-west",
-      // 他社は個別デザインを追加するまでJR東日本テンプレートを暫定利用。
-      "JR北海道": "jr-east",
-      "JR東海": "jr-east",
-      "JR四国": "jr-east",
-      "JR九州": "jr-east"
-    };
     const signDesign = ["jr-east", "jr-west"].includes(requestedDesign)
       ? requestedDesign
-      : (signDesignByCompany[signCompany] || "jr-east");
+      : (SIGNBOARD_DESIGN_BY_COMPANY[signCompany] || "jr-east");
 
     this.signboard.classList.remove("hidden");
     this.signboard.dataset.company = signCompany;
@@ -187,11 +190,11 @@ export class UI {
     this.fitSignText(stationRomaji, 17 * signScale, 8 * signScale, mainTextWidth / 2);
 
     if (signDesign === "jr-east") {
-      const lineColor = info.signboardColor || info.lineColor || getLineThemeColor(info.lineName);
+      const lineColor = info.lineColor || info.signboardColor || getLineThemeColor(info.lineName);
       const lineSquare = activeBoard.querySelector('[data-sign-field="jr-east-line-color"]');
       if (lineSquare) {
         lineSquare.style.background = info.previousLineColor
-          ? `linear-gradient(to right, ${info.previousLineColor} 0 50%, ${lineColor} 50% 100%)`
+          ? `linear-gradient(to bottom, ${lineColor} 0 50%, ${info.previousLineColor} 50% 100%)`
           : lineColor;
       }
     }
