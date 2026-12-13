@@ -1,7 +1,7 @@
 import { parseTimeToSeconds, formatSecondsToTime, registerStationInfo } from "./utils.js";
-import { TrainSimulator } from "./train.js?v=20261213-signboard-exact-restore1";
+import { TrainSimulator } from "./train.js?v=20261213-signboard-exact-restore2";
 import { Scenery } from "./scenery.js?v=20261212-signboard4";
-import { UI } from "./ui.js?v=20261213-signboard-exact-restore1";
+import { UI } from "./ui.js?v=20261213-signboard-exact-restore2";
 import { SoundEffects } from "./sound.js";
 
 function getInitialGameTimeSeconds(startTime) {
