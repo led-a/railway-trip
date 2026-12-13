@@ -4518,3 +4518,111 @@ span.stops-preview {
   left: calc(50% - var(--band-center-shift)) !important;
 }
 
+
+
+/* JR西日本駅名標: スマートフォン向けの幅・文字間隔調整 */
+@media (max-width: 640px) {
+  .station-signboard-layer .signboard-design-jr-west {
+    width: min(94%, 420px);
+    max-width: 420px;
+    --sign-band-height: clamp(36px, 10.5vw, 42px);
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-top {
+    min-height: 82px;
+    padding: 7px 28px 6px !important;
+    gap: 2px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-company-mark {
+    top: 8px;
+    left: 8px;
+    font-size: 16px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-main-name {
+    font-size: clamp(19px, 6.4vw, 27px);
+    letter-spacing: .04em;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-main-reading {
+    gap: 5px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-hiragana,
+  .station-signboard-layer .signboard-design-jr-west .sign-main-romaji {
+    font-size: clamp(8px, 2.8vw, 11px);
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-band-row {
+    padding: 0 2px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-side-box {
+    gap: 2px;
+    padding: 0 2px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-neighbor-kanji {
+    font-size: clamp(9px, 3vw, 12px);
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-neighbor-hiragana,
+  .station-signboard-layer .signboard-design-jr-west .sign-neighbor-romaji {
+    font-size: clamp(7px, 2vw, 8px);
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-arrow {
+    flex-basis: 16px;
+    width: 16px;
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 380px) {
+  .station-signboard-layer .signboard-design-jr-west {
+    width: calc(100% - 8px);
+    max-width: 360px;
+    --sign-band-height: 36px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-top {
+    min-height: 76px;
+    padding: 6px 25px 5px !important;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-company-mark {
+    top: 7px;
+    left: 7px;
+    font-size: 14px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-main-name {
+    font-size: clamp(18px, 6.2vw, 23px);
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-main-reading {
+    gap: 3px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-side-box {
+    gap: 1px;
+    padding-right: 1px;
+    padding-left: 1px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-neighbor-kanji {
+    font-size: clamp(8px, 2.8vw, 10px);
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-neighbor-hiragana,
+  .station-signboard-layer .signboard-design-jr-west .sign-neighbor-romaji {
+    font-size: 7px;
+  }
+
+  .station-signboard-layer .signboard-design-jr-west .sign-arrow {
+    flex-basis: 14px;
+    width: 14px;
+    font-size: 17px;
+  }
+}
