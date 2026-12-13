@@ -58,6 +58,7 @@ const VEHICLE_CONDITION_PROFILES = Object.freeze({
 });
 const VALID_VEHICLE_TYPES = new Set(Object.keys(VEHICLE_CONDITION_PROFILES));
 const HOKURIKU_JR_EAST_STATIONS = new Set([
+  "東京", "上野", "大宮", "熊谷", "本庄早稲田",
   "高崎", "安中榛名", "軽井沢", "佐久平", "上田", "長野", "飯山", "上越妙高"
 ]);
 const OITO_JR_WEST_STATIONS = new Set([
@@ -987,8 +988,23 @@ export class TrainSimulator {
       const prev = this.getPreviousStop(this.activeTrain, this.stopIndex);
       const next = this.getNextStop(this.activeTrain, this.stopIndex);
 
-      let displayLineId = curr.lineId || this.activeLine.id;
-      let displayLineName = curr.lineName || this.activeLine.name;
+      // 駅名標の会社・デザインは、次駅ではなく現在駅の所属区間で判定する。
+      // 直通列車では次駅のlineIdへ表示用路線を切り替えるため、判定用情報を先に保持する。
+      const currentSegmentLineId = curr.lineId || this.activeLine.id;
+      const currentSegmentLineName = curr.lineName || this.activeLine.name;
+      const currentSegmentLine = this.lines.find((line) => line.id === currentSegmentLineId)
+        || this.lines.find((line) => line.name === currentSegmentLineName)
+        || this.activeLine;
+      const currentSegmentStations = this.getLineStations(currentSegmentLineId, currentSegmentLineName);
+      const currentSegmentStationIndex = currentSegmentStations.findIndex((station) =>
+        this.isSameStation(station.name, curr.name)
+      );
+      const currentSegmentStationDetails = currentSegmentStationIndex >= 0
+        ? currentSegmentStations[currentSegmentStationIndex]
+        : curr;
+
+      let displayLineId = currentSegmentLineId;
+      let displayLineName = currentSegmentLineName;
       if (next && (next.lineName || next.lineId)) {
         const nextLineName = next.lineName || displayLineName;
         const nextLineId = next.lineId || displayLineId;
@@ -1066,8 +1082,8 @@ export class TrainSimulator {
         lineName: displayLineName,
         lineColor,
         previousLineColor,
-        signCompany: getStationSignCompany(displayLine, stationDetails),
-        signboardDesign: stationDetails?.signboardDesign || displayLine?.signboardDesign || "",
+        signCompany: getStationSignCompany(currentSegmentLine, currentSegmentStationDetails),
+        signboardDesign: currentSegmentStationDetails?.signboardDesign || currentSegmentLine?.signboardDesign || "",
         signboardColor: stationDetails?.signboardColor || displayLine?.signboardColor || "",
         prevName: leftName,
         prevHiragana: leftName ? getStationHiragana(leftName) : "",
