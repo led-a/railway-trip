@@ -957,6 +957,8 @@ button.active,
 .signboard-design-jr-east {
   --band-height: 28px;
   --arrow-width: 26px;
+  --band-edge-margin: 12px;
+  --band-center-shift: 6px;
   --sign-green: #378640;
   position: absolute;
   top: 22px;
@@ -2522,6 +2524,8 @@ span.stops-preview {
   .signboard-design-jr-east {
     --band-height: 22px;
     --arrow-width: 18px;
+    --band-edge-margin: 8px;
+    --band-center-shift: 4px;
     top: 12px;
     width: 90%;
     max-width: 340px;
@@ -3927,30 +3931,6 @@ span.stops-preview {
 .station-signboard.no-right-neighbor .sign-side-right {
   display: none !important;
 }
-.station-signboard.no-left-neighbor .sign-line-square {
-  position: absolute !important;
-  top: 50%;
-  left: calc(50% + 6px) !important;
-  transform: translate(-50%, -50%);
-  z-index: 4;
-  margin: 0;
-}
-.station-signboard.no-right-neighbor .sign-line-square {
-  position: absolute !important;
-  top: 50%;
-  left: calc(50% - 6px) !important;
-  transform: translate(-50%, -50%);
-  z-index: 4;
-  margin: 0;
-}
-@media (max-width: 768px) {
-  .station-signboard.no-left-neighbor .sign-line-square {
-    left: calc(50% + 4px) !important;
-  }
-  .station-signboard.no-right-neighbor .sign-line-square {
-    left: calc(50% - 4px) !important;
-  }
-}
 .station-signboard.no-left-neighbor .sign-romaji-left,
 .station-signboard.no-right-neighbor .sign-romaji-right {
   display: none !important;
@@ -4203,15 +4183,6 @@ span.stops-preview {
 }
 
 
-
-/* JR東日本専用: 始発・終着駅のラインカラー位置を帯の中央に統一 */
-.station-signboard.signboard-design-jr-east.no-left-neighbor .sign-line-square,
-.station-signboard.signboard-design-jr-east.no-right-neighbor .sign-line-square {
-  top: 50% !important;
-  left: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  margin: 0 !important;
-}
 
 /* JR西日本専用駅名標。JR東日本の旧来デザインには適用しない。 */
 .station-signboard-layer {
@@ -4502,7 +4473,7 @@ span.stops-preview {
   }
 }
 
-/* JR東日本駅名標: 帯・ラインカラー・始終端の寸法を統一 */
+/* JR東日本駅名標: 正方形の高さ・中心位置と始終端の継ぎ目を補正 */
 #station-signboard.signboard-design-jr-east .sign-band-row {
   position: relative;
 }
@@ -4516,17 +4487,34 @@ span.stops-preview {
   left: 50% !important;
   transform: translateX(-50%) !important;
   margin: 0 !important;
+  z-index: 4;
 }
+/* 隣駅のない側は「帯の外側margin + 通常の三角形幅」で矩形を延長。
+   1px重ねて背景の白い継ぎ目を出さない。 */
 #station-signboard.signboard-design-jr-east.no-left-neighbor .sign-arrow-left {
-  width: calc(var(--arrow-width) + 12px);
-  flex-basis: calc(var(--arrow-width) + 12px);
+  box-sizing: border-box;
+  width: calc(var(--band-edge-margin) + var(--arrow-width));
+  flex: 0 0 calc(var(--band-edge-margin) + var(--arrow-width));
   clip-path: none;
-  margin-right: 0;
+  margin-right: -1px;
+  border-radius: 0;
+  background-color: var(--sign-green);
 }
 #station-signboard.signboard-design-jr-east.no-right-neighbor .sign-arrow-right {
-  width: calc(var(--arrow-width) + 12px);
-  flex-basis: calc(var(--arrow-width) + 12px);
+  box-sizing: border-box;
+  width: calc(var(--band-edge-margin) + var(--arrow-width));
+  flex: 0 0 calc(var(--band-edge-margin) + var(--arrow-width));
   clip-path: none;
-  margin-left: 0;
+  margin-left: -1px;
+  border-radius: 0;
+  background-color: var(--sign-green);
+}
+/* 正方形は帯本体（左右の矢印を除いた部分）の中心へ。
+   始発・終着側の矩形延長分だけ、中心をmarginの半分ずらす。 */
+#station-signboard.signboard-design-jr-east.no-left-neighbor .sign-line-square {
+  left: calc(50% + var(--band-center-shift)) !important;
+}
+#station-signboard.signboard-design-jr-east.no-right-neighbor .sign-line-square {
+  left: calc(50% - var(--band-center-shift)) !important;
 }
 
