@@ -4202,6 +4202,32 @@ span.stops-preview {
 }
 
 
+/* JR東日本旧デザインの隣駅表記。かな情報も残し、小さく補助表示する。 */
+#station-signboard .signboard-design-jr-east .sign-east-neighbor-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+#station-signboard .signboard-design-jr-east .sign-neighbor-hiragana {
+  display: block;
+  max-width: 100%;
+  color: #fff;
+  font-size: clamp(6px, .55em, 8px);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#station-signboard .signboard-design-jr-east .sign-side-left .sign-neighbor-hiragana {
+  margin-left: .8em;
+}
+#station-signboard .signboard-design-jr-east .sign-side-right .sign-neighbor-hiragana {
+  margin-right: .8em;
+}
+
 /* JR西日本専用駅名標。JR東日本の旧来デザインには適用しない。 */
 #station-signboard {
   position: absolute;
