@@ -4501,3 +4501,32 @@ span.stops-preview {
     font-size: 19px;
   }
 }
+
+/* JR東日本駅名標: 帯・ラインカラー・始終端の寸法を統一 */
+#station-signboard.signboard-design-jr-east .sign-band-row {
+  position: relative;
+}
+#station-signboard.signboard-design-jr-east .sign-line-square {
+  box-sizing: border-box;
+  width: var(--band-height) !important;
+  height: var(--band-height) !important;
+  min-width: var(--band-height);
+  min-height: var(--band-height);
+  top: 0 !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+}
+#station-signboard.signboard-design-jr-east.no-left-neighbor .sign-arrow-left {
+  width: calc(var(--arrow-width) + 12px);
+  flex-basis: calc(var(--arrow-width) + 12px);
+  clip-path: none;
+  margin-right: 0;
+}
+#station-signboard.signboard-design-jr-east.no-right-neighbor .sign-arrow-right {
+  width: calc(var(--arrow-width) + 12px);
+  flex-basis: calc(var(--arrow-width) + 12px);
+  clip-path: none;
+  margin-left: 0;
+}
+
