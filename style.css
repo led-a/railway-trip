@@ -1010,6 +1010,7 @@ button.active,
 .signboard-design-jr-east .sign-band-row {
   display: flex;
   align-items: stretch;
+  position: relative;
   height: var(--band-height);
   margin: 2px 12px 0;
 }
@@ -1029,6 +1030,7 @@ button.active,
 .signboard-design-jr-east.no-left-neighbor .sign-arrow-left {
   clip-path: none;
   margin-right: 0;
+  border-radius: 0;
 }
 .signboard-design-jr-east .sign-band-body {
   flex: 1;
@@ -1070,16 +1072,14 @@ button.active,
 .signboard-design-jr-east .sign-line-square {
   width: var(--band-height);
   height: var(--band-height);
-  flex-shrink: 0;
+  flex: 0 0 var(--band-height);
   background-color: var(--accent);
-  position: relative;
-  left: 0;
-}
-.signboard-design-jr-east.no-left-neighbor .sign-line-square {
-  left: 6px;
-}
-.signboard-design-jr-east.no-right-neighbor .sign-line-square {
-  left: -6px;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  margin: 0;
 }
 .signboard-design-jr-east .sign-arrow-right {
   width: var(--arrow-width);
@@ -1091,6 +1091,7 @@ button.active,
 .signboard-design-jr-east.no-right-neighbor .sign-arrow-right {
   clip-path: none;
   margin-left: 0;
+  border-radius: 0;
 }
 .signboard-design-jr-east .sign-romaji-row {
   display: flex;
