@@ -4202,9 +4202,17 @@ span.stops-preview {
 }
 
 
-/* 駅名標: JR東日本を標準、JR西日本は久宝寺駅の緑帯を参考にする */
+/* JR西日本専用駅名標。JR東日本の旧来デザインには適用しない。 */
 #station-signboard {
-  --sign-band-color: #0068b7;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  pointer-events: none;
+}
+#station-signboard .signboard-design-jr-west {
+  --sign-band-color: #008b68;
   --sign-band-height: 46px;
   position: absolute;
   top: 18px;
@@ -4220,17 +4228,16 @@ span.stops-preview {
   border-radius: 2px;
   box-shadow: 0 7px 18px rgba(0,0,0,.28);
   color: #17232d;
+  pointer-events: auto;
 }
-#station-signboard.sign-design-jr-west { --sign-band-color: #008b68; }
-#station-signboard.sign-design-jr-east { --sign-band-color: #0068b7; }
-#station-signboard::before,
-#station-signboard::after {
+#station-signboard .signboard-design-jr-west::before,
+#station-signboard .signboard-design-jr-west::after {
   top: -22px;
   height: 22px;
   width: 3px;
   background: #68737a;
 }
-#station-signboard .sign-company-mark {
+#station-signboard .signboard-design-jr-west .sign-company-mark {
   position: absolute;
   z-index: 2;
   top: 13px;
@@ -4243,7 +4250,7 @@ span.stops-preview {
   line-height: 1;
   letter-spacing: -2px;
 }
-#station-signboard .sign-top {
+#station-signboard .signboard-design-jr-west .sign-top {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4256,7 +4263,7 @@ span.stops-preview {
   text-align: center !important;
   background: #f7f8f7;
 }
-#station-signboard .sign-main-name {
+#station-signboard .signboard-design-jr-west .sign-main-name {
   display: block;
   width: 100% !important;
   max-width: 100% !important;
@@ -4269,7 +4276,7 @@ span.stops-preview {
   text-align: center !important;
   white-space: nowrap;
 }
-#station-signboard .sign-main-reading {
+#station-signboard .signboard-design-jr-west .sign-main-reading {
   display: flex;
   align-items: baseline;
   justify-content: center;
@@ -4279,8 +4286,8 @@ span.stops-preview {
   min-width: 0;
   text-align: center;
 }
-#station-signboard .sign-hiragana,
-#station-signboard .sign-main-romaji {
+#station-signboard .signboard-design-jr-west .sign-hiragana,
+#station-signboard .signboard-design-jr-west .sign-main-romaji {
   display: inline-block;
   width: auto;
   max-width: 100% !important;
@@ -4293,11 +4300,11 @@ span.stops-preview {
   white-space: nowrap;
   text-align: center !important;
 }
-#station-signboard .sign-main-romaji {
+#station-signboard .signboard-design-jr-west .sign-main-romaji {
   font-family: Arial, Helvetica, sans-serif;
   letter-spacing: .01em;
 }
-#station-signboard #sign-line-color.sign-band-row {
+#station-signboard .signboard-design-jr-west .sign-band-row {
   display: flex;
   align-items: stretch;
   justify-content: space-between;
@@ -4311,7 +4318,7 @@ span.stops-preview {
   background: var(--sign-band-color);
   color: #fff;
 }
-#station-signboard .sign-side-box {
+#station-signboard .signboard-design-jr-west .sign-side-box {
   display: flex;
   align-items: center;
   flex: 1 1 50%;
@@ -4321,9 +4328,9 @@ span.stops-preview {
   box-sizing: border-box;
   color: #fff;
 }
-#station-signboard .sign-side-left { justify-content: flex-start; text-align: left; }
-#station-signboard .sign-side-right { justify-content: flex-end; text-align: right; }
-#station-signboard .sign-neighbor-copy {
+#station-signboard .signboard-design-jr-west .sign-side-left { justify-content: flex-start; text-align: left; }
+#station-signboard .signboard-design-jr-west .sign-side-right { justify-content: flex-end; text-align: right; }
+#station-signboard .signboard-design-jr-west .sign-neighbor-copy {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -4331,7 +4338,7 @@ span.stops-preview {
   max-width: 100%;
   line-height: 1;
 }
-#station-signboard .sign-neighbor-kanji {
+#station-signboard .signboard-design-jr-west .sign-neighbor-kanji {
   display: block;
   overflow: hidden;
   color: #fff;
@@ -4342,8 +4349,8 @@ span.stops-preview {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#station-signboard .sign-neighbor-hiragana,
-#station-signboard .sign-neighbor-romaji {
+#station-signboard .signboard-design-jr-west .sign-neighbor-hiragana,
+#station-signboard .signboard-design-jr-west .sign-neighbor-romaji {
   display: block;
   overflow: hidden;
   color: rgba(255,255,255,.95);
@@ -4354,7 +4361,7 @@ span.stops-preview {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#station-signboard .sign-arrow {
+#station-signboard .signboard-design-jr-west .sign-arrow {
   flex: 0 0 auto;
   color: #fff;
   font-family: Arial, sans-serif;
@@ -4362,247 +4369,121 @@ span.stops-preview {
   font-weight: 400;
   line-height: 1;
 }
-#station-signboard.no-left-neighbor .sign-side-left,
-#station-signboard.no-right-neighbor .sign-side-right { visibility: hidden; }
-@media (max-width: 640px) {
-  #station-signboard {
-    width: min(520px, 96%);
-    max-width: 96%;
-    top: 12px;
-    --sign-band-height: 42px;
-  }
-  #station-signboard .sign-company-mark {
-    top: 11px;
-    left: 13px;
-    font-size: 19px;
-  }
-  #station-signboard .sign-top {
-    min-height: 90px;
-    padding: 8px 40px 7px !important;
-  }
-  #station-signboard .sign-main-name { font-size: clamp(25px, 9vw, 36px); }
-  #station-signboard .sign-main-reading { gap: 8px; }
-  #station-signboard #sign-line-color.sign-band-row { padding: 0 3px; }
-  #station-signboard .sign-side-box { gap: 4px; padding: 0 2px; }
-  #station-signboard .sign-neighbor-kanji { font-size: clamp(12px, 3.7vw, 15px); }
-  #station-signboard .sign-neighbor-hiragana,
-  #station-signboard .sign-neighbor-romaji { font-size: clamp(7px, 2.5vw, 9px); }
+#station-signboard .signboard-design-jr-west.no-left-neighbor .sign-side-left,
+#station-signboard .signboard-design-jr-west.no-right-neighbor .sign-side-right {
+  display: none;
 }
-
-
-/* スマホ駅名標: viewport幅基準のシンプルな2段レイアウト */
+#station-signboard .signboard-design-jr-west.no-left-neighbor .sign-side-right,
+#station-signboard .signboard-design-jr-west.no-right-neighbor .sign-side-left {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+}
 @media (max-width: 768px) {
-  #station-signboard {
-    position: absolute !important;
-    top: 8px !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
-    width: calc(100% - 8px) !important;
-    max-width: 520px !important;
-    min-width: 0 !important;
-    padding: 0 !important;
-    border: 2px solid #b8c2ca !important;
-    border-radius: 2px !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
+  #station-signboard .signboard-design-jr-west {
+    top: 8px;
+    left: 50%;
+    width: calc(100% - 8px);
+    max-width: 520px;
+    min-width: 0;
     --sign-band-height: clamp(40px, 11vw, 46px);
   }
-
-  #station-signboard::before,
-  #station-signboard::after {
-    top: -12px !important;
-    width: 2px !important;
-    height: 12px !important;
+  #station-signboard .signboard-design-jr-west::before,
+  #station-signboard .signboard-design-jr-west::after {
+    top: -12px;
+    width: 2px;
+    height: 12px;
   }
-
-  #station-signboard::before { left: 22px !important; }
-  #station-signboard::after { right: 22px !important; }
-
-  #station-signboard .sign-top {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    min-height: 86px !important;
+  #station-signboard .signboard-design-jr-west::before { left: 22px; }
+  #station-signboard .signboard-design-jr-west::after { right: 22px; }
+  #station-signboard .signboard-design-jr-west .sign-top {
+    min-height: 86px;
     padding: 8px 34px 7px !important;
-    gap: 3px !important;
-    box-sizing: border-box !important;
-    text-align: center !important;
-    overflow: hidden !important;
+    gap: 3px;
   }
-
-  #station-signboard .sign-company-mark {
-    top: 9px !important;
-    left: 10px !important;
-    font-size: 17px !important;
-    line-height: 1 !important;
+  #station-signboard .signboard-design-jr-west .sign-company-mark {
+    top: 9px;
+    left: 10px;
+    font-size: 17px;
   }
-
-  #station-signboard .sign-main-name {
-    display: block !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
+  #station-signboard .signboard-design-jr-west .sign-main-name {
     font-size: clamp(22px, 7.2vw, 32px);
-    line-height: 1.08 !important;
-    letter-spacing: .06em !important;
-    text-align: center !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    box-sizing: border-box !important;
+    letter-spacing: .06em;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-
-  #station-signboard .sign-main-reading {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-    align-items: center !important;
-    justify-items: stretch !important;
-    gap: 8px !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
+  #station-signboard .signboard-design-jr-west .sign-main-reading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
   }
-
-  #station-signboard .sign-hiragana,
-  #station-signboard .sign-main-romaji {
-    display: block !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
+  #station-signboard .signboard-design-jr-west .sign-hiragana,
+  #station-signboard .signboard-design-jr-west .sign-main-romaji {
+    display: block;
+    width: 100%;
+    min-width: 0;
     font-size: clamp(9px, 3.1vw, 13px);
-    line-height: 1.15 !important;
-    text-align: center !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    box-sizing: border-box !important;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-
-  #station-signboard #sign-line-color.sign-band-row {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: stretch !important;
-    justify-content: space-between !important;
-    width: 100% !important;
-    height: var(--sign-band-height) !important;
-    min-height: var(--sign-band-height) !important;
-    margin: 0 !important;
-    padding: 0 3px !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
+  #station-signboard .signboard-design-jr-west .sign-band-row {
+    flex-wrap: nowrap;
+    height: var(--sign-band-height);
+    min-height: var(--sign-band-height);
+    padding: 0 3px;
   }
-
-  #station-signboard .sign-side-box {
-    display: flex !important;
-    flex: 1 1 50% !important;
-    width: 50% !important;
-    min-width: 0 !important;
-    max-width: 50% !important;
-    align-items: center !important;
-    gap: 4px !important;
-    margin: 0 !important;
-    padding: 0 3px !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
+  #station-signboard .signboard-design-jr-west .sign-side-box {
+    flex: 1 1 50%;
+    width: 50%;
+    min-width: 0;
+    max-width: 50%;
+    gap: 4px;
+    padding: 0 3px;
+    overflow: hidden;
   }
-
-  #station-signboard .sign-side-left { justify-content: flex-start !important; }
-  #station-signboard .sign-side-right { justify-content: flex-end !important; }
-
-  #station-signboard .sign-neighbor-copy {
-    display: flex !important;
-    flex: 1 1 0 !important;
-    flex-direction: column !important;
-    justify-content: center !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
+  #station-signboard .signboard-design-jr-west .sign-neighbor-copy {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
-
-  #station-signboard .sign-neighbor-kanji {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    font-size: clamp(10px, 3.4vw, 14px) !important;
-    line-height: 1.05 !important;
-    letter-spacing: 0 !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+  #station-signboard .signboard-design-jr-west .sign-neighbor-kanji {
+    font-size: clamp(10px, 3.4vw, 14px);
+    letter-spacing: 0;
   }
-
-  #station-signboard .sign-neighbor-hiragana,
-  #station-signboard .sign-neighbor-romaji {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    font-size: clamp(7px, 2.25vw, 9px) !important;
-    line-height: 1.08 !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+  #station-signboard .signboard-design-jr-west .sign-neighbor-hiragana,
+  #station-signboard .signboard-design-jr-west .sign-neighbor-romaji {
+    font-size: clamp(7px, 2.25vw, 9px);
   }
-
-  #station-signboard .sign-arrow {
-    display: inline-flex !important;
-    flex: 0 0 19px !important;
-    width: 19px !important;
-    align-items: center !important;
-    justify-content: center !important;
-    font-size: 22px !important;
-    line-height: 1 !important;
-  }
-
-  #station-signboard.no-left-neighbor .sign-side-left,
-  #station-signboard.no-right-neighbor .sign-side-right {
-    display: none !important;
-  }
-
-  #station-signboard.no-left-neighbor .sign-side-right,
-  #station-signboard.no-right-neighbor .sign-side-left {
-    flex: 1 1 100% !important;
-    width: 100% !important;
-    max-width: 100% !important;
+  #station-signboard .signboard-design-jr-west .sign-arrow {
+    display: inline-flex;
+    flex: 0 0 19px;
+    width: 19px;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
   }
 }
-
 @media (max-width: 360px) {
-  #station-signboard .sign-top {
-    min-height: 80px !important;
+  #station-signboard .signboard-design-jr-west .sign-top {
+    min-height: 80px;
     padding-right: 29px !important;
     padding-left: 29px !important;
   }
-
-  #station-signboard .sign-company-mark {
-    top: 7px !important;
-    left: 7px !important;
-    font-size: 14px !important;
+  #station-signboard .signboard-design-jr-west .sign-company-mark {
+    top: 7px;
+    left: 7px;
+    font-size: 14px;
   }
-
-  #station-signboard .sign-side-box {
-    gap: 2px !important;
-    padding-right: 1px !important;
-    padding-left: 1px !important;
+  #station-signboard .signboard-design-jr-west .sign-side-box {
+    gap: 2px;
+    padding-right: 1px;
+    padding-left: 1px;
   }
-
-  #station-signboard .sign-arrow {
-    flex-basis: 16px !important;
-    width: 16px !important;
-    font-size: 19px !important;
+  #station-signboard .signboard-design-jr-west .sign-arrow {
+    flex-basis: 16px;
+    width: 16px;
+    font-size: 19px;
   }
 }
