@@ -4203,6 +4203,16 @@ span.stops-preview {
 }
 
 
+
+/* JR東日本専用: 始発・終着駅のラインカラー位置を帯の中央に統一 */
+.station-signboard.signboard-design-jr-east.no-left-neighbor .sign-line-square,
+.station-signboard.signboard-design-jr-east.no-right-neighbor .sign-line-square {
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+}
+
 /* JR西日本専用駅名標。JR東日本の旧来デザインには適用しない。 */
 .station-signboard-layer {
   position: absolute;
