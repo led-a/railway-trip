@@ -182,7 +182,7 @@ export class UI {
     if (signDesign === "jr-east") {
       // Git履歴の旧ロジックを復元。中央の四角に現路線色、
       // 路線変更駅では上下半分に旧路線色も表示する。
-      const lineColor = info.lineColor || getLineThemeColor(info.lineName);
+      const lineColor = info.signboardColor || info.lineColor || getLineThemeColor(info.lineName);
       const lineSquare = activeBoard.querySelector('[data-sign-field="jr-east-line-color"]');
       if (lineSquare) {
         lineSquare.style.background = info.previousLineColor
