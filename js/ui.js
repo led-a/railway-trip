@@ -38,17 +38,8 @@ export class UI {
     this.timetableBody = document.getElementById("timetable-body");
     this.resetButton = document.getElementById("btn-reset");
     this.signboard = document.getElementById("station-signboard");
-    this.signName = document.getElementById("sign-name");
-    this.signHiragana = document.getElementById("sign-hiragana");
-    this.signRomaji = document.getElementById("sign-romaji");
-    this.signLineSquare = document.getElementById("sign-line-color");
-    this.signPrevName = document.getElementById("sign-prev-name");
-    this.signPrevRomaji = document.getElementById("sign-prev-romaji");
-    this.signNextName = document.getElementById("sign-next-name");
-    this.signNextRomaji = document.getElementById("sign-next-romaji");
-    this.signPrevHiragana = document.getElementById("sign-prev-hiragana");
-    this.signNextHiragana = document.getElementById("sign-next-hiragana");
-    this.signCompanyMark = document.getElementById("sign-company-mark");
+    this.signboardEast = this.signboard?.querySelector(".signboard-design-jr-east");
+    this.signboardWest = this.signboard?.querySelector(".signboard-design-jr-west");
   }
   bindTimeScale(callback) {
     const minScale = 0.25;
@@ -136,69 +127,73 @@ export class UI {
   updateSignboard(info) {
     if (!info || !info.visible) {
       this.signboard.classList.add("hidden");
+      this.signboardEast?.classList.add("hidden");
+      this.signboardWest?.classList.add("hidden");
       return;
     }
-    this.signboard.classList.remove("hidden");
+
+    // 会社名と駅・路線側の上書き設定から表示テンプレートを選ぶ。
     const signCompany = String(info.signCompany || "JR東日本");
+    const requestedDesign = String(info.signboardDesign || "");
+    const signDesignByCompany = {
+      "JR東日本": "jr-east",
+      "JR西日本": "jr-west",
+      // 他社は個別デザインを追加するまでJR東日本テンプレートを暫定利用。
+      "JR北海道": "jr-east",
+      "JR東海": "jr-east",
+      "JR四国": "jr-east",
+      "JR九州": "jr-east"
+    };
+    const signDesign = ["jr-east", "jr-west"].includes(requestedDesign)
+      ? requestedDesign
+      : (signDesignByCompany[signCompany] || "jr-east");
+
+    this.signboard.classList.remove("hidden");
     this.signboard.dataset.company = signCompany;
-    const signDesignCompany = signCompany === "JR西日本" ? "JR西日本" : "JR東日本";
-    const signDesignColor = info.signboardColor ||
-      (signDesignCompany === "JR西日本" ? "#008b68" : "#0068b7");
-    this.signboard.dataset.company = signCompany;
-    this.signboard.dataset.signDesignCompany = signDesignCompany;
-    this.signboard.classList.remove("sign-design-jr-east", "sign-design-jr-west");
-    this.signboard.classList.toggle("company-jr-west", signCompany === "JR西日本");
-    this.signboard.classList.toggle("company-jr-hokkaido", signCompany === "JR北海道");
-    this.signboard.classList.toggle("company-jr-east", signCompany === "JR東日本");
-    this.signboard.classList.add(signDesignCompany === "JR西日本"
-      ? "sign-design-jr-west"
-      : "sign-design-jr-east");
-    // CSSクラスの競合・古いスタイルが残っても、会社別の帯色を確実に適用する。
-    this.signboard.style.setProperty("--sign-band-color", signDesignColor);
-    if (this.signCompanyMark) {
-      const isJrCompany = /^JR/.test(signCompany);
-      this.signCompanyMark.textContent = isJrCompany ? "JR" : "";
-      this.signCompanyMark.hidden = !isJrCompany;
-    }
-    this.signboard.classList.toggle("through-line-change", Boolean(info.previousLineColor));
-    this.signboard.classList.toggle("no-left-neighbor", !info.prevName);
-    this.signboard.classList.toggle("no-right-neighbor", !info.nextName);
-    this.signName.textContent = formatSignboardStationName(info.stationName);
-    if (this.signHiragana) {
-      this.signHiragana.textContent = info.stationHiragana || "";
-    }
-    if (this.signRomaji) {
-      this.signRomaji.textContent = info.stationRomaji || "";
-    }
-    const signWidth = this.signboard.clientWidth || 460;
-    const signScale = Math.min(1, signWidth / 460);
-    const signTextWidth = Math.max(80, signWidth - 104 * signScale);
-    const readingTextWidth = Math.max(58, (signTextWidth - 12 * signScale) / 2);
-    this.fitSignText(this.signName, 40 * signScale, 11 * signScale, signTextWidth);
-    this.fitSignText(this.signHiragana, 16 * signScale, 8 * signScale, readingTextWidth);
-    this.fitSignText(this.signRomaji, 17 * signScale, 8 * signScale, readingTextWidth);
-    if (this.signLineSquare) {
-      this.signLineSquare.style.background = info.previousLineColor
-        ? `linear-gradient(to right, ${info.previousLineColor} 0 50%, ${signDesignColor} 50% 100%)`
-        : signDesignColor;
-    }
-    if (this.signPrevName) {
-      this.signPrevName.textContent = info.prevName ? formatSignboardStationName(info.prevName) : "";
-    }
-    if (this.signPrevHiragana) {
-      this.signPrevHiragana.textContent = info.prevHiragana || "";
-    }
-    if (this.signPrevRomaji) {
-      this.signPrevRomaji.textContent = info.prevRomaji || "";
-    }
-    if (this.signNextName) {
-      this.signNextName.textContent = info.nextName ? formatSignboardStationName(info.nextName) : "";
-    }
-    if (this.signNextHiragana) {
-      this.signNextHiragana.textContent = info.nextHiragana || "";
-    }
-    if (this.signNextRomaji) {
-      this.signNextRomaji.textContent = info.nextRomaji || "";
+    this.signboard.dataset.signDesign = signDesign;
+    this.signboardEast?.classList.toggle("hidden", signDesign !== "jr-east");
+    this.signboardWest?.classList.toggle("hidden", signDesign !== "jr-west");
+
+    const activeBoard = signDesign === "jr-west" ? this.signboardWest : this.signboardEast;
+    if (!activeBoard) return;
+
+    const setField = (field, value) => {
+      activeBoard.querySelectorAll(`[data-sign-field="${field}"]`).forEach((element) => {
+        element.textContent = value == null ? "" : String(value);
+      });
+    };
+    setField("station-name", formatSignboardStationName(info.stationName));
+    setField("station-hiragana", info.stationHiragana || "");
+    setField("station-romaji", info.stationRomaji || "");
+    setField("prev-name", info.prevName ? formatSignboardStationName(info.prevName) : "");
+    setField("prev-hiragana", info.prevHiragana || "");
+    setField("prev-romaji", info.prevRomaji || "");
+    setField("next-name", info.nextName ? formatSignboardStationName(info.nextName) : "");
+    setField("next-hiragana", info.nextHiragana || "");
+    setField("next-romaji", info.nextRomaji || "");
+
+    activeBoard.classList.toggle("through-line-change", Boolean(info.previousLineColor));
+    activeBoard.classList.toggle("no-left-neighbor", !info.prevName);
+    activeBoard.classList.toggle("no-right-neighbor", !info.nextName);
+
+    const signWidth = activeBoard.clientWidth || (signDesign === "jr-west" ? 520 : 460);
+    const signScale = Math.min(1, signWidth / (signDesign === "jr-west" ? 520 : 460));
+    const stationName = activeBoard.querySelector('[data-sign-field="station-name"]');
+    const stationHiragana = activeBoard.querySelector('[data-sign-field="station-hiragana"]');
+    const stationRomaji = activeBoard.querySelector('[data-sign-field="station-romaji"]');
+    const mainTextWidth = Math.max(80, signWidth - 104 * signScale);
+    this.fitSignText(stationName, 40 * signScale, 11 * signScale, mainTextWidth);
+    this.fitSignText(stationHiragana, 16 * signScale, 8 * signScale, mainTextWidth / 2);
+    this.fitSignText(stationRomaji, 17 * signScale, 8 * signScale, mainTextWidth / 2);
+
+    if (signDesign === "jr-east") {
+      const lineColor = info.signboardColor || info.lineColor || getLineThemeColor(info.lineName);
+      const lineSquare = activeBoard.querySelector('[data-sign-field="jr-east-line-color"]');
+      if (lineSquare) {
+        lineSquare.style.background = info.previousLineColor
+          ? `linear-gradient(to right, ${info.previousLineColor} 0 50%, ${lineColor} 50% 100%)`
+          : lineColor;
+      }
     }
   }
   getTypeBadgeClass(type) {
