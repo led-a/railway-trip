@@ -954,7 +954,7 @@ button.active,
   background-color: #16181a;
 }
 /* JR東日本スタイル駅名標 */
-.station-signboard {
+.signboard-design-jr-east {
   --band-height: 28px;
   --arrow-width: 26px;
   --sign-green: #378640;
@@ -972,8 +972,8 @@ button.active,
   padding: 8px 0 7px;
   overflow: visible;
 }
-.station-signboard::before,
-.station-signboard::after {
+.signboard-design-jr-east::before,
+.signboard-design-jr-east::after {
   content: "";
   position: absolute;
   top: -24px;
@@ -981,24 +981,24 @@ button.active,
   height: 24px;
   background-color: #3a3f45;
 }
-.station-signboard::before {
+.signboard-design-jr-east::before {
   left: 34px;
 }
-.station-signboard::after {
+.signboard-design-jr-east::after {
   right: 34px;
 }
-.sign-top {
+.signboard-design-jr-east .sign-top {
   text-align: center;
   padding: 0 14px 2px;
 }
-.sign-main-name {
+.signboard-design-jr-east .sign-main-name {
   font-size: 2.5rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   color: #181a1c;
   line-height: 1.08;
 }
-.sign-hiragana {
+.signboard-design-jr-east .sign-hiragana {
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -1007,51 +1007,51 @@ button.active,
   margin-top: 2px;
   min-height: 1em;
 }
-.sign-band-row {
+.signboard-design-jr-east .sign-band-row {
   display: flex;
   align-items: stretch;
   height: var(--band-height);
   margin: 2px 12px 0;
 }
-.station-signboard.no-left-neighbor .sign-band-row {
+.signboard-design-jr-east.no-left-neighbor .sign-band-row {
   margin-left: 0;
 }
-.station-signboard.no-right-neighbor .sign-band-row {
+.signboard-design-jr-east.no-right-neighbor .sign-band-row {
   margin-right: 0;
 }
-.sign-arrow-left {
+.signboard-design-jr-east .sign-arrow-left {
   width: var(--arrow-width);
   flex-shrink: 0;
   background-color: var(--sign-green);
   clip-path: polygon(100% 0, 0 50%, 100% 100%);
   margin-right: -1px;
 }
-.station-signboard.no-left-neighbor .sign-arrow-left {
+.signboard-design-jr-east.no-left-neighbor .sign-arrow-left {
   clip-path: none;
   margin-right: 0;
 }
-.sign-band-body {
+.signboard-design-jr-east .sign-band-body {
   flex: 1;
   display: flex;
   align-items: center;
   background-color: var(--sign-green);
   min-width: 0;
 }
-.sign-side-box {
+.signboard-design-jr-east .sign-side-box {
   flex: 1;
   display: flex;
   align-items: center;
   min-width: 0;
 }
-.sign-side-left {
+.signboard-design-jr-east .sign-side-left {
   justify-content: flex-start;
   padding: 0;
 }
-.sign-side-right {
+.signboard-design-jr-east .sign-side-right {
   justify-content: flex-end;
   padding: 0;
 }
-.sign-neighbor-kanji {
+.signboard-design-jr-east .sign-neighbor-kanji {
   color: #ffffff;
   font-size: calc(var(--band-height) - 6px);
   font-weight: 500;
@@ -1061,13 +1061,13 @@ button.active,
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sign-side-right .sign-neighbor-kanji {
+.signboard-design-jr-east .sign-side-right .sign-neighbor-kanji {
   margin-right: 0.8em;
 }
-.sign-side-left .sign-neighbor-kanji {
+.signboard-design-jr-east .sign-side-left .sign-neighbor-kanji {
   margin-left: 0.8em;
 }
-.sign-line-square {
+.signboard-design-jr-east .sign-line-square {
   width: var(--band-height);
   height: var(--band-height);
   flex-shrink: 0;
@@ -1075,24 +1075,24 @@ button.active,
   position: relative;
   left: 0;
 }
-.station-signboard.no-left-neighbor .sign-line-square {
+.signboard-design-jr-east.no-left-neighbor .sign-line-square {
   left: 6px;
 }
-.station-signboard.no-right-neighbor .sign-line-square {
+.signboard-design-jr-east.no-right-neighbor .sign-line-square {
   left: -6px;
 }
-.sign-arrow-right {
+.signboard-design-jr-east .sign-arrow-right {
   width: var(--arrow-width);
   flex-shrink: 0;
   background-color: var(--sign-green);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   margin-left: -1px;
 }
-.station-signboard.no-right-neighbor .sign-arrow-right {
+.signboard-design-jr-east.no-right-neighbor .sign-arrow-right {
   clip-path: none;
   margin-left: 0;
 }
-.sign-romaji-row {
+.signboard-design-jr-east .sign-romaji-row {
   display: flex;
   align-items: center;
   position: relative;
@@ -1100,19 +1100,19 @@ button.active,
   margin: 4px 12px 0;
   padding: 0 var(--arrow-width);
 }
-.sign-romaji-side {
+.signboard-design-jr-east .sign-romaji-side {
   flex: 1;
   min-width: 0;
 }
-.sign-romaji-left {
+.signboard-design-jr-east .sign-romaji-left {
   text-align: left;
   padding: 0;
 }
-.sign-romaji-right {
+.signboard-design-jr-east .sign-romaji-right {
   text-align: right;
   padding: 0;
 }
-.sign-neighbor-romaji {
+.signboard-design-jr-east .sign-neighbor-romaji {
   display: block;
   font-size: calc((var(--band-height) - 3px) / 2);
   font-weight: 500;
@@ -1123,13 +1123,13 @@ button.active,
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sign-romaji-right .sign-neighbor-romaji {
+.signboard-design-jr-east .sign-romaji-right .sign-neighbor-romaji {
   margin-right: 18px;
 }
-.sign-romaji-left .sign-neighbor-romaji {
+.signboard-design-jr-east .sign-romaji-left .sign-neighbor-romaji {
   margin-left: 18px;
 }
-.sign-romaji-center {
+.signboard-design-jr-east .sign-romaji-center {
   flex-shrink: 0;
   text-align: center;
   padding: 0 6px;
@@ -1138,7 +1138,7 @@ button.active,
   transform: translateX(-50%);
   pointer-events: none;
 }
-.sign-main-romaji {
+.signboard-design-jr-east .sign-main-romaji {
   display: block;
   font-size: 1.05rem;
   font-weight: 800;
@@ -2518,7 +2518,7 @@ span.stops-preview {
   }
 
   /* 駅名標（長い駅名でもはみ出さないサイズ調整） */
-  .station-signboard {
+  .signboard-design-jr-east {
     --band-height: 22px;
     --arrow-width: 18px;
     top: 12px;
@@ -2528,59 +2528,59 @@ span.stops-preview {
     padding: 5px 0 5px;
   }
 
-  .station-signboard::before,
-  .station-signboard::after {
+  .signboard-design-jr-east::before,
+  .signboard-design-jr-east::after {
     top: -14px;
     height: 14px;
     width: 3px;
   }
 
-  .station-signboard::before {
+  .signboard-design-jr-east::before {
     left: 22px;
   }
 
-  .station-signboard::after {
+  .signboard-design-jr-east::after {
     right: 22px;
   }
 
-  .sign-top {
+  .signboard-design-jr-east .sign-top {
     padding: 0 8px 1px;
   }
 
-  .sign-main-name {
+  .signboard-design-jr-east .sign-main-name {
     font-size: clamp(1.35rem, 6vw, 1.85rem);
     letter-spacing: 0.06em;
   }
 
-  .sign-hiragana {
+  .signboard-design-jr-east .sign-hiragana {
     font-size: 0.78rem;
   }
 
-  .sign-band-row {
+  .signboard-design-jr-east .sign-band-row {
     margin: 2px 8px 0;
   }
 
-  .sign-side-right .sign-neighbor-kanji {
+  .signboard-design-jr-east .sign-side-right .sign-neighbor-kanji {
     margin-right: 0.5em;
   }
 
-  .sign-side-left .sign-neighbor-kanji {
+  .signboard-design-jr-east .sign-side-left .sign-neighbor-kanji {
     margin-left: 0.5em;
   }
 
-  .sign-romaji-row {
+  .signboard-design-jr-east .sign-romaji-row {
     margin: 3px 8px 0;
   }
 
-  .sign-romaji-right .sign-neighbor-romaji {
+  .signboard-design-jr-east .sign-romaji-right .sign-neighbor-romaji {
     margin-right: 10px;
   }
 
-  .sign-romaji-left .sign-neighbor-romaji {
+  .signboard-design-jr-east .sign-romaji-left .sign-neighbor-romaji {
     margin-left: 10px;
   }
 
-  .sign-main-romaji {
+  .signboard-design-jr-east .sign-main-romaji {
     font-size: 0.82rem;
   }
 
