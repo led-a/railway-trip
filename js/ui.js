@@ -115,7 +115,10 @@ export class UI {
     });
   }
   bindSkip(callback) {
-    this.skipButton.addEventListener("click", callback);
+    this.skipButtons = document.querySelectorAll("#btn-skip, [data-skip-next]");
+    this.skipButtons.forEach((button) => {
+      button.addEventListener("click", callback);
+    });
   }
   bindRest(callback) {
     this.restButton?.addEventListener("click", callback);
@@ -486,7 +489,10 @@ export class UI {
       if (this.distanceSubdisplay) this.distanceSubdisplay.textContent = "";
     }
     this.speedDisplay.textContent = status.speedText;
-    this.skipButton.disabled = !canSkip;
+    const skipButtons = this.skipButtons || document.querySelectorAll("#btn-skip, [data-skip-next]");
+    skipButtons.forEach((button) => {
+      button.disabled = !canSkip;
+    });
     this.updateSignboard(signboardInfo);
     this.updateTrainStops(trainStopsInfo);
   }
