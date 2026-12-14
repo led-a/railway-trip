@@ -1286,7 +1286,8 @@ async function init() {
         if (!followingStop || typeof sim.computePassStationsBetween !== "function") return;
         const passingStations = sim.computePassStationsBetween(stop, followingStop);
         passingStations.forEach((passingStation) => {
-          const passingCoordinate = findStationCoordinate(passingStation.name, lineId);
+          const passingLineId = passingStation.lineId || lineId;
+          const passingCoordinate = findStationCoordinate(passingStation.name, passingLineId);
           if (!passingCoordinate) return;
           const segmentProgress = Math.max(0, Math.min(1, Number(passingStation.progress) || 0));
           routePoints.push({
@@ -1295,6 +1296,7 @@ async function init() {
             lng: passingCoordinate.lng,
             rawIndex: index + segmentProgress,
             kind: "pass",
+            lineId: passingLineId,
             segmentFromIndex: index,
             segmentProgress
           });
