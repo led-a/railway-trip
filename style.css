@@ -4398,14 +4398,20 @@ span.stops-preview {
     text-overflow: ellipsis;
   }
   .station-signboard-layer .signboard-design-jr-west .sign-main-reading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
   }
   .station-signboard-layer .signboard-design-jr-west .sign-hiragana,
   .station-signboard-layer .signboard-design-jr-west .sign-main-romaji {
-    display: block;
-    width: 100%;
+    display: inline-block;
+    flex: 0 1 auto;
+    width: auto;
+    max-width: calc(50% - 2px);
     min-width: 0;
     font-size: clamp(9px, 3.1vw, 13px);
     text-align: center;
