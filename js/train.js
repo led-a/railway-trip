@@ -321,39 +321,203 @@ export class TrainSimulator {
 
   computePassStationsBetween(currStop, nextStop) {
     if (!currStop || !nextStop) return [];
-    const lineStations = this.getLineStations(currStop.lineId, currStop.lineName || this.activeLine?.name);
-    if (lineStations.length === 0) return [];
-    const idxA = lineStations.findIndex((s) => this.isSameStation(s.name, currStop.name));
-    const idxB = lineStations.findIndex((s) => this.isSameStation(s.name, nextStop.name));
-    if (idxA === -1 || idxB === -1 || Math.abs(idxA - idxB) <= 1) {
-      return [];
+
+    const resolveLine = (lineId, lineName, fallbackName = "") => {
+      const line = this.lines.find((item) =>
+        (lineId && item.id === lineId) ||
+        (lineName && item.name === lineName) ||
+        (!lineId && !lineName && fallbackName && item.name === fallbackName)
+      ) || null;
+      return {
+        line,
+        id: line?.id || lineId || null,
+        name: line?.name || lineName || fallbackName || ""
+      };
+    };
+
+    const startLine = resolveLine(
+      currStop.lineId,
+      currStop.lineName,
+      this.activeLine?.name
+    );
+    const endLine = resolveLine(
+      nextStop.lineId,
+      nextStop.lineName,
+      startLine.name
+    );
+    const startStations = this.getLineStations(startLine.id, startLine.name);
+    if (!startStations.length) return [];
+
+    const startIndex = startStations.findIndex((station) =>
+      this.isSameStation(station.name, currStop.name)
+    );
+    if (startIndex < 0) return [];
+
+    const getDistance = (station) => {
+      const value = Number(station?.distance);
+      return Number.isFinite(value) ? value : null;
+    };
+    const distanceBetween = (stations, fromIndex, toIndex) => {
+      const fromDistance = getDistance(stations[fromIndex]);
+      const toDistance = getDistance(stations[toIndex]);
+      return fromDistance !== null && toDistance !== null
+        ? Math.abs(toDistance - fromDistance)
+        : Math.abs(toIndex - fromIndex);
+    };
+    const clampProgress = (value) => Math.max(0, Math.min(1, value));
+    const createPassingStation = (station, nextStation, lineInfo, progress, nextProgress, fallbackSpeed) => ({
+      name: station.name,
+      progress: clampProgress(progress),
+      nextProgress: clampProgress(nextProgress),
+      lineId: lineInfo.id,
+      lineName: lineInfo.name,
+      maxSpeed: Number(station.maxSpeed) > 0
+        ? Number(station.maxSpeed)
+        : (Number(fallbackSpeed) || 100),
+      scenery: station.stationAroundOnly
+        ? (station.stationAroundScenery || station.scenery)
+        : station.scenery,
+      baseScenery: station.scenery || "urban",
+      tunnelRatio: station.tunnelRatio ?? null,
+      stationAroundOnly: Boolean(station.stationAroundOnly),
+      stationAroundScenery: station.stationAroundScenery || "mid_urban",
+      stationInTunnel: Boolean(station.stationInTunnel),
+      triggered: false
+    });
+
+    const isSameLine = startLine.id && endLine.id
+      ? startLine.id === endLine.id
+      : startLine.name === endLine.name;
+
+    // 同一路線内の区間は従来どおり、その路線の駅順で通過駅を求める。
+    if (isSameLine) {
+      const endIndex = startStations.findIndex((station) =>
+        this.isSameStation(station.name, nextStop.name)
+      );
+      if (endIndex < 0 || Math.abs(startIndex - endIndex) <= 1) return [];
+
+      const step = startIndex < endIndex ? 1 : -1;
+      const totalSpan = distanceBetween(startStations, startIndex, endIndex);
+      const progressAt = (index) => totalSpan > 0
+        ? distanceBetween(startStations, startIndex, index) / totalSpan
+        : Math.abs(index - startIndex) / Math.abs(endIndex - startIndex);
+
+      const list = [];
+      for (let index = startIndex + step; index !== endIndex; index += step) {
+        const station = startStations[index];
+        const followingStation = startStations[index + step] || startStations[endIndex];
+        list.push(createPassingStation(
+          station,
+          followingStation,
+          startLine,
+          progressAt(index),
+          progressAt(index + step === endIndex ? endIndex : index + step),
+          currStop.maxSpeed
+        ));
+      }
+      return list;
     }
-    const step = idxA < idxB ? 1 : -1;
-    const distA = lineStations[idxA].distance;
-    const distB = lineStations[idxB].distance;
-    const totalSpan = Math.abs(distB - distA);
-    const progressAt = (station) => totalSpan > 0
-      ? Math.max(0, Math.min(1, Math.abs(station.distance - distA) / totalSpan))
-      : 0;
+
+    // 直通運転で路線が切り替わる区間は、両路線の共通駅を境界にして
+    // 「乗車元路線の駅列」と「直通先路線の駅列」を連結する。
+    const endStations = this.getLineStations(endLine.id, endLine.name);
+    if (!endStations.length) return [];
+    const endIndex = endStations.findIndex((station) =>
+      this.isSameStation(station.name, nextStop.name)
+    );
+    if (endIndex < 0) return [];
+
+    const distanceDelta = Number(nextStop.distance) - Number(currStop.distance);
+    const step = Number.isFinite(distanceDelta) && distanceDelta < 0 ? -1 : 1;
+    let junctionStartIndex = -1;
+    let junctionEndIndex = -1;
+
+    for (
+      let index = startIndex + step;
+      index >= 0 && index < startStations.length;
+      index += step
+    ) {
+      const candidate = startStations[index];
+      const matchingEndIndex = endStations.findIndex((station) =>
+        this.isSameStation(station.name, candidate.name)
+      );
+      if (matchingEndIndex < 0) continue;
+
+      // 共通駅が直通先の目的駅より進行方向手前にある場合だけ採用する。
+      if ((endIndex - matchingEndIndex) * step > 0) {
+        junctionStartIndex = index;
+        junctionEndIndex = matchingEndIndex;
+        break;
+      }
+    }
+
+    if (junctionStartIndex < 0 || junctionEndIndex < 0) return [];
+
+    const firstSpan = distanceBetween(startStations, startIndex, junctionStartIndex);
+    const secondSpan = distanceBetween(endStations, junctionEndIndex, endIndex);
+    const totalSpan = firstSpan + secondSpan;
+    if (!(totalSpan > 0)) return [];
+
     const list = [];
-    for (let i = idxA + step; i !== idxB; i += step) {
-      const st = lineStations[i];
-      const nextLineStation = lineStations[i + step] || lineStations[idxB];
-      const ratio = progressAt(st);
-      list.push({
-        name: st.name,
-        progress: ratio,
-        nextProgress: progressAt(nextLineStation),
-        maxSpeed: Number(st.maxSpeed) > 0 ? Number(st.maxSpeed) : (Number(currStop.maxSpeed) || 100),
-        scenery: st.stationAroundOnly ? (st.stationAroundScenery || st.scenery) : st.scenery,
-        baseScenery: st.scenery || "urban",
-        tunnelRatio: st.tunnelRatio ?? null,
-        stationAroundOnly: Boolean(st.stationAroundOnly),
-        stationAroundScenery: st.stationAroundScenery || "mid_urban",
-        stationInTunnel: Boolean(st.stationInTunnel),
-        triggered: false
-      });
-    }
+    const addLinePart = (stations, fromIndex, toIndex, lineInfo, offsetDistance, fallbackSpeed) => {
+      const partStep = fromIndex < toIndex ? 1 : -1;
+      const partStartDistance = getDistance(stations[fromIndex]);
+      const progressAt = (index) => {
+        const currentDistance = getDistance(stations[index]);
+        const localDistance = partStartDistance !== null && currentDistance !== null
+          ? Math.abs(currentDistance - partStartDistance)
+          : Math.abs(index - fromIndex);
+        return (offsetDistance + localDistance) / totalSpan;
+      };
+
+      for (let index = fromIndex + partStep; index !== toIndex; index += partStep) {
+        const station = stations[index];
+        const followingStation = stations[index + partStep] || stations[toIndex];
+        list.push(createPassingStation(
+          station,
+          followingStation,
+          lineInfo,
+          progressAt(index),
+          progressAt(index + partStep === toIndex ? toIndex : index + partStep),
+          fallbackSpeed
+        ));
+      }
+    };
+
+    // 乗車元路線側の通過駅
+    addLinePart(
+      startStations,
+      startIndex,
+      junctionStartIndex,
+      startLine,
+      0,
+      currStop.maxSpeed
+    );
+
+    // 路線境界の共通駅も列車は停車しないため、通過駅として一度だけ追加する。
+    const junctionStation = startStations[junctionStartIndex];
+    const junctionProgress = firstSpan / totalSpan;
+    const endFollowingIndex = junctionEndIndex + step;
+    const endFollowingStation = endStations[endFollowingIndex] || endStations[endIndex];
+    list.push(createPassingStation(
+      junctionStation,
+      endFollowingStation,
+      startLine,
+      junctionProgress,
+      (firstSpan + distanceBetween(endStations, junctionEndIndex, endFollowingIndex < endStations.length && endFollowingIndex >= 0 ? endFollowingIndex : endIndex)) / totalSpan,
+      currStop.maxSpeed || nextStop.maxSpeed
+    ));
+
+    // 直通先路線側の通過駅
+    addLinePart(
+      endStations,
+      junctionEndIndex,
+      endIndex,
+      endLine,
+      firstSpan,
+      nextStop.maxSpeed || currStop.maxSpeed
+    );
+
     return list;
   }
 
