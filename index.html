@@ -226,9 +226,9 @@
             <strong id="train-stops-title">停車駅一覧</strong>
             <span id="train-stops-meta"></span>
           </div>
-          <button type="button" id="btn-toggle-train-stops" aria-expanded="true" aria-controls="train-stops-content">折りたたむ</button>
+          <button type="button" id="btn-toggle-train-stops" aria-expanded="false" aria-controls="train-stops-content">停車駅を表示</button>
         </div>
-        <div id="train-stops-content" class="train-stops-content">
+        <div id="train-stops-content" class="train-stops-content hidden">
           <ol id="train-stops-list" class="train-stops-list"></ol>
         </div>
       </section>
@@ -370,6 +370,6 @@
       </div>
     </main>
   </div>
-  <script type="module" src="js/main.js?v=20261214-hud-skip"></script>
+  <script type="module" src="js/main.js?v=20261214-train-stops-collapsed"></script>
 </body>
 </html>
