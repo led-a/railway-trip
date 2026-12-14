@@ -4546,7 +4546,7 @@ span.stops-preview {
   }
 
   .station-signboard-layer .signboard-design-jr-west .sign-main-reading {
-    gap: 5px;
+    gap: 1px;
   }
 
   .station-signboard-layer .signboard-design-jr-west .sign-hiragana,
@@ -4602,7 +4602,7 @@ span.stops-preview {
   }
 
   .station-signboard-layer .signboard-design-jr-west .sign-main-reading {
-    gap: 3px;
+    gap: 1px;
   }
 
   .station-signboard-layer .signboard-design-jr-west .sign-side-box {
