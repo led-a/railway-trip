@@ -1,7 +1,7 @@
 import { parseTimeToSeconds, formatSecondsToTime, registerStationInfo } from "./utils.js";
 import { TrainSimulator } from "./train.js?v=20261214-cross-line-passes";
 import { Scenery } from "./scenery.js?v=20261212-signboard4";
-import { UI } from "./ui.js?v=20261214-train-stops-hud";
+import { UI } from "./ui.js?v=20261214-hud-skip";
 import { SoundEffects } from "./sound.js";
 
 function getInitialGameTimeSeconds(startTime) {
@@ -1251,6 +1251,7 @@ async function init() {
         <input type="range" min="0" max="1000" step="1" value="474" aria-label="時間の進行倍率（0.25倍から600倍）">
         <span class="time-scale-range-labels"><span>0.25倍</span><span>600倍</span></span>
       </label>
+      <button type="button" class="hud-skip-next" data-skip-next data-sound="ui" title="停車中は次の発車、走行中は次の到着まで進めます">次の発着までスキップ</button>
     `;
     floatingClockHud.appendChild(hudSpeedControls);
   }
