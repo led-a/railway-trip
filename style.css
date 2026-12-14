@@ -4626,3 +4626,203 @@ span.stops-preview {
     font-size: 17px;
   }
 }
+
+
+/* 乗車中の列車に登録されている停車駅一覧 */
+.train-stops-panel {
+  margin: 0 0 12px;
+  padding: 11px 12px;
+  color: var(--text-main);
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+}
+.train-stops-panel.hidden,
+.train-stops-content.hidden {
+  display: none !important;
+}
+.train-stops-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.train-stops-heading > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.train-stops-heading strong {
+  font-size: .9rem;
+  color: var(--text-main);
+}
+.train-stops-heading span {
+  color: var(--text-sub);
+  font-size: .72rem;
+}
+.train-stops-heading button {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  border-radius: 7px;
+  font-weight: 700;
+}
+.train-stops-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 260px;
+  overflow: auto;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.train-stop-item {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.train-stop-item.is-current {
+  background: #e7f1e9;
+  border-color: #7fa68a;
+}
+.train-stop-item.is-next {
+  border-color: var(--accent);
+}
+.train-stop-status {
+  color: var(--text-sub);
+  font-size: .7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.train-stop-item.is-current .train-stop-status {
+  color: #245d37;
+}
+.train-stop-item.is-next .train-stop-status {
+  color: var(--accent-dark);
+}
+.train-stop-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.train-stop-name {
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: .84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.train-stop-line {
+  overflow: hidden;
+  color: var(--text-sub);
+  font-size: .64rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.train-stop-time {
+  color: var(--text-sub);
+  font-size: .7rem;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 固定時計HUDに時間倍率操作を配置。通常ヘッダーの操作とも同期する。 */
+.floating-clock-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: max-content;
+  min-width: 238px;
+  max-width: min(380px, calc(100vw - 16px));
+  pointer-events: auto;
+}
+.floating-clock-hud .hud-clock-main {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+.floating-clock-hud .floating-clock-speed-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+.floating-clock-hud .floating-clock-speed-controls button {
+  min-width: 0;
+  min-height: 31px;
+  padding: 4px 3px;
+  font-size: .68rem;
+  white-space: nowrap;
+}
+.floating-clock-hud .floating-clock-speed-controls .time-scale-slider {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  width: 100%;
+  padding: 3px 6px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  font-size: .65rem;
+}
+.floating-clock-hud .floating-clock-speed-controls .time-scale-slider input {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+}
+@media (max-width: 768px) {
+  .floating-clock-hud {
+    min-width: 0;
+    width: min(300px, calc(100vw - 16px));
+    gap: 5px;
+    padding: 5px 7px;
+  }
+  .floating-clock-hud .hud-clock-main {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .floating-clock-hud .floating-clock-speed-controls button {
+    min-height: 30px;
+    font-size: .66rem;
+  }
+  .train-stops-panel {
+    padding: 9px;
+    margin-bottom: 9px;
+  }
+  .train-stop-item {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 3px 7px;
+    padding: 6px 7px;
+  }
+  .train-stop-time {
+    grid-column: 2;
+    text-align: left;
+    font-size: .66rem;
+  }
+  .train-stop-name {
+    font-size: .8rem;
+  }
+  .train-stop-status {
+    font-size: .66rem;
+  }
+}
