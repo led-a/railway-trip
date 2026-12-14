@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>鉄道旅シミュレータ - 発車時刻表・車窓ゲーム</title>
-  <link rel="stylesheet" href="style.css?v=20261214-through-neighbor2">
+  <link rel="stylesheet" href="style.css?v=20261214-train-stops-hud">
 </head>
 <body>
   <div class="container">
@@ -220,6 +220,18 @@
           <div class="value" id="speed-display">0 / - km/h</div>
         </div>
       </div>
+      <section id="train-stops-panel" class="train-stops-panel hidden" aria-label="乗車中の列車の停車駅">
+        <div class="train-stops-heading">
+          <div>
+            <strong id="train-stops-title">停車駅一覧</strong>
+            <span id="train-stops-meta"></span>
+          </div>
+          <button type="button" id="btn-toggle-train-stops" aria-expanded="true" aria-controls="train-stops-content">折りたたむ</button>
+        </div>
+        <div id="train-stops-content" class="train-stops-content">
+          <ol id="train-stops-list" class="train-stops-list"></ol>
+        </div>
+      </section>
       <section id="journey-map-panel" class="journey-map-panel" aria-label="旅の現在地">
         <div class="journey-map-heading">
           <div>
@@ -358,6 +370,6 @@
       </div>
     </main>
   </div>
-  <script type="module" src="js/main.js?v=20261214-through-neighbor2"></script>
+  <script type="module" src="js/main.js?v=20261214-train-stops-hud"></script>
 </body>
 </html>
