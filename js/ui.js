@@ -52,19 +52,38 @@ export class UI {
     this.signboard = document.getElementById("station-signboard-layer");
     this.signboardEast = document.getElementById("station-signboard");
     this.signboardWest = this.signboard?.querySelector(".signboard-design-jr-west");
+    this.trainStopsPanel = document.getElementById("train-stops-panel");
+    this.trainStopsTitle = document.getElementById("train-stops-title");
+    this.trainStopsMeta = document.getElementById("train-stops-meta");
+    this.trainStopsContent = document.getElementById("train-stops-content");
+    this.trainStopsList = document.getElementById("train-stops-list");
+    this.trainStopsToggle = document.getElementById("btn-toggle-train-stops");
+    this.trainStopsExpanded = true;
+    this.activeTrainStopsKey = "";
+    this.lastTrainStopsRenderKey = "";
+    this.lastTrainStopsCurrentIndex = -1;
+    this.trainStopsToggle?.addEventListener("click", () => {
+      this.setTrainStopsExpanded(!this.trainStopsExpanded);
+    });
   }
   bindTimeScale(callback) {
     const minScale = 0.25;
     const maxScale = 600;
-    const maxPosition = Number(this.scaleRange?.max) || 1000;
+    this.scaleButtons = document.querySelectorAll(".time-controls button[data-scale]");
+    this.scaleRanges = document.querySelectorAll(".time-scale-slider input[type='range']");
+    this.scaleValues = document.querySelectorAll(".time-scale-slider output");
+    const maxPosition = Number(this.scaleRanges[0]?.max) || 1000;
     const scaleAt = (position) => minScale * (maxScale / minScale) ** (position / maxPosition);
     const positionAt = (scale) => maxPosition * Math.log(scale / minScale) / Math.log(maxScale / minScale);
     const formatScale = (scale) => `${Number(scale.toFixed(scale < 1 ? 2 : 1))}倍`;
-    const update = (scale, source) => {
-      if (this.scaleRange && source !== "range") {
-        this.scaleRange.value = String(positionAt(Math.max(minScale, Math.min(maxScale, scale))));
-      }
-      if (this.scaleValue) this.scaleValue.textContent = formatScale(scale);
+    const update = (scale, source, sourceRange = null) => {
+      const sliderPosition = String(positionAt(Math.max(minScale, Math.min(maxScale, scale))));
+      this.scaleRanges.forEach((range) => {
+        if (source !== "range" || range !== sourceRange) range.value = sliderPosition;
+      });
+      this.scaleValues.forEach((value) => {
+        value.textContent = formatScale(scale);
+      });
       this.scaleButtons.forEach((btn) => {
         const isActive = Number(btn.dataset.scale) === scale;
         btn.classList.toggle("active", isActive);
@@ -74,15 +93,26 @@ export class UI {
     };
     this.scaleButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        const scale = Number(btn.dataset.scale);
-        update(scale, "button");
+        update(Number(btn.dataset.scale), "button");
       });
     });
-    if (this.scaleRange) {
-      this.scaleRange.addEventListener("input", () => update(scaleAt(Number(this.scaleRange.value)), "range"));
-      this.scaleRange.value = String(positionAt(10));
-    }
-    if (this.scaleValue) this.scaleValue.textContent = formatScale(10);
+    this.scaleRanges.forEach((range) => {
+      range.addEventListener("input", () => {
+        update(scaleAt(Number(range.value)), "range", range);
+      });
+    });
+    const initialPosition = String(positionAt(10));
+    this.scaleRanges.forEach((range) => {
+      range.value = initialPosition;
+    });
+    this.scaleValues.forEach((value) => {
+      value.textContent = formatScale(10);
+    });
+    this.scaleButtons.forEach((btn) => {
+      const isActive = Number(btn.dataset.scale) === 10;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
+    });
   }
   bindSkip(callback) {
     this.skipButton.addEventListener("click", callback);
@@ -304,7 +334,116 @@ export class UI {
   hideTimetable() {
     this.timetableBoard.classList.add("hidden");
   }
-  update(status, formattedTime, canSkip, signboardInfo, dayNumber, journey, atStation) {
+  setTrainStopsExpanded(expanded) {
+    this.trainStopsExpanded = Boolean(expanded);
+    this.trainStopsContent?.classList.toggle("hidden", !this.trainStopsExpanded);
+    if (this.trainStopsToggle) {
+      this.trainStopsToggle.textContent = this.trainStopsExpanded ? "折りたたむ" : "停車駅を表示";
+      this.trainStopsToggle.setAttribute("aria-expanded", String(this.trainStopsExpanded));
+    }
+  }
+  updateTrainStops(info) {
+    if (!this.trainStopsPanel || !this.trainStopsList) return;
+    const stops = Array.isArray(info?.stops) ? info.stops : [];
+    if (!stops.length) {
+      this.trainStopsPanel.classList.add("hidden");
+      this.activeTrainStopsKey = "";
+      this.lastTrainStopsRenderKey = "";
+      this.lastTrainStopsCurrentIndex = -1;
+      this.trainStopsList.replaceChildren();
+      return;
+    }
+
+    this.trainStopsPanel.classList.remove("hidden");
+    const trainKey = [info.trainId || "", info.lineName || "", info.trainLabel || ""].join("|");
+    if (trainKey !== this.activeTrainStopsKey) {
+      this.activeTrainStopsKey = trainKey;
+      this.trainStopsExpanded = true;
+      this.lastTrainStopsRenderKey = "";
+      this.lastTrainStopsCurrentIndex = -1;
+      this.setTrainStopsExpanded(true);
+    }
+
+    const currentIndex = Math.max(0, Math.min(stops.length - 1, Number(info.currentIndex) || 0));
+    const nextIndex = Number.isInteger(info.nextIndex) ? info.nextIndex : -1;
+    const loopCount = Math.max(0, Number(info.loopCount) || 0);
+    const renderKey = [trainKey, currentIndex, nextIndex, info.mode || "", loopCount].join("|");
+    if (this.trainStopsTitle) {
+      this.trainStopsTitle.textContent = `停車駅一覧（${stops.length}駅）`;
+    }
+    if (this.trainStopsMeta) {
+      const details = [info.lineName, info.trainLabel, info.circular ? `${loopCount + 1}周目` : ""].filter(Boolean);
+      this.trainStopsMeta.textContent = details.join(" ・ ");
+    }
+    if (renderKey === this.lastTrainStopsRenderKey) return;
+    const shouldScrollCurrent = this.trainStopsExpanded && currentIndex !== this.lastTrainStopsCurrentIndex;
+    this.lastTrainStopsRenderKey = renderKey;
+    this.lastTrainStopsCurrentIndex = currentIndex;
+
+    const orderedStops = stops.map((stop, index) => ({ stop, index }));
+    if (info.circular) {
+      orderedStops.sort((a, b) =>
+        ((a.index - currentIndex + stops.length) % stops.length) -
+        ((b.index - currentIndex + stops.length) % stops.length)
+      );
+    }
+
+    const fragment = document.createDocumentFragment();
+    let currentRow = null;
+    orderedStops.forEach(({ stop, index }) => {
+      const isCurrent = index === currentIndex;
+      const isNext = index === nextIndex;
+      const isNextLap = Boolean(info.circular && index < currentIndex);
+      let stateLabel = "予定";
+      if (isCurrent) stateLabel = info.mode === "running" ? "発車済" : "停車中";
+      else if (isNext) stateLabel = "次駅";
+      else if (info.circular && isNextLap) stateLabel = "次周回";
+      else if (index < currentIndex) stateLabel = "発車済";
+
+      const item = document.createElement("li");
+      item.className = "train-stop-item";
+      if (isCurrent) {
+        item.classList.add("is-current");
+        item.setAttribute("aria-current", "location");
+        currentRow = item;
+      }
+      if (isNext) item.classList.add("is-next");
+
+      const status = document.createElement("span");
+      status.className = "train-stop-status";
+      status.textContent = stateLabel;
+
+      const copy = document.createElement("span");
+      copy.className = "train-stop-copy";
+      const name = document.createElement("strong");
+      name.className = "train-stop-name";
+      name.textContent = String(stop?.name || "名称不明");
+      copy.appendChild(name);
+      if (stop?.lineName) {
+        const line = document.createElement("small");
+        line.className = "train-stop-line";
+        line.textContent = String(stop.lineName);
+        copy.appendChild(line);
+      }
+
+      const time = document.createElement("span");
+      time.className = "train-stop-time";
+      const timeParts = [];
+      const arrival = String(stop?.arrival || "").trim();
+      const departure = String(stop?.departure || "").trim();
+      if (arrival) timeParts.push(`着 ${arrival.slice(0, 5)}`);
+      if (departure) timeParts.push(`発 ${departure.slice(0, 5)}`);
+      time.textContent = timeParts.join(" ・ ") || "時刻未設定";
+
+      item.append(status, copy, time);
+      fragment.appendChild(item);
+    });
+    this.trainStopsList.replaceChildren(fragment);
+    if (shouldScrollCurrent && currentRow && typeof currentRow.scrollIntoView === "function") {
+      currentRow.scrollIntoView({ block: "nearest" });
+    }
+  }
+  update(status, formattedTime, canSkip, signboardInfo, dayNumber, journey, atStation, trainStopsInfo = null) {
     this.trainTitle.textContent = status.title;
     this.currentTime.textContent = formattedTime;
     if (this.currentDay) this.currentDay.textContent = `${dayNumber}日目`;
@@ -349,5 +488,6 @@ export class UI {
     this.speedDisplay.textContent = status.speedText;
     this.skipButton.disabled = !canSkip;
     this.updateSignboard(signboardInfo);
+    this.updateTrainStops(trainStopsInfo);
   }
 }
