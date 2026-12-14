@@ -1014,30 +1014,64 @@ export class TrainSimulator {
         }
       }
 
-      const lineStations = this.getLineStations(displayLineId, displayLineName);
-      const stIdx = lineStations.findIndex((s) => this.isSameStation(s.name, curr.name));
-      const displayLine = this.lines.find((line) => line.id === displayLineId || line.name === displayLineName);
+      // 駅名標の隣駅は「列車の次の停車駅」ではなく、現在駅の属する線路上の隣駅から求める。
+      // ただし現在駅自体が直通先の路線にも存在する接続駅なら、直通先の駅順へ切り替える。
+      let neighborLineId = currentSegmentLineId;
+      let neighborLineName = currentSegmentLineName;
+      let neighborLine = currentSegmentLine;
+      let lineStations = currentSegmentStations;
+      let stIdx = currentSegmentStationIndex;
+
+      if (next && (next.lineId || next.lineName)) {
+        const nextLineId = next.lineId || currentSegmentLineId;
+        const nextLineName = next.lineName || currentSegmentLineName;
+        if (nextLineId !== currentSegmentLineId || nextLineName !== currentSegmentLineName) {
+          const nextLineStations = this.getLineStations(nextLineId, nextLineName);
+          const currentStationOnNextLine = nextLineStations.findIndex((station) =>
+            this.isSameStation(station.name, curr.name)
+          );
+          if (currentStationOnNextLine !== -1) {
+            neighborLineId = nextLineId;
+            neighborLineName = nextLineName;
+            neighborLine = this.lines.find((line) => line.id === nextLineId)
+              || this.lines.find((line) => line.name === nextLineName)
+              || neighborLine;
+            lineStations = nextLineStations;
+            stIdx = currentStationOnNextLine;
+          }
+        }
+      }
+
       const stationDetails = stIdx >= 0 ? lineStations[stIdx] : curr;
-      const isCircularLine = Boolean(displayLine?.circular);
+      const isCircularLine = Boolean(neighborLine?.circular);
 
       let isReverse = false;
       if (stIdx !== -1) {
-        if (next) {
-          const nextIdx = lineStations.findIndex((s) => this.isSameStation(s.name, next.name));
-          if (nextIdx !== -1) {
-            const forwardWrap = isCircularLine && stIdx === lineStations.length - 1 && nextIdx === 0;
-            const reverseWrap = isCircularLine && stIdx === 0 && nextIdx === lineStations.length - 1;
-            isReverse = reverseWrap || (!forwardWrap && nextIdx < stIdx);
-          } else {
-            isReverse = this.inferTravelOrientationOnLine(this.activeTrain, { id: displayLineId, name: displayLineName }) === "up";
-          }
-        } else if (prev) {
-          const prevIdx = lineStations.findIndex((s) => this.isSameStation(s.name, prev.name));
-          if (prevIdx !== -1) {
-            isReverse = prevIdx > stIdx;
-          } else {
-            isReverse = this.inferTravelOrientationOnLine(this.activeTrain, { id: displayLineId, name: displayLineName }) === "up";
-          }
+        const nextIdx = next
+          ? lineStations.findIndex((station) => this.isSameStation(station.name, next.name))
+          : -1;
+        const prevIdx = prev
+          ? lineStations.findIndex((station) => this.isSameStation(station.name, prev.name))
+          : -1;
+
+        if (nextIdx !== -1) {
+          const forwardWrap = isCircularLine && stIdx === lineStations.length - 1 && nextIdx === 0;
+          const reverseWrap = isCircularLine && stIdx === 0 && nextIdx === lineStations.length - 1;
+          isReverse = reverseWrap || (!forwardWrap && nextIdx < stIdx);
+        } else if (prevIdx !== -1) {
+          const reverseWrap = isCircularLine && stIdx === 0 && prevIdx === lineStations.length - 1;
+          const forwardWrap = isCircularLine && stIdx === lineStations.length - 1 && prevIdx === 0;
+          isReverse = forwardWrap || (!reverseWrap && prevIdx > stIdx);
+        } else {
+          const inferredOrientation = this.inferTravelOrientationOnLine(
+            this.activeTrain,
+            { id: neighborLineId, name: neighborLineName }
+          );
+          const directionOrientation = this.activeDirection?.orientation
+            || this.inferDirectionLabelOrientation(this.activeDirection?.name || "");
+          isReverse = inferredOrientation !== "unknown"
+            ? inferredOrientation === "up"
+            : directionOrientation === "up";
         }
       }
 
@@ -1084,7 +1118,7 @@ export class TrainSimulator {
         previousLineColor,
         signCompany: getStationSignCompany(currentSegmentLine, currentSegmentStationDetails),
         signboardDesign: currentSegmentStationDetails?.signboardDesign || currentSegmentLine?.signboardDesign || "",
-        signboardColor: stationDetails?.signboardColor || displayLine?.signboardColor || "",
+        signboardColor: stationDetails?.signboardColor || neighborLine?.signboardColor || "",
         prevName: leftName,
         prevHiragana: leftName ? getStationHiragana(leftName) : "",
         prevRomaji: leftName ? getStationRomaji(leftName) : "",
