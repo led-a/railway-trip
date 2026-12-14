@@ -1,7 +1,7 @@
 import { parseTimeToSeconds, formatSecondsToTime, registerStationInfo } from "./utils.js";
 import { TrainSimulator } from "./train.js?v=20261214-through-neighbor2";
 import { Scenery } from "./scenery.js?v=20261212-signboard4";
-import { UI } from "./ui.js?v=20261213-signboard-exact-restore2";
+import { UI } from "./ui.js?v=20261214-train-stops-hud";
 import { SoundEffects } from "./sound.js";
 
 function getInitialGameTimeSeconds(startTime) {
@@ -1164,9 +1164,11 @@ async function init() {
     floatingClockHud.id = "floating-clock-hud";
     floatingClockHud.className = "floating-clock-hud";
     floatingClockHud.innerHTML = `
-      <span class="hud-station" id="hud-station-name">${sim.currentStation}駅</span>
-      <span class="hud-weather" id="hud-weather-text">☀ 晴れ</span>
-      <span class="hud-time" id="hud-clock-time">${formatSecondsToTime(gameTimeSeconds)}</span>
+      <div class="hud-clock-main">
+        <span class="hud-station" id="hud-station-name">${sim.currentStation}駅</span>
+        <span class="hud-weather" id="hud-weather-text">☀ 晴れ</span>
+        <span class="hud-time" id="hud-clock-time">${formatSecondsToTime(gameTimeSeconds)}</span>
+      </div>
     `;
     document.body.appendChild(floatingClockHud);
   } else if (!document.getElementById("hud-weather-text")) {
@@ -1176,6 +1178,23 @@ async function init() {
     const tEl = document.getElementById("hud-clock-time");
     if (tEl) floatingClockHud.insertBefore(wSpan, tEl);
     else floatingClockHud.appendChild(wSpan);
+  }
+  let hudSpeedControls = floatingClockHud.querySelector(".floating-clock-speed-controls");
+  if (!hudSpeedControls) {
+    hudSpeedControls = document.createElement("div");
+    hudSpeedControls.className = "time-controls floating-clock-speed-controls";
+    hudSpeedControls.innerHTML = `
+      <button type="button" data-scale="0" aria-label="時間を一時停止">一時停止</button>
+      <button type="button" data-scale="1">1倍速</button>
+      <button type="button" data-scale="10" class="active" aria-pressed="true">10倍速</button>
+      <button type="button" data-scale="60">60倍速</button>
+      <label class="time-scale-slider">
+        <span>倍率 <output>10倍</output></span>
+        <input type="range" min="0" max="1000" step="1" value="474" aria-label="時間の進行倍率（0.25倍から600倍）">
+        <span class="time-scale-range-labels"><span>0.25倍</span><span>600倍</span></span>
+      </label>
+    `;
+    floatingClockHud.appendChild(hudSpeedControls);
   }
   const hudStationEl = document.getElementById("hud-station-name");
   const hudWeatherEl = document.getElementById("hud-weather-text");
@@ -2974,6 +2993,17 @@ async function init() {
     syncWeatherBadges(currentWeather);
     const canSkip = sim.getNextTargetTime(gameTimeSeconds, selectedLineId, selectedDirId) !== null && sim.mode !== "arrived_choice";
     const signboardInfo = sim.getStationSignboardInfo(selectedLineId, selectedDirId);
+    const trainStopsInfo = sim.activeTrain && sim.mode !== "station" ? {
+      trainId: sim.activeTrain.id || `${sim.activeTrain.origin || ""}|${sim.activeTrain.destination || ""}|${sim.activeTrain.stops?.[0]?.departure || ""}`,
+      lineName: sim.activeLine?.name || "",
+      trainLabel: `${sim.activeTrain.type || "列車"}${sim.activeTrain.destination ? `・${sim.activeTrain.destination}行` : ""}`,
+      stops: sim.activeTrain.stops || [],
+      currentIndex: sim.stopIndex,
+      nextIndex: sim.getNextStopIndex(sim.activeTrain, sim.stopIndex),
+      mode: sim.mode,
+      circular: sim.isCircularTrain(sim.activeTrain),
+      loopCount: sim.activeLoopCount || 0
+    } : null;
     ui.update(
       sim.getStatus(),
       formattedTime,
@@ -2989,7 +3019,8 @@ async function init() {
         vehicleType: vehicleProfile.vehicleType,
         onTrain: wasOnTrain
       },
-      sim.mode === "station"
+      sim.mode === "station",
+      trainStopsInfo
     );
     requestAnimationFrame(gameLoop);
   }
