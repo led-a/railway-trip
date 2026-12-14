@@ -58,13 +58,14 @@ export class UI {
     this.trainStopsContent = document.getElementById("train-stops-content");
     this.trainStopsList = document.getElementById("train-stops-list");
     this.trainStopsToggle = document.getElementById("btn-toggle-train-stops");
-    this.trainStopsExpanded = true;
+    this.trainStopsExpanded = false;
     this.activeTrainStopsKey = "";
     this.lastTrainStopsRenderKey = "";
     this.lastTrainStopsCurrentIndex = -1;
     this.trainStopsToggle?.addEventListener("click", () => {
       this.setTrainStopsExpanded(!this.trainStopsExpanded);
     });
+    this.setTrainStopsExpanded(false);
   }
   bindTimeScale(callback) {
     const minScale = 0.25;
@@ -361,10 +362,10 @@ export class UI {
     const trainKey = [info.trainId || "", info.lineName || "", info.trainLabel || ""].join("|");
     if (trainKey !== this.activeTrainStopsKey) {
       this.activeTrainStopsKey = trainKey;
-      this.trainStopsExpanded = true;
+      this.trainStopsExpanded = false;
       this.lastTrainStopsRenderKey = "";
       this.lastTrainStopsCurrentIndex = -1;
-      this.setTrainStopsExpanded(true);
+      this.setTrainStopsExpanded(false);
     }
 
     const currentIndex = Math.max(0, Math.min(stops.length - 1, Number(info.currentIndex) || 0));
