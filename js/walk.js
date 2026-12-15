@@ -64,7 +64,14 @@ async function loadRoadNetwork(center){
 function makeGraph(elements){
   const nodes=new Map(),edges=new Map(),ways=[];
   const addNode=(id,p)=>{if(!nodes.has(String(id)))nodes.set(String(id),{id:String(id),lat:p.lat, lng:p.lon??p.lng, edges:[]});};
-  for(const way of elements.filter(e=>e.type==="way"&&e.geometry?.length>1)){
+  for(const way of elements.filter(e=>
+    e.type==="way"&&e.geometry?.length>1&&
+    !["yes","building_passage"].includes(String(e.tags?.tunnel||""))&&
+    !["yes"].includes(String(e.tags?.covered||""))&&
+    !["yes"].includes(String(e.tags?.indoor||""))&&
+    !(Number(e.tags?.layer)<0)&&
+    !["yes"].includes(String(e.tags?.bridge||""))
+  )){
     const ids=way.nodes||[];
     const points=way.geometry;
     if(ids.length!==points.length)continue;
@@ -86,7 +93,7 @@ function makeGraph(elements){
 function nearestNode(graph,p){
   let best=null,bestD=Infinity;
   for(const n of graph.nodes.values()){const d=distanceM(p,n);if(d<bestD){best=n;bestD=d;}}
-  return bestD<100?best:null;
+  return bestD<60?best:null;
 }
 export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
   const Cesium=await loadCesium();
@@ -172,7 +179,9 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   if(!currentNode)throw new Error("駅の近くに接続可能な道路がありません");
   // 駅の代表座標ではなく、実際の道路ネットワーク上のノードを開始地点にする。
   position={lat:currentNode.lat,lng:currentNode.lng};
+  // 地形タイルの取得直後は高さが未確定のことがあるため、最も詳細な標高を直接サンプリング。
   let currentGroundHeight=terrainAvailable?await sampleGround(position):groundHeight(position);
+  if(!Number.isFinite(currentGroundHeight))currentGroundHeight=0;
   const marker=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5),point:{pixelSize:11,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
   const nearbyEntrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<500).sort((a,b)=>a.distance-b.distance);
   const entranceEntities=nearbyEntrances.map(e=>({data:e,entity:viewer.entities.add({position:pos(e,2),point:{pixelSize:15,color:Cesium.Color.fromCssColorString("#278b65"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:e.name+"（駅出口）",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-22),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}})}));
@@ -186,7 +195,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   };
   let walkHeading=0;
   // 人の目線の高さ。上空から見下ろすカメラにはしない。
-  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.7);
+  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+2.2);
   const setWalkingCamera=(heading)=>{
     walkHeading=heading;
     viewer.camera.setView({
@@ -231,7 +240,8 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     const start={...position};
     const target={lat:start.lat+(next.lat-start.lat)*ratio,lng:start.lng+(next.lng-start.lng)*ratio};
     const startGroundHeight=currentGroundHeight;
-    const targetGroundHeight=terrainAvailable?await sampleGround(target):0;
+    const targetGroundHeight=terrainAvailable?await sampleGround(target):groundHeight(target);
+    if(!Number.isFinite(targetGroundHeight)){moving=false;onStatus("地面の標高を取得できませんでした");return;}
     moving=true;
     const duration=Math.max(420,travelDistance/1.35*1000);
     const started=performance.now();
