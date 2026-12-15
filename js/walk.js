@@ -90,10 +90,10 @@ function makeGraph(elements){
     .map(e=>({id:String(e.id),lat:e.lat,lng:e.lon,name:e.tags.name||e.tags.ref||"駅出入口",tags:e.tags}));
   return {nodes,ways,entrances};
 }
-function nearestNode(graph,p){
+function nearestNode(graph,p,maxDistance=60){
   let best=null,bestD=Infinity;
   for(const n of graph.nodes.values()){const d=distanceM(p,n);if(d<bestD){best=n;bestD=d;}}
-  return bestD<60?best:null;
+  return bestD<maxDistance?best:null;
 }
 export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
   const Cesium=await loadCesium();
@@ -174,11 +174,17 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth+2,clampToGround:true,material:Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)}}));
     entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
   }
-  let position={lat:startPosition.lat,lng:startPosition.lng};
-  let currentNode=nearestNode(graph,position);
-  if(!currentNode)throw new Error("駅の近くに接続可能な道路がありません");
-  // 駅の代表座標ではなく、実際の道路ネットワーク上のノードを開始地点にする。
-  position={lat:currentNode.lat,lng:currentNode.lng};
+  const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
+  // 駅の代表座標は駅舎・ホーム中央に置かれている場合があるため、
+  // まず駅に最も近いOSM駅出入口を探し、その出口に接続する地上道路を開始地点にする。
+  const startEntrance=graph.entrances
+    .map(e=>({...e,distance:distanceM(stationPosition,e)}))
+    .filter(e=>e.distance<500)
+    .sort((a,b)=>a.distance-b.distance)[0]||null;
+  let currentNode=startEntrance?nearestNode(graph,startEntrance,35):null;
+  if(!currentNode)currentNode=nearestNode(graph,stationPosition);
+  if(!currentNode)throw new Error("駅出口付近に接続可能な地上道路がありません");
+  let position={lat:currentNode.lat,lng:currentNode.lng};
   // 地形タイルの取得直後は高さが未確定のことがあるため、最も詳細な標高を直接サンプリング。
   let currentGroundHeight=terrainAvailable?await sampleGround(position):groundHeight(position);
   if(!Number.isFinite(currentGroundHeight))currentGroundHeight=0;
