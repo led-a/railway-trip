@@ -100,6 +100,8 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     imageryProvider:new Cesium.UrlTemplateImageryProvider({url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",credit:"© OpenStreetMap contributors"}),
     terrainProvider:new Cesium.EllipsoidTerrainProvider()
   });
+  viewer.scene.globe.show=true;
+  viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString("#b9c8b0");
   viewer.scene.globe.depthTestAgainstTerrain=false;
   viewer.scene.screenSpaceCameraController.minimumZoomDistance=4;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance=1800;
@@ -114,28 +116,32 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   let position={lat:startPosition.lat,lng:startPosition.lng};
   let currentNode=nearestNode(graph,position);
   if(!currentNode)throw new Error("駅の近くに接続可能な道路がありません");
-  const marker=viewer.entities.add({position:pos(position,3),point:{pixelSize:13,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
+  // 駅の代表座標ではなく、実際の道路ネットワーク上のノードを開始地点にする。
+  position={lat:currentNode.lat,lng:currentNode.lng};
+  const marker=viewer.entities.add({position:pos(position,1.5),point:{pixelSize:11,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
   const nearbyEntrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<500).sort((a,b)=>a.distance-b.distance);
   const entranceEntities=nearbyEntrances.map(e=>({data:e,entity:viewer.entities.add({position:pos(e,2),point:{pixelSize:15,color:Cesium.Color.fromCssColorString("#278b65"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:e.name+"（駅出口）",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-22),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}})}));
   const gateButton=document.getElementById("btn-walk-enter-gate");
   if(gateButton){gateButton.classList.add("hidden");gateButton.onclick=()=>{onEnterGate();};}
   const updatePosition=()=>{
-    marker.position=pos(position,3);
+    marker.position=pos(position,1.5);
     const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
     if(gateButton)gateButton.classList.toggle("hidden",!close);
     if(close)onStatus(close.data.name+"の出口前です。改札に入れます。");
   };
   let walkHeading=0;
-  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,2.1);
-  const setWalkingCamera=(heading,duration=0)=>{
+  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,8);
+  const setWalkingCamera=(heading)=>{
     walkHeading=heading;
     viewer.camera.setView({
       destination:eyePosition(),
-      orientation:{heading:Cesium.Math.toRadians(heading),pitch:Cesium.Math.toRadians(-5),roll:0}
+      orientation:{heading:Cesium.Math.toRadians(heading),pitch:Cesium.Math.toRadians(-12),roll:0}
     });
   };
-  // 俯瞰ではなく、道路に立った目線で前方を見る。
-  setWalkingCamera(0);
+  // 道路の進行方向を初期向きにし、道路上の高さから開始する。
+  const firstEdge=currentNode.edges.map(e=>graph.nodes.get(e.to)).filter(Boolean)[0];
+  if(firstEdge)walkHeading=bearing(currentNode,firstEdge);
+  setWalkingCamera(walkHeading);
   try{
     const tiles=await Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json");
     viewer.scene.primitives.add(tiles);onStatus("道路ネットワークと3D建物を表示中");
@@ -161,12 +167,20 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     moving=true;
     const duration=Math.max(420,travelDistance/1.35*1000);
     const started=performance.now();
+    const startHeading=walkHeading;
+    const headingDelta=((heading-startHeading+540)%360)-180;
     const animate=now=>{
       const t=Math.min(1,(now-started)/duration);
       const eased=t*t*(3-2*t);
       position={lat:start.lat+(target.lat-start.lat)*eased,lng:start.lng+(target.lng-start.lng)*eased};
-      marker.position=pos(position,1.2);
-      setWalkingCamera(heading);
+      marker.position=pos(position,1.5);
+      // 進行方向へ少しずつ旋回しながら歩く。角度の境界（0/360度）も最短方向で補間。
+      const smoothHeading=startHeading+headingDelta*eased;
+      walkHeading=(smoothHeading+360)%360;
+      viewer.camera.setView({
+        destination:eyePosition(),
+        orientation:{heading:Cesium.Math.toRadians(walkHeading),pitch:Cesium.Math.toRadians(-12),roll:0}
+      });
       const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
       if(gateButton)gateButton.classList.toggle("hidden",!close);
       if(t<1){requestAnimationFrame(animate);return;}
