@@ -3,6 +3,7 @@ import { TrainSimulator } from "./train.js?v=20261214-cross-line-passes";
 import { Scenery } from "./scenery.js?v=20261212-signboard4";
 import { UI } from "./ui.js?v=20261214-train-stops-collapsed";
 import { SoundEffects } from "./sound.js";
+import { createWalkView } from "./walk.js?v=20261215-walk3d";
 
 function getInitialGameTimeSeconds(startTime) {
   const value = typeof startTime === "string" ? startTime.trim() : "";
@@ -2873,6 +2874,44 @@ async function init() {
       performOutsideAction(btn.dataset.outsideAction);
     });
   });
+
+  let activeWalkView = null;
+  const walkPanel = document.getElementById("walk-panel");
+  const walkStatus = document.getElementById("walk-position-status");
+  const walkContainer = document.getElementById("walk-3d-view");
+  function findCurrentStationCoordinates() {
+    for (const line of Object.values(stationCoordinateData.lines || {})) {
+      const station = (line.stations || []).find((item) => item.name === sim.currentStation && Number.isFinite(item.lat) && Number.isFinite(item.lng));
+      if (station) return { lat: station.lat, lng: station.lng };
+    }
+    return null;
+  }
+  async function openWalkMode() {
+    if (!isOutsideGate || sim.mode !== "station") return;
+    document.getElementById("outside-result-area")?.classList.add("hidden");
+    document.querySelector(".outside-actions-grid")?.classList.add("hidden");
+    document.querySelector(".walk-launch-card")?.classList.add("hidden");
+    walkPanel?.classList.remove("hidden");
+    document.getElementById("walk-station-title").textContent = sim.currentStation + "駅周辺";
+    if (activeWalkView) { activeWalkView.destroy(); activeWalkView = null; }
+    if (walkContainer) walkContainer.innerHTML = "";
+    try {
+      activeWalkView = await createWalkView(walkContainer, sim.currentStation, findCurrentStationCoordinates(), (message) => { if (walkStatus) walkStatus.textContent = message; });
+    } catch (error) {
+      if (walkStatus) walkStatus.textContent = error.message || "3D地図を表示できませんでした";
+      console.error("徒歩モードの初期化に失敗しました", error);
+    }
+  }
+  function closeWalkMode() {
+    if (activeWalkView) { activeWalkView.destroy(); activeWalkView = null; }
+    walkPanel?.classList.add("hidden");
+    document.querySelector(".outside-actions-grid")?.classList.remove("hidden");
+    document.querySelector(".walk-launch-card")?.classList.remove("hidden");
+  }
+  document.getElementById("btn-start-walk")?.addEventListener("click", openWalkMode);
+  document.getElementById("btn-close-walk")?.addEventListener("click", closeWalkMode);
+  document.getElementById("btn-walk-return-gate")?.addEventListener("click", closeWalkMode);
+  document.querySelectorAll("[data-walk-move]").forEach((button) => button.addEventListener("click", () => activeWalkView?.move(button.dataset.walkMove)));
 
   document.getElementById("btn-open-stamp-book")?.addEventListener("click", () => {
     renderCollectionBook();
