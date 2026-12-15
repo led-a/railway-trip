@@ -106,8 +106,10 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   const entities=[];
   const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,height);
   for(const way of graph.ways){
-    const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat,1.5));
-    entities.push(viewer.entities.add({polyline:{positions:coords,width:Math.max(2,way.tags.highway==="primary"?4:2),material:Cesium.Color.fromCssColorString("#f1b85b").withAlpha(.9)}}));
+    const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat,1.2));
+    const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
+    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth+2,material:Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)}}));
+    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
   }
   let position={lat:startPosition.lat,lng:startPosition.lng};
   let currentNode=nearestNode(graph,position);
@@ -123,26 +125,65 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     if(gateButton)gateButton.classList.toggle("hidden",!close);
     if(close)onStatus(close.data.name+"の出口前です。改札に入れます。");
   };
-  viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,310),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0},duration:.8});
+  let walkHeading=0;
+  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,2.1);
+  const setWalkingCamera=(heading,duration=0)=>{
+    walkHeading=heading;
+    viewer.camera.setView({
+      destination:eyePosition(),
+      orientation:{heading:Cesium.Math.toRadians(heading),pitch:Cesium.Math.toRadians(-5),roll:0}
+    });
+  };
+  // 俯瞰ではなく、道路に立った目線で前方を見る。
+  setWalkingCamera(0);
   try{
     const tiles=await Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json");
     viewer.scene.primitives.add(tiles);onStatus("道路ネットワークと3D建物を表示中");
   }catch(e){console.warn("PLATEAU tileset unavailable",e);onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");}
   if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
-  const move=direction=>{
-    const desired={forward:0, right:90, back:180, left:270}[direction];
+  let moving=false;
+  const move=async direction=>{
+    if(moving)return;
+    const desired={forward:walkHeading, right:walkHeading+90, back:walkHeading+180, left:walkHeading-90}[direction];
     const candidates=currentNode.edges.map(e=>({node:graph.nodes.get(e.to),len:e.len}))
       .filter(x=>x.node).map(x=>({...x,angle:bearing(currentNode,x.node)}))
       .map(x=>({...x,diff:Math.abs(((x.angle-desired+540)%360)-180)}))
-      .filter(x=>x.diff<=65).sort((a,b)=>a.diff-b.diff);
-    if(!candidates.length){onStatus("その方向に続く道路がありません。別の方向を選んでください");return;}
+      .filter(x=>x.diff<=70).sort((a,b)=>a.diff-b.diff);
+    if(!candidates.length){onStatus("この先に道路がありません。交差点で別の方向を選んでください");return;}
     const next=candidates[0].node;
-    position={lat:next.lat,lng:next.lng};currentNode=next;updatePosition();
-    viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,155),orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-55),roll:0},duration:.3});
-    const d=entranceEntities.length?Math.min(...entranceEntities.map(x=>distanceM(position,x.data))):Infinity;
-    onStatus(d<=22?"駅出口前に到着しました。改札に入れます。":"道路に沿って移動中。最寄り出口まで "+(Number.isFinite(d)?Math.round(d)+"m":"出口情報なし"));
+    const heading=bearing(position,next);
+    const segmentLength=distanceM(position,next);
+    const travelDistance=Math.min(12,segmentLength);
+    const ratio=segmentLength>0?travelDistance/segmentLength:1;
+    const start={...position};
+    const target={lat:start.lat+(next.lat-start.lat)*ratio,lng:start.lng+(next.lng-start.lng)*ratio};
+    moving=true;
+    const duration=Math.max(420,travelDistance/1.35*1000);
+    const started=performance.now();
+    const animate=now=>{
+      const t=Math.min(1,(now-started)/duration);
+      const eased=t*t*(3-2*t);
+      position={lat:start.lat+(target.lat-start.lat)*eased,lng:start.lng+(target.lng-start.lng)*eased};
+      marker.position=pos(position,1.2);
+      setWalkingCamera(heading);
+      const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
+      if(gateButton)gateButton.classList.toggle("hidden",!close);
+      if(t<1){requestAnimationFrame(animate);return;}
+      if(travelDistance>=segmentLength-0.2)currentNode=next;
+      updatePosition();
+      const d=entranceEntities.length?Math.min(...entranceEntities.map(x=>distanceM(position,x.data))):Infinity;
+      onStatus(d<=22?"駅出口前に到着しました。改札に入れます。":"道路に沿って歩いています。最寄り出口まで "+(Number.isFinite(d)?Math.round(d)+"m":"出口情報なし"));
+      moving=false;
+    };
+    requestAnimationFrame(animate);
   };
   updatePosition();
-  return{viewer,move,destroy:()=>{if(gateButton)gateButton.onclick=null;viewer.destroy();}};
+  const keyHandler=e=>{
+    const key=e.key.toLowerCase();
+    const dirs={arrowup:"forward",w:"forward",arrowright:"right",d:"right",arrowdown:"back",s:"back",arrowleft:"left",a:"left"};
+    if(dirs[key]){e.preventDefault();move(dirs[key]);}
+  };
+  window.addEventListener("keydown",keyHandler);
+  return{viewer,move,destroy:()=>{window.removeEventListener("keydown",keyHandler);if(gateButton)gateButton.onclick=null;viewer.destroy();}};
 }
