@@ -69,6 +69,8 @@ function makeGraph(elements){
     !["yes","building_passage"].includes(String(e.tags?.tunnel||""))&&
     !["yes"].includes(String(e.tags?.covered||""))&&
     !["yes"].includes(String(e.tags?.indoor||""))&&
+    !["private","no"].includes(String(e.tags?.access||""))&&
+    !["private","no"].includes(String(e.tags?.foot||""))&&
     !(Number(e.tags?.layer)<0)&&
     !["yes"].includes(String(e.tags?.bridge||""))
   )){
@@ -175,15 +177,25 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
   }
   const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
-  // 駅の代表座標は駅舎・ホーム中央に置かれている場合があるため、
-  // まず駅に最も近いOSM駅出入口を探し、その出口に接続する地上道路を開始地点にする。
-  const startEntrance=graph.entrances
-    .map(e=>({...e,distance:distanceM(stationPosition,e)}))
-    .filter(e=>e.distance<500)
-    .sort((a,b)=>a.distance-b.distance)[0]||null;
-  let currentNode=startEntrance?nearestNode(graph,startEntrance,35):null;
-  if(!currentNode)currentNode=nearestNode(graph,stationPosition);
-  if(!currentNode)throw new Error("駅出口付近に接続可能な地上道路がありません");
+  // 駅構内の代表座標から道路を選ぶと、駅舎内・地下通路側に吸着することがある。
+  // OSMの駅出入口ごとに最寄りの歩行可能道路ノードを探し、道路へ接続できる出口を選ぶ。
+  const entranceCandidates=graph.entrances
+    .map(entrance=>{
+      const stationDistance=distanceM(stationPosition,entrance);
+      const roadNode=nearestNode(graph,entrance,120);
+      return {entrance,roadNode,stationDistance,
+        roadDistance:roadNode?distanceM(entrance,roadNode):Infinity};
+    })
+    .filter(item=>item.roadNode&&item.stationDistance<700)
+    .sort((a,b)=>
+      (a.stationDistance+a.roadDistance*1.5)-
+      (b.stationDistance+b.roadDistance*1.5)
+    );
+  if(!entranceCandidates.length){
+    throw new Error("駅出口と接続する地上道路が見つかりません。OpenStreetMapの駅出口・歩道データが不足している可能性があります。");
+  }
+  const startEntrance=entranceCandidates[0].entrance;
+  let currentNode=entranceCandidates[0].roadNode;
   let position={lat:currentNode.lat,lng:currentNode.lng};
   // 地形タイルの取得直後は高さが未確定のことがあるため、最も詳細な標高を直接サンプリング。
   let currentGroundHeight=terrainAvailable?await sampleGround(position):groundHeight(position);
