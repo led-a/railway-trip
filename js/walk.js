@@ -148,8 +148,17 @@ export async function createWalkView(container,stationName,startPosition,onStatu
       return groundHeight(p);
     }
   };
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance=4;
-  viewer.scene.screenSpaceCameraController.maximumZoomDistance=1800;
+  // プレイヤーは道路上だけを移動する。マウス・タッチによる自由飛行やズームは禁止。
+  const cameraController=viewer.scene.screenSpaceCameraController;
+  cameraController.enableInputs=false;
+  cameraController.enableTranslate=false;
+  cameraController.enableZoom=false;
+  cameraController.enableTilt=false;
+  cameraController.enableLook=false;
+  cameraController.enableRotate=false;
+  cameraController.enableCollisionDetection=true;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance=1.5;
+  viewer.scene.screenSpaceCameraController.maximumZoomDistance=1.5;
   const entities=[];
   const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,groundHeight(p)+height);
   for(const way of graph.ways){
@@ -176,12 +185,13 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     if(close)onStatus(close.data.name+"の出口前です。改札に入れます。");
   };
   let walkHeading=0;
-  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+8);
+  // 人の目線の高さ。上空から見下ろすカメラにはしない。
+  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.7);
   const setWalkingCamera=(heading)=>{
     walkHeading=heading;
     viewer.camera.setView({
       destination:eyePosition(),
-      orientation:{heading:Cesium.Math.toRadians(heading),pitch:Cesium.Math.toRadians(-12),roll:0}
+      orientation:{heading:Cesium.Math.toRadians(heading),pitch:Cesium.Math.toRadians(-4),roll:0}
     });
   };
   // 道路の進行方向を初期向きにし、道路上の高さから開始する。
@@ -197,15 +207,23 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
   if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
   let moving=false;
+  // 道路区間の途中では進行方向を固定し、交差点に着くまで別の道路へ逸れない。
+  let activeEdgeNode=null;
   const move=async direction=>{
     if(moving)return;
-    const desired={forward:walkHeading, right:walkHeading+90, back:walkHeading+180, left:walkHeading-90}[direction];
-    const candidates=currentNode.edges.map(e=>({node:graph.nodes.get(e.to),len:e.len}))
-      .filter(x=>x.node).map(x=>({...x,angle:bearing(currentNode,x.node)}))
-      .map(x=>({...x,diff:Math.abs(((x.angle-desired+540)%360)-180)}))
-      .filter(x=>x.diff<=70).sort((a,b)=>a.diff-b.diff);
-    if(!candidates.length){onStatus("この先に道路がありません。交差点で別の方向を選んでください");return;}
-    const next=candidates[0].node;
+    let next;
+    if(activeEdgeNode){
+      next=activeEdgeNode;
+    }else{
+      const desired={forward:walkHeading, right:walkHeading+90, back:walkHeading+180, left:walkHeading-90}[direction];
+      const candidates=currentNode.edges.map(e=>({node:graph.nodes.get(e.to),len:e.len}))
+        .filter(x=>x.node).map(x=>({...x,angle:bearing(currentNode,x.node)}))
+        .map(x=>({...x,diff:Math.abs(((x.angle-desired+540)%360)-180)}))
+        .filter(x=>x.diff<=70).sort((a,b)=>a.diff-b.diff);
+      if(!candidates.length){onStatus("この先に道路がありません。交差点で別の方向を選んでください");return;}
+      next=candidates[0].node;
+      activeEdgeNode=next;
+    }
     const heading=bearing(position,next);
     const segmentLength=distanceM(position,next);
     const travelDistance=Math.min(12,segmentLength);
@@ -235,7 +253,10 @@ export async function createWalkView(container,stationName,startPosition,onStatu
       const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
       if(gateButton)gateButton.classList.toggle("hidden",!close);
       if(t<1){requestAnimationFrame(animate);return;}
-      if(travelDistance>=segmentLength-0.2)currentNode=next;
+      if(travelDistance>=segmentLength-0.2){
+        currentNode=next;
+        activeEdgeNode=null;
+      }
       updatePosition();
       const d=entranceEntities.length?Math.min(...entranceEntities.map(x=>distanceM(position,x.data))):Infinity;
       onStatus(d<=22?"駅出口前に到着しました。改札に入れます。":"道路に沿って歩いています。最寄り出口まで "+(Number.isFinite(d)?Math.round(d)+"m":"出口情報なし"));
