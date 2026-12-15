@@ -3,7 +3,7 @@ import { TrainSimulator } from "./train.js?v=20261214-cross-line-passes";
 import { Scenery } from "./scenery.js?v=20261212-signboard4";
 import { UI } from "./ui.js?v=20261214-train-stops-collapsed";
 import { SoundEffects } from "./sound.js";
-import { createWalkView } from "./walk.js?v=20261215-walk3d";
+import { createWalkView } from "./walk.js?v=20261215-roadwalk";
 
 function getInitialGameTimeSeconds(startTime) {
   const value = typeof startTime === "string" ? startTime.trim() : "";
@@ -2896,7 +2896,17 @@ async function init() {
     if (activeWalkView) { activeWalkView.destroy(); activeWalkView = null; }
     if (walkContainer) walkContainer.innerHTML = "";
     try {
-      activeWalkView = await createWalkView(walkContainer, sim.currentStation, findCurrentStationCoordinates(), (message) => { if (walkStatus) walkStatus.textContent = message; });
+      activeWalkView = await createWalkView(
+        walkContainer,
+        sim.currentStation,
+        findCurrentStationCoordinates(),
+        (message) => { if (walkStatus) walkStatus.textContent = message; },
+        () => {
+          closeWalkMode();
+          setOutsideGateState(false);
+          document.getElementById("outside-result-area")?.classList.add("hidden");
+        }
+      );
     } catch (error) {
       if (walkStatus) walkStatus.textContent = error.message || "3D地図を表示できませんでした";
       console.error("徒歩モードの初期化に失敗しました", error);
