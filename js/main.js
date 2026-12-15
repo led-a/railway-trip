@@ -3,7 +3,7 @@ import { TrainSimulator } from "./train.js?v=20261214-cross-line-passes";
 import { Scenery } from "./scenery.js?v=20261212-signboard4";
 import { UI } from "./ui.js?v=20261214-train-stops-collapsed";
 import { SoundEffects } from "./sound.js";
-import { createWalkView } from "./walk.js?v=20261215-exit-start";
+import { createWalkView } from "./walk.js?v=20261215-exit-road3";
 
 function getInitialGameTimeSeconds(startTime) {
   const value = typeof startTime === "string" ? startTime.trim() : "";
