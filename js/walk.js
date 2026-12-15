@@ -150,19 +150,20 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   if(!currentNode)throw new Error("駅の近くに接続可能な道路がありません");
   // 駅の代表座標ではなく、実際の道路ネットワーク上のノードを開始地点にする。
   position={lat:currentNode.lat,lng:currentNode.lng};
-  const marker=viewer.entities.add({position:pos(position,1.5),point:{pixelSize:11,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
+  let currentGroundHeight=terrainAvailable?await sampleGround(position):groundHeight(position);
+  const marker=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5),point:{pixelSize:11,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
   const nearbyEntrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<500).sort((a,b)=>a.distance-b.distance);
   const entranceEntities=nearbyEntrances.map(e=>({data:e,entity:viewer.entities.add({position:pos(e,2),point:{pixelSize:15,color:Cesium.Color.fromCssColorString("#278b65"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:e.name+"（駅出口）",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-22),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}})}));
   const gateButton=document.getElementById("btn-walk-enter-gate");
   if(gateButton){gateButton.classList.add("hidden");gateButton.onclick=()=>{onEnterGate();};}
   const updatePosition=()=>{
-    marker.position=pos(position,1.5);
+    marker.position=Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5);
     const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
     if(gateButton)gateButton.classList.toggle("hidden",!close);
     if(close)onStatus(close.data.name+"の出口前です。改札に入れます。");
   };
   let walkHeading=0;
-  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,groundHeight(position)+8);
+  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+8);
   const setWalkingCamera=(heading)=>{
     walkHeading=heading;
     viewer.camera.setView({
@@ -173,10 +174,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   // 道路の進行方向を初期向きにし、道路上の高さから開始する。
   const firstEdge=currentNode.edges.map(e=>graph.nodes.get(e.to)).filter(Boolean)[0];
   if(firstEdge)walkHeading=bearing(currentNode,firstEdge);
-  if(terrainAvailable){
-    onStatus("現在地周辺の標高を取得しています…");
-    await sampleGround(position);
-  }
+  if(terrainAvailable)onStatus("地形・標高を読み込みました");
   setWalkingCamera(walkHeading);
   try{
     const tiles=await Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json");
@@ -201,6 +199,8 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     const ratio=segmentLength>0?travelDistance/segmentLength:1;
     const start={...position};
     const target={lat:start.lat+(next.lat-start.lat)*ratio,lng:start.lng+(next.lng-start.lng)*ratio};
+    const startGroundHeight=currentGroundHeight;
+    const targetGroundHeight=terrainAvailable?await sampleGround(target):0;
     moving=true;
     const duration=Math.max(420,travelDistance/1.35*1000);
     const started=performance.now();
@@ -210,7 +210,8 @@ export async function createWalkView(container,stationName,startPosition,onStatu
       const t=Math.min(1,(now-started)/duration);
       const eased=t*t*(3-2*t);
       position={lat:start.lat+(target.lat-start.lat)*eased,lng:start.lng+(target.lng-start.lng)*eased};
-      marker.position=pos(position,1.5);
+      currentGroundHeight=startGroundHeight+(targetGroundHeight-startGroundHeight)*eased;
+      marker.position=Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5);
       // 進行方向へ少しずつ旋回しながら歩く。角度の境界（0/360度）も最短方向で補間。
       const smoothHeading=startHeading+headingDelta*eased;
       walkHeading=(smoothHeading+360)%360;
