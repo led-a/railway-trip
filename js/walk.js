@@ -1,7 +1,8 @@
 const CESIUM_BASE="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";
+// Asia regional instance first; the main public instance is a fallback.
 const OVERPASS_ENDPOINTS=[
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter"
+  "https://ovp.dresel.systems/api-as/interpreter",
+  "https://overpass-api.de/api/interpreter"
 ];
 let cesiumPromise;
 function loadCesium(){
@@ -25,16 +26,40 @@ function bearing(a,b){
   return (Math.atan2(y,x)*180/Math.PI+360)%360;
 }
 async function loadRoadNetwork(center){
-  const q=`[out:json][timeout:25];(way(around:850,${center.lat},${center.lng})["highway"]["highway"!~"motorway|motorway_link|construction|proposed"];node(around:850,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom;`;
-  let lastError;
+  const q=`[out:json][timeout:35];(way(around:700,${center.lat},${center.lng})["highway"]["highway"!~"motorway|motorway_link|construction|proposed"];node(around:700,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom;`;
+  const failures=[];
   for(const endpoint of OVERPASS_ENDPOINTS){
+    const controller=new AbortController();
+    const timeoutId=setTimeout(()=>controller.abort(),45000);
     try{
-      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"data="+encodeURIComponent(q)});
-      if(!response.ok)throw new Error("道路データ取得エラー: HTTP "+response.status);
-      return await response.json();
-    }catch(e){lastError=e;}
+      const response=await fetch(endpoint,{
+        method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","Accept":"application/json"},
+        body:"data="+encodeURIComponent(q),
+        signal:controller.signal
+      });
+      const body=await response.text();
+      if(!response.ok){
+        failures.push(new Error(endpoint+" : HTTP "+response.status+(body?" / "+body.slice(0,160).replace(/\\s+/g," "):"")));
+        continue;
+      }
+      let data;
+      try{data=JSON.parse(body);}
+      catch{
+        failures.push(new Error(endpoint+" : JSONではない応答を受信しました（"+body.slice(0,100).replace(/\\s+/g," ")+"）"));
+        continue;
+      }
+      if(data.remark)throw new Error(data.remark);
+      if(!Array.isArray(data.elements))throw new Error("道路データの形式が不正です");
+      return data;
+    }catch(error){
+      failures.push(error.name==="AbortError"?new Error(endpoint+" : 応答が45秒以内にありませんでした"):error);
+    }finally{
+      clearTimeout(timeoutId);
+    }
   }
-  throw lastError||new Error("道路ネットワークを取得できませんでした");
+  console.error("Overpass API failures:",failures);
+  throw new Error("駅周辺の道路データを取得できませんでした。地図サーバーが混雑している可能性があります。少し待ってから再度お試しください。");
 }
 function makeGraph(elements){
   const nodes=new Map(),edges=new Map(),ways=[];
