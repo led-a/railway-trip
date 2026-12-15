@@ -118,6 +118,19 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString("#b9c8b0");
   viewer.scene.globe.depthTestAgainstTerrain=true;
   viewer.scene.globe.enableLighting=true;
+  if(terrainAvailable){
+    container.style.position=container.style.position||"relative";
+    const terrainCredit=document.createElement("div");
+    terrainCredit.textContent="地形：PLATEAU | 国土地理院 ／ 地形データは、測量法に基づく国土地理院長承認（使用）R3JHs 778 を得て使用";
+    Object.assign(terrainCredit.style,{
+      position:"absolute",left:"8px",bottom:"8px",zIndex:"20",
+      maxWidth:"calc(100% - 16px)",padding:"4px 7px",
+      background:"rgba(255,255,255,.82)",color:"#333",
+      borderRadius:"4px",font:"10px/1.4 sans-serif",
+      pointerEvents:"none"
+    });
+    container.appendChild(terrainCredit);
+  }
   const groundHeight=p=>{
     const height=viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(p.lng,p.lat));
     return Number.isFinite(height)?height:0;
