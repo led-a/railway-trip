@@ -248,7 +248,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
       walkHeading=(smoothHeading+360)%360;
       viewer.camera.setView({
         destination:eyePosition(),
-        orientation:{heading:Cesium.Math.toRadians(walkHeading),pitch:Cesium.Math.toRadians(-12),roll:0}
+        orientation:{heading:Cesium.Math.toRadians(walkHeading),pitch:Cesium.Math.toRadians(-4),roll:0}
       });
       const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
       if(gateButton)gateButton.classList.toggle("hidden",!close);
