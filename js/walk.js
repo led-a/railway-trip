@@ -1,65 +1,123 @@
-const CESIUM_BASE = "https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";
-let viewerPromise;
-
-function loadCesium() {
-  if (window.Cesium) return Promise.resolve(window.Cesium);
-  if (viewerPromise) return viewerPromise;
-  viewerPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = CESIUM_BASE + "Cesium.js";
-    script.onload = () => window.Cesium ? resolve(window.Cesium) : reject(new Error("CesiumJSを読み込めませんでした"));
-    script.onerror = () => reject(new Error("CesiumJSの読み込みに失敗しました"));
-    document.head.appendChild(script);
-  });
-  return viewerPromise;
+const CESIUM_BASE="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";
+const OVERPASS_ENDPOINTS=[
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter"
+];
+let cesiumPromise;
+function loadCesium(){
+  if(window.Cesium)return Promise.resolve(window.Cesium);
+  if(cesiumPromise)return cesiumPromise;
+  cesiumPromise=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");s.src=CESIUM_BASE+"Cesium.js";
+    s.onload=()=>window.Cesium?resolve(window.Cesium):reject(new Error("CesiumJSを読み込めませんでした"));
+    s.onerror=()=>reject(new Error("CesiumJSの読み込みに失敗しました"));document.head.appendChild(s);
+  });return cesiumPromise;
 }
-
-export async function createWalkView(container, stationName, startPosition, onStatus = () => {}) {
-  const Cesium = await loadCesium();
-  if (!startPosition || !Number.isFinite(startPosition.lat) || !Number.isFinite(startPosition.lng)) {
-    throw new Error("この駅の位置データがありません");
+const rad=d=>d*Math.PI/180;
+function distanceM(a,b){
+  const R=6371000,dl=rad(b.lat-a.lat),dn=rad(b.lng-a.lng);
+  const x=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function bearing(a,b){
+  const y=Math.sin(rad(b.lng-a.lng))*Math.cos(rad(b.lat));
+  const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lng-a.lng));
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+async function loadRoadNetwork(center){
+  const q=`[out:json][timeout:25];(way(around:850,${center.lat},${center.lng})["highway"]["highway"!~"motorway|motorway_link|construction|proposed"];node(around:850,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom;`;
+  let lastError;
+  for(const endpoint of OVERPASS_ENDPOINTS){
+    try{
+      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"data="+encodeURIComponent(q)});
+      if(!response.ok)throw new Error("道路データ取得エラー: HTTP "+response.status);
+      return await response.json();
+    }catch(e){lastError=e;}
   }
-  const viewer = new Cesium.Viewer(container, {
-    animation: false, timeline: false, geocoder: false, homeButton: false,
-    sceneModePicker: false, navigationHelpButton: false, baseLayerPicker: false,
-    fullscreenButton: false, infoBox: false, selectionIndicator: false,
-    shouldAnimate: false,
-    imageryProvider: new Cesium.UrlTemplateImageryProvider({
-      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      credit: "© OpenStreetMap contributors"
-    }),
-    terrainProvider: new Cesium.EllipsoidTerrainProvider()
-  });
-  viewer.scene.globe.depthTestAgainstTerrain = false;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = 4;
-  viewer.scene.screenSpaceCameraController.maximumZoomDistance = 2500;
-  let position = { ...startPosition };
-  const marker = viewer.entities.add({
-    position: Cesium.Cartesian3.fromDegrees(position.lng, position.lat, 2),
-    point: { pixelSize: 13, color: Cesium.Color.fromCssColorString("#d85b45"), outlineColor: Cesium.Color.WHITE, outlineWidth: 3 },
-    label: { text: "現在地", font: "bold 13px sans-serif", pixelOffset: new Cesium.Cartesian2(0, -24), fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE }
-  });
-  viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(position.lng, position.lat, 420), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-42), roll: 0 }, duration: 1.2 });
-  onStatus(stationName + "駅周辺の地図を表示中");
-  try {
-    const tileset = await Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json");
-    viewer.scene.primitives.add(tileset);
-    await tileset.readyPromise;
-    onStatus(stationName + "駅周辺を表示中（PLATEAU建物データ対応地域）");
-  } catch (error) {
-    console.warn("PLATEAU 3D建物データを読み込めませんでした", error);
-    onStatus("地図を表示中（この地域のPLATEAU建物データは未対応、または現在利用できません）");
+  throw lastError||new Error("道路ネットワークを取得できませんでした");
+}
+function makeGraph(elements){
+  const nodes=new Map(),edges=new Map(),ways=[];
+  const addNode=(id,p)=>{if(!nodes.has(String(id)))nodes.set(String(id),{id:String(id),lat:p.lat, lng:p.lon??p.lng, edges:[]});};
+  for(const way of elements.filter(e=>e.type==="way"&&e.geometry?.length>1)){
+    const ids=way.nodes||[];
+    const points=way.geometry;
+    if(ids.length!==points.length)continue;
+    points.forEach((p,i)=>addNode(ids[i],p));
+    ways.push({id:way.id,points,tags:way.tags||{}});
+    for(let i=0;i<ids.length-1;i++){
+      const a=String(ids[i]),b=String(ids[i+1]),na=nodes.get(a),nb=nodes.get(b);
+      if(!na||!nb||a===b)continue;
+      const len=distanceM(na,nb);if(!Number.isFinite(len)||len>300)continue;
+      const key=a<b?a+"|"+b:b+"|"+a;
+      if(edges.has(key))continue;
+      const edge={a,b,len};edges.set(key,edge);na.edges.push({to:b,len});nb.edges.push({to:a,len});
+    }
   }
-  const move = (direction) => {
-    const distance = 0.000045;
-    const latScale = Math.max(0.25, Math.cos(position.lat * Math.PI / 180));
-    if (direction === "forward") position.lat += distance;
-    if (direction === "back") position.lat -= distance;
-    if (direction === "left") position.lng -= distance / latScale;
-    if (direction === "right") position.lng += distance / latScale;
-    marker.position = Cesium.Cartesian3.fromDegrees(position.lng, position.lat, 2);
-    viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(position.lng, position.lat, 190), orientation: { heading: viewer.camera.heading, pitch: Cesium.Math.toRadians(-48), roll: 0 }, duration: 0.35 });
-    onStatus("現在地を移動しました（道路に沿った移動判定は未実装）");
+  const entrances=elements.filter(e=>e.type==="node"&&e.tags?.railway==="station_entrance")
+    .map(e=>({id:String(e.id),lat:e.lat,lng:e.lon,name:e.tags.name||e.tags.ref||"駅出入口",tags:e.tags}));
+  return {nodes,ways,entrances};
+}
+function nearestNode(graph,p){
+  let best=null,bestD=Infinity;
+  for(const n of graph.nodes.values()){const d=distanceM(p,n);if(d<bestD){best=n;bestD=d;}}
+  return bestD<100?best:null;
+}
+export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
+  const Cesium=await loadCesium();
+  if(!startPosition||!Number.isFinite(startPosition.lat)||!Number.isFinite(startPosition.lng))throw new Error("この駅の位置データがありません");
+  onStatus("駅周辺の道路ネットワークを取得しています…");
+  const data=await loadRoadNetwork(startPosition),graph=makeGraph(data.elements||[]);
+  if(!graph.nodes.size)throw new Error("この駅周辺の道路データが見つかりませんでした");
+  const viewer=new Cesium.Viewer(container,{
+    animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,
+    baseLayerPicker:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:false,
+    imageryProvider:new Cesium.UrlTemplateImageryProvider({url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",credit:"© OpenStreetMap contributors"}),
+    terrainProvider:new Cesium.EllipsoidTerrainProvider()
+  });
+  viewer.scene.globe.depthTestAgainstTerrain=false;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance=4;
+  viewer.scene.screenSpaceCameraController.maximumZoomDistance=1800;
+  const entities=[];
+  const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,height);
+  for(const way of graph.ways){
+    const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat,1.5));
+    entities.push(viewer.entities.add({polyline:{positions:coords,width:Math.max(2,way.tags.highway==="primary"?4:2),material:Cesium.Color.fromCssColorString("#f1b85b").withAlpha(.9)}}));
+  }
+  let position={lat:startPosition.lat,lng:startPosition.lng};
+  let currentNode=nearestNode(graph,position);
+  if(!currentNode)throw new Error("駅の近くに接続可能な道路がありません");
+  const marker=viewer.entities.add({position:pos(position,3),point:{pixelSize:13,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
+  const nearbyEntrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<500).sort((a,b)=>a.distance-b.distance);
+  const entranceEntities=nearbyEntrances.map(e=>({data:e,entity:viewer.entities.add({position:pos(e,2),point:{pixelSize:15,color:Cesium.Color.fromCssColorString("#278b65"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:e.name+"（駅出口）",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-22),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}})}));
+  const gateButton=document.getElementById("btn-walk-enter-gate");
+  if(gateButton){gateButton.classList.add("hidden");gateButton.onclick=()=>{onEnterGate();};}
+  const updatePosition=()=>{
+    marker.position=pos(position,3);
+    const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
+    if(gateButton)gateButton.classList.toggle("hidden",!close);
+    if(close)onStatus(close.data.name+"の出口前です。改札に入れます。");
   };
-  return { viewer, move, destroy: () => viewer.destroy() };
+  viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,310),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0},duration:.8});
+  try{
+    const tiles=await Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json");
+    viewer.scene.primitives.add(tiles);onStatus("道路ネットワークと3D建物を表示中");
+  }catch(e){console.warn("PLATEAU tileset unavailable",e);onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");}
+  if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
+  else onStatus("道路を表示中。緑の点が登録済み駅出口です");
+  const move=direction=>{
+    const desired={forward:0, right:90, back:180, left:270}[direction];
+    const candidates=currentNode.edges.map(e=>({node:graph.nodes.get(e.to),len:e.len}))
+      .filter(x=>x.node).map(x=>({...x,angle:bearing(currentNode,x.node)}))
+      .map(x=>({...x,diff:Math.abs(((x.angle-desired+540)%360)-180)}))
+      .filter(x=>x.diff<=65).sort((a,b)=>a.diff-b.diff);
+    if(!candidates.length){onStatus("その方向に続く道路がありません。別の方向を選んでください");return;}
+    const next=candidates[0].node;
+    position={lat:next.lat,lng:next.lng};currentNode=next;updatePosition();
+    viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,155),orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-55),roll:0},duration:.3});
+    const d=entranceEntities.length?Math.min(...entranceEntities.map(x=>distanceM(position,x.data))):Infinity;
+    onStatus(d<=22?"駅出口前に到着しました。改札に入れます。":"道路に沿って移動中。最寄り出口まで "+(Number.isFinite(d)?Math.round(d)+"m":"出口情報なし"));
+  };
+  updatePosition();
+  return{viewer,move,destroy:()=>{if(gateButton)gateButton.onclick=null;viewer.destroy();}};
 }
