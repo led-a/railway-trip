@@ -94,24 +94,56 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   onStatus("駅周辺の道路ネットワークを取得しています…");
   const data=await loadRoadNetwork(startPosition),graph=makeGraph(data.elements||[]);
   if(!graph.nodes.size)throw new Error("この駅周辺の道路データが見つかりませんでした");
+  onStatus("実際の標高データを読み込んでいます…");
+  let terrainProvider;
+  let terrainAvailable=false;
+  try{
+    terrainProvider=await Cesium.CesiumTerrainProvider.fromUrl(
+      "https://tile.plateauview.mlit.go.jp/terrain/layer.json",
+      {requestVertexNormals:true}
+    );
+    terrainAvailable=true;
+  }catch(error){
+    console.warn("PLATEAU-Terrain unavailable; falling back to ellipsoid terrain",error);
+    terrainProvider=new Cesium.EllipsoidTerrainProvider();
+    onStatus("地形データを取得できませんでした。平面地形で表示します。");
+  }
   const viewer=new Cesium.Viewer(container,{
     animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,
     baseLayerPicker:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:false,
     imageryProvider:new Cesium.UrlTemplateImageryProvider({url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",credit:"© OpenStreetMap contributors"}),
-    terrainProvider:new Cesium.EllipsoidTerrainProvider()
+    terrainProvider
   });
   viewer.scene.globe.show=true;
   viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString("#b9c8b0");
-  viewer.scene.globe.depthTestAgainstTerrain=false;
+  viewer.scene.globe.depthTestAgainstTerrain=true;
+  viewer.scene.globe.enableLighting=true;
+  const groundHeight=p=>{
+    const height=viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(p.lng,p.lat));
+    return Number.isFinite(height)?height:0;
+  };
+  const sampleGround=async p=>{
+    if(!terrainAvailable)return 0;
+    try{
+      const points=await Cesium.sampleTerrainMostDetailed(
+        viewer.terrainProvider,
+        [Cesium.Cartographic.fromDegrees(p.lng,p.lat)]
+      );
+      return Number.isFinite(points[0]?.height)?points[0].height:groundHeight(p);
+    }catch(error){
+      console.warn("Terrain sampling failed",error);
+      return groundHeight(p);
+    }
+  };
   viewer.scene.screenSpaceCameraController.minimumZoomDistance=4;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance=1800;
   const entities=[];
-  const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,height);
+  const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,groundHeight(p)+height);
   for(const way of graph.ways){
-    const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat,1.2));
+    const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
     const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
-    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth+2,material:Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)}}));
-    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
+    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth+2,clampToGround:true,material:Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)}}));
+    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
   }
   let position={lat:startPosition.lat,lng:startPosition.lng};
   let currentNode=nearestNode(graph,position);
@@ -130,7 +162,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     if(close)onStatus(close.data.name+"の出口前です。改札に入れます。");
   };
   let walkHeading=0;
-  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,8);
+  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,groundHeight(position)+8);
   const setWalkingCamera=(heading)=>{
     walkHeading=heading;
     viewer.camera.setView({
@@ -141,6 +173,10 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   // 道路の進行方向を初期向きにし、道路上の高さから開始する。
   const firstEdge=currentNode.edges.map(e=>graph.nodes.get(e.to)).filter(Boolean)[0];
   if(firstEdge)walkHeading=bearing(currentNode,firstEdge);
+  if(terrainAvailable){
+    onStatus("現在地周辺の標高を取得しています…");
+    await sampleGround(position);
+  }
   setWalkingCamera(walkHeading);
   try{
     const tiles=await Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json");
@@ -148,6 +184,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   }catch(e){console.warn("PLATEAU tileset unavailable",e);onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");}
   if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
+  if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
   let moving=false;
   const move=async direction=>{
     if(moving)return;
