@@ -177,22 +177,37 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
   }
   const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
-  // 駅構内の代表座標から道路を選ぶと、駅舎内・地下通路側に吸着することがある。
-  // OSMの駅出入口ごとに最寄りの歩行可能道路ノードを探し、道路へ接続できる出口を選ぶ。
-  const entranceCandidates=graph.entrances
-    .map(entrance=>{
-      const stationDistance=distanceM(stationPosition,entrance);
-      const roadNode=nearestNode(graph,entrance,120);
-      return {entrance,roadNode,stationDistance,
-        roadDistance:roadNode?distanceM(entrance,roadNode):Infinity};
-    })
-    .filter(item=>item.roadNode&&item.stationDistance<700)
-    .sort((a,b)=>
-      (a.stationDistance+a.roadDistance*1.5)-
-      (b.stationDistance+b.roadDistance*1.5)
-    );
+  // まず出口から32m以内を探し、見つからなければ段階的に探索範囲を拡大する。
+  // 駅中心の座標へフォールバックすると駅舎内から始まるため、出口を起点にした探索は維持する。
+  const roadSearchRadii=[32,64,96,160,240,320];
+  let entranceCandidates=[];
+  let usedRoadSearchRadius=0;
+  for(const radius of roadSearchRadii){
+    const candidates=graph.entrances
+      .map(entrance=>{
+        const stationDistance=distanceM(stationPosition,entrance);
+        if(stationDistance>=700)return null;
+        const roadNode=nearestNode(graph,entrance,radius);
+        if(!roadNode)return null;
+        return {entrance,roadNode,stationDistance,
+          roadDistance:distanceM(entrance,roadNode)};
+      })
+      .filter(Boolean)
+      .sort((a,b)=>
+        (a.stationDistance+a.roadDistance*1.5)-
+        (b.stationDistance+b.roadDistance*1.5)
+      );
+    if(candidates.length){
+      entranceCandidates=candidates;
+      usedRoadSearchRadius=radius;
+      break;
+    }
+  }
   if(!entranceCandidates.length){
-    throw new Error("駅出口と接続する地上道路が見つかりません。OpenStreetMapの駅出口・歩道データが不足している可能性があります。");
+    throw new Error("駅出口から320m以内に接続できる地上道路が見つかりません。OpenStreetMapの駅出口・歩道データが不足している可能性があります。");
+  }
+  if(usedRoadSearchRadius>32){
+    onStatus("駅出口から"+usedRoadSearchRadius+"mまで探索範囲を広げて道路を見つけました");
   }
   const startEntrance=entranceCandidates[0].entrance;
   let currentNode=entranceCandidates[0].roadNode;
