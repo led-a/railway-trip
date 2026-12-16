@@ -156,7 +156,7 @@ async function getMunicipalityCode(position){
   }
 }
 
-async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed){
+async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed,onStatus=()=>{}){
   const specs=[];
   try{
     const municipalityCode=await getMunicipalityCode(position);
@@ -186,6 +186,26 @@ async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed){
         return null;
       }
       tiles.show=true;
+      // tileset.jsonの取得成功と、実際の建物タイル表示完了は別。
+      // タイル読み込みイベントを監視し、接続しただけで「表示中」のままにしない。
+      let sawTileLoad=false;
+      let failedTileCount=0;
+      tiles.tileLoadProgressEvent.addEventListener((pending)=>{
+        if(isDestroyed()||viewer.isDestroyed())return;
+        if(pending>0){
+          sawTileLoad=true;
+          onStatus("3D建物タイルを読み込んでいます（"+pending+"件待機）…");
+        }else if(sawTileLoad){
+          onStatus("駅周辺の3D建物を表示しました（"+spec+"）");
+        }
+      });
+      tiles.tileFailed.addEventListener(()=>{
+        failedTileCount++;
+        if(!isDestroyed())onStatus("建物タイルの一部を取得できません。再試行しています…");
+      });
+      tiles.allTilesLoaded.addEventListener(()=>{
+        if(!isDestroyed())onStatus("駅周辺の3D建物を表示しました（"+spec+"）");
+      });
       viewer.scene.primitives.add(tiles);
       return {tiles,spec};
     }catch(error){
