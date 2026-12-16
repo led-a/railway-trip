@@ -1,6 +1,6 @@
 import { parseTimeToSeconds, formatSecondsToTime, registerStationInfo } from "./utils.js";
 import { TrainSimulator } from "./train.js?v=20261216-reverse-cross-line-passes";
-import { Scenery } from "./scenery.js?v=20261212-signboard4";
+import { Scenery } from "./scenery.js?v=20261216-megacity-scenery";
 import { UI } from "./ui.js?v=20261214-train-stops-collapsed";
 import { SoundEffects } from "./sound.js";
 import { createWalkView } from "./walk.js?v=20261216-roadwalk-2d";
