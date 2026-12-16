@@ -91,16 +91,17 @@ async function loadRoadNetwork(center,radius=450){
 function makeGraph(elements){
   const nodes=new Map(),edges=new Map(),ways=[];
   const addNode=(id,p)=>{if(!nodes.has(String(id)))nodes.set(String(id),{id:String(id),lat:p.lat, lng:p.lon??p.lng, edges:[]});};
-  for(const way of elements.filter(e=>
-    e.type==="way"&&e.geometry?.length>1&&
-    !["yes","building_passage"].includes(String(e.tags?.tunnel||""))&&
-    !["yes"].includes(String(e.tags?.covered||""))&&
-    !["yes"].includes(String(e.tags?.indoor||""))&&
-    !["private","no"].includes(String(e.tags?.access||""))&&
-    !["private","no"].includes(String(e.tags?.foot||""))&&
-    !(Number(e.tags?.layer)<0)&&
-    !["yes"].includes(String(e.tags?.bridge||""))
-  )){
+  for(const way of elements){
+    if(
+      way.type!=="way"||way.geometry?.length<=1||
+      ["yes","building_passage"].includes(String(way.tags?.tunnel||""))||
+      ["yes"].includes(String(way.tags?.covered||""))||
+      ["yes"].includes(String(way.tags?.indoor||""))||
+      ["private","no"].includes(String(way.tags?.access||""))||
+      ["private","no"].includes(String(way.tags?.foot||""))||
+      Number(way.tags?.layer)<0||
+      ["yes"].includes(String(way.tags?.bridge||""))
+    )continue;
     const ids=way.nodes||[];
     const points=way.geometry;
     if(ids.length!==points.length)continue;
