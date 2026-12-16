@@ -88,20 +88,33 @@ async function loadRoadNetwork(center,radius=450){
   }
 }
 
+function isSurfaceWalkableWay(way){
+  const tags=way?.tags||{};
+  const isEnabled=value=>value!==undefined&&value!==null&&
+    !["","no","false","0"].includes(String(value).trim().toLowerCase());
+  const hasNegativeLevel=value=>{
+    if(value===undefined||value===null)return false;
+    return String(value).split(/[;,]/).some(part=>{
+      const number=Number(part.trim());
+      return Number.isFinite(number)&&number<0;
+    });
+  };
+  if(!way||way.type!=="way"||!Array.isArray(way.geometry)||way.geometry.length<2)return false;
+  if(["private","no"].includes(String(tags.access||"").toLowerCase()))return false;
+  if(["private","no"].includes(String(tags.foot||"").toLowerCase()))return false;
+  if(isEnabled(tags.tunnel)||isEnabled(tags.covered)||isEnabled(tags.indoor))return false;
+  if(String(tags.location||"").toLowerCase()==="underground")return false;
+  if(Number.isFinite(Number(tags.layer))&&Number(tags.layer)<0)return false;
+  if(hasNegativeLevel(tags.level))return false;
+  if(isEnabled(tags.bridge))return false;
+  return true;
+}
+
 function makeGraph(elements){
   const nodes=new Map(),edges=new Map(),ways=[];
   const addNode=(id,p)=>{if(!nodes.has(String(id)))nodes.set(String(id),{id:String(id),lat:p.lat, lng:p.lon??p.lng, edges:[]});};
   for(const way of elements){
-    if(
-      way.type!=="way"||!way.geometry||way.geometry.length<=1||
-      ["yes","building_passage"].includes(String(way.tags?.tunnel||""))||
-      ["yes"].includes(String(way.tags?.covered||""))||
-      ["yes"].includes(String(way.tags?.indoor||""))||
-      ["private","no"].includes(String(way.tags?.access||""))||
-      ["private","no"].includes(String(way.tags?.foot||""))||
-      Number(way.tags?.layer)<0||
-      ["yes"].includes(String(way.tags?.bridge||""))
-    )continue;
+    if(!isSurfaceWalkableWay(way))continue;
     const ids=way.nodes||[];
     const points=way.geometry;
     if(ids.length!==points.length)continue;
@@ -226,20 +239,32 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   }
   const groundHeight=p=>{
     const height=viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(p.lng,p.lat));
-    return Number.isFinite(height)?height:0;
+    return Number.isFinite(height)?height:null;
   };
   const sampleGround=async p=>{
+    // 楕円体フォールバック時は描画されている地面が海抜0mなので0を使う。
     if(!terrainAvailable)return 0;
+    const cartographic=Cesium.Cartographic.fromDegrees(p.lng,p.lat);
+    // most-detailedが利用できないタイルでも、固定LODを下げながら標高取得を試す。
     try{
-      const points=await Cesium.sampleTerrainMostDetailed(
-        viewer.terrainProvider,
-        [Cesium.Cartographic.fromDegrees(p.lng,p.lat)]
-      );
-      return Number.isFinite(points[0]?.height)?points[0].height:groundHeight(p);
+      const points=await Cesium.sampleTerrainMostDetailed(viewer.terrainProvider,[cartographic]);
+      if(Number.isFinite(points[0]?.height))return points[0].height;
     }catch(error){
-      console.warn("Terrain sampling failed",error);
-      return groundHeight(p);
+      console.warn("Most-detailed terrain sampling failed",error);
     }
+    for(const level of [14,12,10,8]){
+      try{
+        const points=await Cesium.sampleTerrain(viewer.terrainProvider,level,[
+          Cesium.Cartographic.fromDegrees(p.lng,p.lat)
+        ]);
+        if(Number.isFinite(points[0]?.height))return points[0].height;
+      }catch(error){
+        console.warn("Terrain sampling failed at level "+level,error);
+      }
+    }
+    const renderedHeight=groundHeight(p);
+    if(Number.isFinite(renderedHeight))return renderedHeight;
+    throw new Error("この地点の地面標高を取得できませんでした");
   };
   // プレイヤーは道路上だけを移動する。マウス・タッチによる自由飛行やズームは禁止。
   const cameraController=viewer.scene.screenSpaceCameraController;
@@ -255,7 +280,11 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   const entities=[];
   const roadBatchPrimitives=[];
   let destroyed=false;
-  const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,groundHeight(p)+height);
+  const pos=(p,height=1)=>{
+    const sampled=groundHeight(p);
+    const baseHeight=Number.isFinite(sampled)?sampled:currentGroundHeight;
+    return Cesium.Cartesian3.fromDegrees(p.lng,p.lat,baseHeight+height);
+  };
   const addRoadEntities=()=>{
     for(const way of graph.ways){
       const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
@@ -310,8 +339,14 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   let currentNode=entranceCandidates[0].roadNode;
   let position={lat:currentNode.lat,lng:currentNode.lng};
   // 地形タイルの取得直後は高さが未確定のことがあるため、最も詳細な標高を直接サンプリング。
-  let currentGroundHeight=terrainAvailable?await sampleGround(position):groundHeight(position);
-  if(!Number.isFinite(currentGroundHeight))currentGroundHeight=0;
+  let currentGroundHeight;
+  try{
+    currentGroundHeight=await sampleGround(position);
+    if(!Number.isFinite(currentGroundHeight))throw new Error("地面標高が数値ではありません");
+  }catch(error){
+    viewer.destroy();
+    throw new Error("開始地点の地面標高を取得できませんでした。地下から始まらないよう、徒歩モードの開始を中止しました。"+(error?.message?" ("+error.message+")":""));
+  }
   const marker=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5),point:{pixelSize:11,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
   const nearbyEntrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<500).sort((a,b)=>a.distance-b.distance);
   const entranceEntities=nearbyEntrances.map(e=>({data:e,entity:viewer.entities.add({position:pos(e,2),point:{pixelSize:15,color:Cesium.Color.fromCssColorString("#278b65"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:e.name+"（駅出口）",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-22),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}})}));
@@ -341,24 +376,29 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
   if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
-  // 3D建物の取得完了を待たずに徒歩操作を開始できるよう、建物はバックグラウンドで追加する。
-  Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json",{
-    maximumScreenSpaceError:28,
-    cacheBytes:48*1024*1024,
-    maximumCacheOverflowBytes:16*1024*1024
-  })
-    .then(tiles=>{
-      if(destroyed||viewer.isDestroyed()){
-        if(!tiles.isDestroyed())tiles.destroy();
-        return;
-      }
-      viewer.scene.primitives.add(tiles);
-      onStatus("道路ネットワークと3D建物を表示中");
+  // 地形標高が使える場合だけPLATEAU建物を追加する。
+  // 楕円体(0m)にフォールバックした状態で標高付き建物を重ねると、建物の地面より下から始まるため。
+  if(terrainAvailable){
+    Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json",{
+      maximumScreenSpaceError:28,
+      cacheBytes:48*1024*1024,
+      maximumCacheOverflowBytes:16*1024*1024
     })
-    .catch(error=>{
-      console.warn("PLATEAU tileset unavailable",error);
-      if(!destroyed)onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");
-    });
+      .then(tiles=>{
+        if(destroyed||viewer.isDestroyed()){
+          if(!tiles.isDestroyed())tiles.destroy();
+          return;
+        }
+        viewer.scene.primitives.add(tiles);
+        onStatus("道路ネットワークと3D建物を表示中");
+      })
+      .catch(error=>{
+        console.warn("PLATEAU tileset unavailable",error);
+        if(!destroyed)onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");
+      });
+  }else{
+    onStatus("実標高データが使えないため、平面地形で表示しています");
+  }
   let moving=false;
   // 道路区間の途中では進行方向を固定し、交差点に着くまで別の道路へ逸れない。
   let activeEdgeNode=null;
@@ -384,8 +424,16 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     const start={...position};
     const target={lat:start.lat+(next.lat-start.lat)*ratio,lng:start.lng+(next.lng-start.lng)*ratio};
     const startGroundHeight=currentGroundHeight;
-    const targetGroundHeight=terrainAvailable?await sampleGround(target):groundHeight(target);
-    if(!Number.isFinite(targetGroundHeight)){moving=false;onStatus("地面の標高を取得できませんでした");return;}
+    let targetGroundHeight;
+    try{
+      targetGroundHeight=await sampleGround(target);
+      if(!Number.isFinite(targetGroundHeight))throw new Error("標高が取得できません");
+    }catch(error){
+      moving=false;
+      onStatus("次の地点の地面標高を取得できないため移動を中止しました");
+      console.warn("Walking move cancelled because terrain height is unavailable",error);
+      return;
+    }
     moving=true;
     const duration=Math.max(420,travelDistance/1.35*1000);
     const started=performance.now();
