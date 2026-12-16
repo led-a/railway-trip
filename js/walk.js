@@ -138,6 +138,64 @@ function nearestNode(graph,p,maxDistance=60){
   for(const n of graph.nodes.values()){const d=distanceM(p,n);if(d<bestD){best=n;bestD=d;}}
   return bestD<maxDistance?best:null;
 }
+async function getMunicipalityCode(position){
+  const controller=new AbortController();
+  const timeoutId=setTimeout(()=>controller.abort(),7000);
+  try{
+    const url="https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress"
+      +"?lat="+encodeURIComponent(position.lat)
+      +"&lon="+encodeURIComponent(position.lng);
+    const response=await fetch(url,{signal:controller.signal,headers:{Accept:"application/json"}});
+    if(!response.ok)throw new Error("GSI reverse geocoder HTTP "+response.status);
+    const data=await response.json();
+    const code=String(data?.results?.muniCd||"");
+    const validCode=code.length===5&&Array.from(code).every(ch=>ch>="0"&&ch<="9");
+    return validCode?code:null;
+  }finally{
+    clearTimeout(timeoutId);
+  }
+}
+
+async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed){
+  const specs=[];
+  try{
+    const municipalityCode=await getMunicipalityCode(position);
+    if(municipalityCode){
+      specs.push(municipalityCode+"-bldg-lod1-latest");
+      specs.push(municipalityCode.slice(0,2)+"-bldg-lod1-latest");
+    }
+  }catch(error){
+    console.warn("Municipality lookup for PLATEAU buildings failed",error);
+  }
+  specs.push("all-bldg-lod1-latest");
+
+  let lastError=null;
+  for(const spec of [...new Set(specs)]){
+    try{
+      const tiles=await Cesium.Cesium3DTileset.fromUrl(
+        "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/"+spec+"/tileset.json",
+        {
+          maximumScreenSpaceError:24,
+          cacheBytes:48*1024*1024,
+          maximumCacheOverflowBytes:16*1024*1024,
+          dynamicScreenSpaceError:true
+        }
+      );
+      if(isDestroyed()||viewer.isDestroyed()){
+        if(!tiles.isDestroyed())tiles.destroy();
+        return null;
+      }
+      tiles.show=true;
+      viewer.scene.primitives.add(tiles);
+      return {tiles,spec};
+    }catch(error){
+      lastError=error;
+      console.warn("PLATEAU building tileset unavailable:",spec,error);
+    }
+  }
+  throw lastError||new Error("PLATEAU建物タイルを読み込めませんでした");
+}
+
 function findEntranceStart(graph,stationPosition){
   const roadSearchRadii=[32,64,96,160,240,320];
   for(const radius of roadSearchRadii){
@@ -473,29 +531,19 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
   if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
-  // 地形標高が使える場合だけPLATEAU建物を追加する。
-  // 楕円体(0m)にフォールバックした状態で標高付き建物を重ねると、建物の地面より下から始まるため。
-  if(terrainAvailable){
-    Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json",{
-      maximumScreenSpaceError:28,
-      cacheBytes:48*1024*1024,
-      maximumCacheOverflowBytes:16*1024*1024
+  // 建物は地形APIの成否に関係なく表示する。
+  // まず駅の市区町村データを読み、なければ都道府県・全国の順にフォールバックする。
+  onStatus(terrainAvailable?"駅周辺の3D建物を読み込んでいます…":"平面地形で駅周辺の3D建物を読み込んでいます…");
+  loadNearbyBuildingTileset(Cesium,viewer,stationPosition,()=>destroyed)
+    .then(result=>{
+      if(!result)return;
+      onStatus("駅周辺の3D建物を表示中（"+result.spec+"）");
+      viewer.scene.requestRender();
     })
-      .then(tiles=>{
-        if(destroyed||viewer.isDestroyed()){
-          if(!tiles.isDestroyed())tiles.destroy();
-          return;
-        }
-        viewer.scene.primitives.add(tiles);
-        onStatus("道路ネットワークと3D建物を表示中");
-      })
-      .catch(error=>{
-        console.warn("PLATEAU tileset unavailable",error);
-        if(!destroyed)onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");
-      });
-  }else{
-    onStatus("実標高データが使えないため、平面地形で表示しています");
-  }
+    .catch(error=>{
+      console.warn("PLATEAU building tileset unavailable for this area",error);
+      if(!destroyed)onStatus("建物データを取得できませんでした。道路・徒歩機能はそのまま利用できます");
+    });
   let moving=false;
   // 道路区間の途中では進行方向を固定し、交差点に着くまで別の道路へ逸れない。
   let activeEdgeNode=null;
