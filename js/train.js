@@ -427,27 +427,29 @@ export class TrainSimulator {
     );
     if (endIndex < 0) return [];
 
-    const distanceDelta = Number(nextStop.distance) - Number(currStop.distance);
-    const step = Number.isFinite(distanceDelta) && distanceDelta < 0 ? -1 : 1;
+    // 路線ごとに駅配列の並び順・distanceの基準が異なるため、
+    // 乗車全体のdistance増減から両路線の進行方向を決めない。
+    // 始点・終点の両方へつながる共通駅を探し、実際の駅配列上で
+    // それぞれの区間距離が最短になる接続点を選ぶ。
     let junctionStartIndex = -1;
     let junctionEndIndex = -1;
+    let bestJunctionDistance = Infinity;
 
-    for (
-      let index = startIndex + step;
-      index >= 0 && index < startStations.length;
-      index += step
-    ) {
+    for (let index = 0; index < startStations.length; index++) {
+      if (index === startIndex) continue;
       const candidate = startStations[index];
       const matchingEndIndex = endStations.findIndex((station) =>
         this.isSameStation(station.name, candidate.name)
       );
-      if (matchingEndIndex < 0) continue;
+      if (matchingEndIndex < 0 || matchingEndIndex === endIndex) continue;
 
-      // 共通駅が直通先の目的駅より進行方向手前にある場合だけ採用する。
-      if ((endIndex - matchingEndIndex) * step > 0) {
+      const firstDistance = distanceBetween(startStations, startIndex, index);
+      const secondDistance = distanceBetween(endStations, matchingEndIndex, endIndex);
+      const totalDistance = firstDistance + secondDistance;
+      if (totalDistance < bestJunctionDistance) {
+        bestJunctionDistance = totalDistance;
         junctionStartIndex = index;
         junctionEndIndex = matchingEndIndex;
-        break;
       }
     }
 
@@ -497,14 +499,15 @@ export class TrainSimulator {
     // 路線境界の共通駅も列車は停車しないため、通過駅として一度だけ追加する。
     const junctionStation = startStations[junctionStartIndex];
     const junctionProgress = firstSpan / totalSpan;
-    const endFollowingIndex = junctionEndIndex + step;
+    const endStep = junctionEndIndex < endIndex ? 1 : -1;
+    const endFollowingIndex = junctionEndIndex + endStep;
     const endFollowingStation = endStations[endFollowingIndex] || endStations[endIndex];
     list.push(createPassingStation(
       junctionStation,
       endFollowingStation,
       startLine,
       junctionProgress,
-      (firstSpan + distanceBetween(endStations, junctionEndIndex, endFollowingIndex < endStations.length && endFollowingIndex >= 0 ? endFollowingIndex : endIndex)) / totalSpan,
+      (firstSpan + distanceBetween(endStations, junctionEndIndex, endFollowingIndex >= 0 && endFollowingIndex < endStations.length ? endFollowingIndex : endIndex)) / totalSpan,
       currStop.maxSpeed || nextStop.maxSpeed
     ));
 
