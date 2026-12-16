@@ -260,383 +260,120 @@ function findEntranceStart(graph,stationPosition){
 export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
   if(!startPosition||!Number.isFinite(startPosition.lat)||!Number.isFinite(startPosition.lng))throw new Error("この駅の位置データがありません");
   onStatus("駅周辺の道路ネットワークを取得しています…");
-  // 初回は駅周辺450mだけを取得。Cesium本体と同時に読み込み、応答サイズも抑える。
-  const [Cesium,initialGraph]=await Promise.all([loadCesium(),loadRoadNetwork(startPosition,450)]);
-  let graph=initialGraph;
+  let graph=await loadRoadNetwork(startPosition,450);
   const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
   let entranceSearch=graph.nodes.size?findEntranceStart(graph,stationPosition):null;
-
-  // 近い出口に道路がなければ、道路データ自体の取得範囲を広げて再探索する。
   if(!entranceSearch){
-    onStatus("駅出口周辺の道路が見つからないため、取得範囲を広げています…");
-    const widerGraph=await loadRoadNetwork(startPosition,850);
-    const widerSearch=widerGraph.nodes.size?findEntranceStart(widerGraph,stationPosition):null;
-    if(widerSearch){
-      graph=widerGraph;
-      entranceSearch=widerSearch;
-    }
+    onStatus("駅出口周辺の道路を広い範囲から探しています…");
+    const wider=await loadRoadNetwork(startPosition,850);
+    const found=wider.nodes.size?findEntranceStart(wider,stationPosition):null;
+    if(found){graph=wider;entranceSearch=found;}
   }
-  if(!graph.nodes.size)throw new Error("この駅周辺の道路データが見つかりませんでした");
-  if(!entranceSearch)throw new Error("駅出口から320m以内に接続できる地上道路が見つかりません。OpenStreetMapの駅出口・歩道データが不足している可能性があります。");
-  onStatus("実際の標高データを読み込んでいます…");
-  let terrainProvider;
-  let terrainAvailable=false;
-  try{
-    terrainProvider=await Cesium.CesiumTerrainProvider.fromUrl(
-      "https://tile.plateauview.mlit.go.jp/terrain/layer.json",
-      {requestVertexNormals:true}
-    );
-    terrainAvailable=true;
-  }catch(error){
-    console.warn("PLATEAU-Terrain unavailable; falling back to ellipsoid terrain",error);
-    terrainProvider=new Cesium.EllipsoidTerrainProvider();
-    onStatus("地形データを取得できませんでした。平面地形で表示します。");
-  }
-  const viewer=new Cesium.Viewer(container,{
-    animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,
-    baseLayerPicker:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:false,
-    imageryProvider:new Cesium.UrlTemplateImageryProvider({url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",credit:"© OpenStreetMap contributors"}),
-    terrainProvider
-  });
-  viewer.scene.globe.show=true;
-  viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString("#b9c8b0");
-  viewer.scene.globe.depthTestAgainstTerrain=true;
-  viewer.scene.globe.enableLighting=true;
-  let terrainCredit=null;
-  if(terrainAvailable){
-    container.style.position=container.style.position||"relative";
-    terrainCredit=document.createElement("div");
-    terrainCredit.textContent="地形：PLATEAU | 国土地理院 ／ 地形データは、測量法に基づく国土地理院長承認（使用）R3JHs 778 を得て使用";
-    Object.assign(terrainCredit.style,{
-      position:"absolute",left:"8px",bottom:"8px",zIndex:"20",
-      maxWidth:"calc(100% - 16px)",padding:"4px 7px",
-      background:"rgba(255,255,255,.82)",color:"#333",
-      borderRadius:"4px",font:"10px/1.4 sans-serif",
-      pointerEvents:"none"
-    });
-    container.appendChild(terrainCredit);
-  }
-  const groundHeight=p=>{
-    const height=viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(p.lng,p.lat));
-    return Number.isFinite(height)?height:null;
-  };
-
-  // PLATEAUの地形タイルから標高が得られない場合に使う国土地理院API。
-  // GSIの標高は正標高、Cesiumの座標は楕円体高なのでジオイド高を加算する。
-  let gsiJsonpCounter=0;
-  const gsiHeightCache=new Map();
-  const requestGsiElevation=p=>new Promise((resolve,reject)=>{
-    const callbackName="__railwayWalkGsiElevation"+(++gsiJsonpCounter);
-    const script=document.createElement("script");
-    let settled=false;
-    const finish=(error,data)=>{
-      if(settled)return;
-      settled=true;
-      clearTimeout(timeoutId);
-      script.remove();
-      try{delete window[callbackName];}catch{window[callbackName]=undefined;}
-      if(error)reject(error);else resolve(data);
-    };
-    const timeoutId=setTimeout(()=>finish(new Error("国土地理院の標高APIがタイムアウトしました")),9000);
-    window[callbackName]=data=>finish(null,data);
-    script.onerror=()=>finish(new Error("国土地理院の標高APIに接続できませんでした"));
-    script.src="https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php"
-      +"?lon="+encodeURIComponent(p.lng)
-      +"&lat="+encodeURIComponent(p.lat)
-      +"&callback="+encodeURIComponent(callbackName);
-    document.head.appendChild(script);
-  });
-  const fetchGsiEllipsoidHeight=async p=>{
-    const cacheKey=p.lat.toFixed(5)+","+p.lng.toFixed(5);
-    const cached=gsiHeightCache.get(cacheKey);
-    if(cached&&cached.expiresAt>Date.now())return cached.height;
-
-    const elevationData=await requestGsiElevation(p);
-    const orthometricHeight=Number(elevationData?.elevation);
-    if(!Number.isFinite(orthometricHeight))throw new Error("国土地理院DEMに標高データがありません");
-
-    // 国土地理院の現行仕様はoutputType・latitude・longitudeの3項目。
-    const params=new URLSearchParams({
-      outputType:"json",
-      latitude:String(p.lat),
-      longitude:String(p.lng)
-    });
-    const controller=new AbortController();
-    const timeoutId=setTimeout(()=>controller.abort(),9000);
-    let geoidData;
-    try{
-      const response=await fetch("https://vldb.gsi.go.jp/sokuchi/surveycalc/geoid/calcgh/cgi/geoidcalc.pl?"+params,{
-        signal:controller.signal,
-        headers:{Accept:"application/json"}
-      });
-      if(!response.ok)throw new Error("ジオイド高API HTTP "+response.status);
-      geoidData=await response.json();
-    }finally{
-      clearTimeout(timeoutId);
+  if(!graph.nodes.size)throw new Error("駅周辺の道路データが見つかりませんでした");
+  if(!entranceSearch)throw new Error("駅出口から接続できる地上道路が見つかりませんでした");
+  const start=entranceSearch.candidates[0];
+  let currentNode=start.roadNode;
+  let position={lat:currentNode.lat,lng:currentNode.lng};
+  let heading=0,moving=false,activeEdgeNode=null,destroyed=false,frame=0;
+  const canvas=document.createElement("canvas");
+  canvas.className="walk-2d-canvas";
+  canvas.setAttribute("role","img");
+  canvas.setAttribute("aria-label",stationName+"駅周辺の道路地図。道路に沿って移動します");
+  container.replaceChildren(canvas);
+  const ctx=canvas.getContext("2d");
+  const gateButton=document.getElementById("btn-walk-enter-gate");
+  if(gateButton){gateButton.classList.add("hidden");gateButton.onclick=onEnterGate;}
+  const entrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<600);
+  const bounds=()=>{
+    const rect=container.getBoundingClientRect();
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=Math.max(320,rect.width),h=Math.max(300,rect.height);
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     }
-    let geoidValue=geoidData?.OutputData?.geoidHeight??geoidData?.geoidHeight;
-    if(Array.isArray(geoidValue)){
-      if(!geoidValue.length)throw new Error("ジオイド高APIが空の値を返しました");
-      geoidValue=geoidValue[0];
-    }
-    const geoidHeight=Number(geoidValue);
-    if(!Number.isFinite(geoidHeight))throw new Error("ジオイド高を取得できませんでした");
-    const ellipsoidHeight=orthometricHeight+geoidHeight;
-    gsiHeightCache.set(cacheKey,{height:ellipsoidHeight,expiresAt:Date.now()+10*60*1000});
-    while(gsiHeightCache.size>8)gsiHeightCache.delete(gsiHeightCache.keys().next().value);
-    return ellipsoidHeight;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    return{w,h};
   };
-
-  const sampleGround=async(p,fallbackHeight=null,allowGsiFallback=false)=>{
-    if(terrainAvailable){
-      // sampleTerrainMostDetailedはavailabilityが未定義の地形プロバイダーでは必ずrejectする。
-      // PLATEAU-Terrainでは固定レベルのsampleTerrainを先に試す。
-      if(viewer.terrainProvider.availability){
-        try{
-          const points=await Cesium.sampleTerrainMostDetailed(
-            viewer.terrainProvider,
-            [Cesium.Cartographic.fromDegrees(p.lng,p.lat)]
-          );
-          if(Number.isFinite(points[0]?.height))return points[0].height;
-        }catch(error){
-          console.warn("Most-detailed terrain sampling failed",error);
-        }
-      }
-      for(const level of [15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0]){
-        try{
-          const points=await Cesium.sampleTerrain(
-            viewer.terrainProvider,level,
-            [Cesium.Cartographic.fromDegrees(p.lng,p.lat)],false
-          );
-          if(Number.isFinite(points[0]?.height))return points[0].height;
-        }catch(error){
-          console.warn("Terrain sampling failed at level "+level,error);
-        }
-      }
-      const renderedHeight=groundHeight(p);
-      if(Number.isFinite(renderedHeight))return renderedHeight;
-    }
-
-    // 開始地点のみ、国土地理院DEM＋ジオイド高から楕円体高を算出して補完する。
-    if(allowGsiFallback){
-      try{
-        const height=await fetchGsiEllipsoidHeight(p);
-        if(Number.isFinite(height))return height;
-      }catch(error){
-        console.warn("GSI elevation fallback failed",error);
-      }
-    }
-    // 歩行中に次地点だけタイル取得に失敗した場合は、直前の地面高を維持する。
-    if(Number.isFinite(fallbackHeight))return fallbackHeight;
-    throw new Error("この地点の地面標高を取得できませんでした");
+  const project=(p,w,h,scale)=>{
+    const x=(p.lng-position.lng)*111320*Math.cos(position.lat*Math.PI/180);
+    const y=(p.lat-position.lat)*110540;
+    return{x:w/2+x*scale,y:h/2-y*scale};
   };
-  // プレイヤーは道路上だけを移動する。マウス・タッチによる自由飛行やズームは禁止。
-  const cameraController=viewer.scene.screenSpaceCameraController;
-  cameraController.enableInputs=false;
-  cameraController.enableTranslate=false;
-  cameraController.enableZoom=false;
-  cameraController.enableTilt=false;
-  cameraController.enableLook=false;
-  cameraController.enableRotate=false;
-  cameraController.enableCollisionDetection=true;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance=1.5;
-  viewer.scene.screenSpaceCameraController.maximumZoomDistance=1.5;
-  const entities=[];
-  const roadBatchPrimitives=[];
-  let destroyed=false;
-  const pos=(p,height=1)=>{
-    const sampled=groundHeight(p);
-    const baseHeight=terrainAvailable&&Number.isFinite(sampled)?sampled:currentGroundHeight;
-    return Cesium.Cartesian3.fromDegrees(p.lng,p.lat,baseHeight+height);
-  };
-  const addRoadEntities=()=>{
-    for(const way of graph.ways){
-      const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
-      const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
-      entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth+2,clampToGround:true,material:Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)}}));
-      entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
-    }
-  };
-  // 外枠と路面を1つのGroundPolylinePrimitiveにまとめて描画負荷を抑える。
-  // 非対応ブラウザでは従来のEntity描画へフォールバックする。
-  try{
-    if(!Cesium.GroundPolylinePrimitive.isSupported(viewer.scene))throw new Error("GroundPolylinePrimitive is not supported");
-    const roadInstances=[];
-    const outlineColor=Cesium.ColorGeometryInstanceAttribute.fromColor(
-      Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)
-    );
-    const surfaceColor=Cesium.ColorGeometryInstanceAttribute.fromColor(
-      Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)
-    );
+  const draw=()=>{
+    if(destroyed)return;
+    const {w,h}=bounds();
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle="#edf0e8";ctx.fillRect(0,0,w,h);
+    const scale=Math.min(w,h)/760;
     for(const way of graph.ways){
       if(!way.points||way.points.length<2)continue;
-      const positions=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
-      const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
-      roadInstances.push(new Cesium.GeometryInstance({
-        geometry:new Cesium.GroundPolylineGeometry({positions,width:roadWidth+2}),
-        attributes:{color:outlineColor}
-      }));
-      roadInstances.push(new Cesium.GeometryInstance({
-        geometry:new Cesium.GroundPolylineGeometry({positions,width:roadWidth}),
-        attributes:{color:surfaceColor}
-      }));
+      const highway=way.tags.highway;
+      const width=/primary|trunk/.test(highway)?8:/secondary|tertiary/.test(highway)?6:4;
+      ctx.beginPath();
+      way.points.forEach((p,i)=>{const q=project({lat:p.lat,lng:p.lon},w,h,scale);if(i)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y);});
+      ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#a8aaa4";ctx.lineWidth=width+2;ctx.stroke();
+      ctx.strokeStyle="#fffdf7";ctx.lineWidth=width;ctx.stroke();
     }
-    const roads=viewer.scene.groundPrimitives.add(new Cesium.GroundPolylinePrimitive({
-      geometryInstances:roadInstances,
-      appearance:new Cesium.PolylineColorAppearance({translucent:true}),
-      asynchronous:true,interleave:true,allowPicking:false
-    }));
-    roadBatchPrimitives.push(roads);
-  }catch(error){
-    for(const primitive of roadBatchPrimitives)viewer.scene.groundPrimitives.remove(primitive);
-    roadBatchPrimitives.length=0;
-    console.warn("Batched road rendering unavailable; using entity rendering",error);
-    addRoadEntities();
-  }
-  const entranceCandidates=entranceSearch.candidates;
-  if(entranceSearch.source==="nearby_ground_road"){
-    onStatus("駅出口データがないため、駅から最寄りの地上道路で開始します");
-  }else if(entranceSearch.usedRadius>32){
-    onStatus("駅出口から"+entranceSearch.usedRadius+"mまで探索範囲を広げて道路を見つけました");
-  }
-  const startEntrance=entranceCandidates[0].entrance;
-  let currentNode=entranceCandidates[0].roadNode;
-  let position={lat:currentNode.lat,lng:currentNode.lng};
-  // 地形タイルの取得直後は高さが未確定のことがあるため、最も詳細な標高を直接サンプリング。
-  let currentGroundHeight;
-  try{
-    currentGroundHeight=await sampleGround(position,null,true);
-    if(!Number.isFinite(currentGroundHeight))throw new Error("地面標高が数値ではありません");
-  }catch(error){
-    console.warn("Terrain height unavailable; switching this walk session to a flat ellipsoid",error);
-    // 最終フォールバック：地形そのものを楕円体に切り替える。
-    // 地形は海抜0mの面になるため、開始位置も0mに置けば地中に埋まらず、徒歩機能を継続できる。
-    const flatTerrain=new Cesium.EllipsoidTerrainProvider();
-    try{
-      viewer.scene.globe.terrainProvider=flatTerrain;
-    }catch(providerError){
-      console.error("Failed to switch to ellipsoid terrain",providerError);
+    for(const e of entrances){
+      const q=project(e,w,h,scale);
+      ctx.beginPath();ctx.arc(q.x,q.y,5,0,Math.PI*2);ctx.fillStyle="#23865c";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();
     }
-    terrainAvailable=false;
-    if(terrainCredit?.parentNode)terrainCredit.parentNode.removeChild(terrainCredit);
-    currentGroundHeight=0;
-    onStatus("標高データを取得できないため、平面地形に切り替えて徒歩を開始します");
-  }
-  const marker=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5),point:{pixelSize:11,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
-  const nearbyEntrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<500).sort((a,b)=>a.distance-b.distance);
-  const entranceEntities=nearbyEntrances.map(e=>({data:e,entity:viewer.entities.add({position:pos(e,2),point:{pixelSize:15,color:Cesium.Color.fromCssColorString("#278b65"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:e.name+"（駅出口）",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-22),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}})}));
-  const gateButton=document.getElementById("btn-walk-enter-gate");
-  if(gateButton){gateButton.classList.add("hidden");gateButton.onclick=()=>{onEnterGate();};}
-  const updatePosition=()=>{
-    marker.position=Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5);
-    const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
+    const p={x:w/2,y:h/2};
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(heading*Math.PI/180);
+    ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(10,12);ctx.lineTo(0,7);ctx.lineTo(-10,12);ctx.closePath();
+    ctx.fillStyle="#d65343";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();ctx.restore();
+    ctx.fillStyle="#35433c";ctx.font="12px sans-serif";ctx.fillText("北 ↑",12,20);
+    ctx.fillStyle="rgba(255,255,255,.92)";ctx.fillRect(8,h-34,Math.min(w-16,240),25);
+    ctx.fillStyle="#34443b";ctx.font="12px sans-serif";ctx.fillText("道路上のみ移動できます ・ "+stationName+"駅周辺",16,h-17);
+    const close=entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
     if(gateButton)gateButton.classList.toggle("hidden",!close);
-    if(close)onStatus(close.data.name+"の出口前です。改札に入れます。");
   };
-  let walkHeading=0;
-  // 人の目線の高さ。上空から見下ろすカメラにはしない。
-  const eyePosition=()=>Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+2.2);
-  const setWalkingCamera=(heading)=>{
-    walkHeading=heading;
-    viewer.camera.setView({
-      destination:eyePosition(),
-      orientation:{heading:Cesium.Math.toRadians(heading),pitch:Cesium.Math.toRadians(-4),roll:0}
-    });
+  const updateStatus=()=>{
+    const d=entrances.length?Math.min(...entrances.map(e=>distanceM(position,e))):Infinity;
+    onStatus(d<=22?"駅出口前に到着しました。改札に入れます。":"道路に沿って歩いています。最寄り出口まで "+(Number.isFinite(d)?Math.round(d)+"m":"出口情報なし"));
   };
-  // 道路の進行方向を初期向きにし、道路上の高さから開始する。
-  const firstEdge=currentNode.edges.map(e=>graph.nodes.get(e.to)).filter(Boolean)[0];
-  if(firstEdge)walkHeading=bearing(currentNode,firstEdge);
-  if(terrainAvailable)onStatus("地形・標高を読み込みました");
-  setWalkingCamera(walkHeading);
-  if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
-  else onStatus("道路を表示中。緑の点が登録済み駅出口です");
-  if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
-  // 建物は地形APIの成否に関係なく表示する。
-  // まず駅の市区町村データを読み、なければ都道府県・全国の順にフォールバックする。
-  onStatus(terrainAvailable?"駅周辺の3D建物を読み込んでいます…":"平面地形で駅周辺の3D建物を読み込んでいます…");
-  loadNearbyBuildingTileset(Cesium,viewer,stationPosition,()=>destroyed)
-    .then(result=>{
-      if(!result)return;
-      onStatus("駅周辺の3D建物を表示中（"+result.spec+"）");
-      viewer.scene.requestRender();
-    })
-    .catch(error=>{
-      console.warn("PLATEAU building tileset unavailable for this area",error);
-      if(!destroyed)onStatus("建物データを取得できませんでした。道路・徒歩機能はそのまま利用できます");
-    });
-  let moving=false;
-  // 道路区間の途中では進行方向を固定し、交差点に着くまで別の道路へ逸れない。
-  let activeEdgeNode=null;
   const move=async direction=>{
-    if(moving)return;
+    if(moving||destroyed)return;
     let next;
-    if(activeEdgeNode){
-      next=activeEdgeNode;
-    }else{
-      const desired={forward:walkHeading, right:walkHeading+90, back:walkHeading+180, left:walkHeading-90}[direction];
-      const candidates=currentNode.edges.map(e=>({node:graph.nodes.get(e.to),len:e.len}))
-        .filter(x=>x.node).map(x=>({...x,angle:bearing(currentNode,x.node)}))
+    if(activeEdgeNode)next=activeEdgeNode;
+    else{
+      const desired={forward:heading,right:heading+90,back:heading+180,left:heading-90}[direction];
+      const candidates=currentNode.edges.map(e=>({node:graph.nodes.get(e.to),len:e.len})).filter(x=>x.node)
+        .map(x=>({...x,angle:bearing(currentNode,x.node)}))
         .map(x=>({...x,diff:Math.abs(((x.angle-desired+540)%360)-180)}))
         .filter(x=>x.diff<=70).sort((a,b)=>a.diff-b.diff);
-      if(!candidates.length){onStatus("この先に道路がありません。交差点で別の方向を選んでください");return;}
-      next=candidates[0].node;
-      activeEdgeNode=next;
-    }
-    const heading=bearing(position,next);
-    const segmentLength=distanceM(position,next);
-    const travelDistance=Math.min(12,segmentLength);
-    const ratio=segmentLength>0?travelDistance/segmentLength:1;
-    const start={...position};
-    const target={lat:start.lat+(next.lat-start.lat)*ratio,lng:start.lng+(next.lng-start.lng)*ratio};
-    const startGroundHeight=currentGroundHeight;
-    let targetGroundHeight;
-    try{
-      targetGroundHeight=await sampleGround(target,startGroundHeight,false);
-      if(!Number.isFinite(targetGroundHeight))throw new Error("標高が取得できません");
-    }catch(error){
-      moving=false;
-      onStatus("次の地点の地面標高を取得できないため移動を中止しました");
-      console.warn("Walking move cancelled because terrain height is unavailable",error);
-      return;
+      if(!candidates.length){onStatus("その方向に続く道路がありません。交差点で別の方向を選んでください");return;}
+      next=candidates[0].node;activeEdgeNode=next;
     }
     moving=true;
-    const duration=Math.max(420,travelDistance/1.35*1000);
-    const started=performance.now();
-    const startHeading=walkHeading;
-    const headingDelta=((heading-startHeading+540)%360)-180;
+    const length=distanceM(position,next),travel=Math.min(12,length),ratio=length?travel/length:1;
+    const from={...position},to={lat:from.lat+(next.lat-from.lat)*ratio,lng:from.lng+(next.lng-from.lng)*ratio};
+    const startHeading=heading,targetHeading=bearing(position,next);
+    const delta=((targetHeading-startHeading+540)%360)-180;
+    const began=performance.now(),duration=Math.max(350,travel/1.25*1000);
     const animate=now=>{
-      const t=Math.min(1,(now-started)/duration);
-      const eased=t*t*(3-2*t);
-      position={lat:start.lat+(target.lat-start.lat)*eased,lng:start.lng+(target.lng-start.lng)*eased};
-      currentGroundHeight=startGroundHeight+(targetGroundHeight-startGroundHeight)*eased;
-      marker.position=Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5);
-      // 進行方向へ少しずつ旋回しながら歩く。角度の境界（0/360度）も最短方向で補間。
-      const smoothHeading=startHeading+headingDelta*eased;
-      walkHeading=(smoothHeading+360)%360;
-      viewer.camera.setView({
-        destination:eyePosition(),
-        orientation:{heading:Cesium.Math.toRadians(walkHeading),pitch:Cesium.Math.toRadians(-4),roll:0}
-      });
-      const close=entranceEntities.map(x=>({...x,distance:distanceM(position,x.data)})).filter(x=>x.distance<=22).sort((a,b)=>a.distance-b.distance)[0];
-      if(gateButton)gateButton.classList.toggle("hidden",!close);
-      if(t<1){requestAnimationFrame(animate);return;}
-      if(travelDistance>=segmentLength-0.2){
-        currentNode=next;
-        activeEdgeNode=null;
-      }
-      updatePosition();
-      const d=entranceEntities.length?Math.min(...entranceEntities.map(x=>distanceM(position,x.data))):Infinity;
-      onStatus(d<=22?"駅出口前に到着しました。改札に入れます。":"道路に沿って歩いています。最寄り出口まで "+(Number.isFinite(d)?Math.round(d)+"m":"出口情報なし"));
-      moving=false;
+      if(destroyed)return;
+      const t=Math.min(1,(now-began)/duration),ease=t*t*(3-2*t);
+      position={lat:from.lat+(to.lat-from.lat)*ease,lng:from.lng+(to.lng-from.lng)*ease};
+      heading=(startHeading+delta*ease+360)%360;
+      draw();
+      if(t<1){frame=requestAnimationFrame(animate);return;}
+      if(travel>=length-.2){currentNode=next;activeEdgeNode=null;}
+      moving=false;updateStatus();
     };
-    requestAnimationFrame(animate);
+    frame=requestAnimationFrame(animate);
   };
-  updatePosition();
   const keyHandler=e=>{
-    const key=e.key.toLowerCase();
-    const dirs={arrowup:"forward",w:"forward",arrowright:"right",d:"right",arrowdown:"back",s:"back",arrowleft:"left",a:"left"};
+    if(e.target instanceof HTMLElement&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    const key=e.key.toLowerCase(),dirs={arrowup:"forward",w:"forward",arrowright:"right",d:"right",arrowdown:"back",s:"back",arrowleft:"left",a:"left"};
     if(dirs[key]){e.preventDefault();move(dirs[key]);}
   };
   window.addEventListener("keydown",keyHandler);
-  return{viewer,move,destroy:()=>{destroyed=true;window.removeEventListener("keydown",keyHandler);if(gateButton)gateButton.onclick=null;viewer.destroy();}};
+  const resizeObserver=new ResizeObserver(draw);resizeObserver.observe(container);
+  const first= currentNode.edges.map(e=>graph.nodes.get(e.to)).find(Boolean);
+  if(first)heading=bearing(currentNode,first);
+  draw();updateStatus();
+  if(entranceSearch.source==="nearby_ground_road")onStatus("駅出口データがないため、最寄りの地上道路から開始しました");
+  else onStatus("2D道路地図を表示しました。道路に沿って移動できます");
+  return{move,destroy:()=>{destroyed=true;cancelAnimationFrame(frame);resizeObserver.disconnect();window.removeEventListener("keydown",keyHandler);if(gateButton)gateButton.onclick=null;container.replaceChildren();}};
 }
