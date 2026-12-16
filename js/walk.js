@@ -166,23 +166,35 @@ async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed,onSt
   try{
     const municipalityCode=await getMunicipalityCode(position);
     if(municipalityCode){
+      // PLATEAU公式クイックスタートで案内されているLOD2を優先。
+      // LOD1だけではデータが見つからない自治体があるため、LOD・範囲を変えて再試行する。
+      specs.push(municipalityCode+"-bldg-lod2-latest");
+      specs.push(municipalityCode+"-bldg-maxlod2-latest");
       specs.push(municipalityCode+"-bldg-lod1-latest");
-      specs.push(municipalityCode.slice(0,2)+"-bldg-lod1-latest");
+      const prefectureCode=municipalityCode.slice(0,2);
+      specs.push(prefectureCode+"-bldg-lod2-latest");
+      specs.push(prefectureCode+"-bldg-maxlod2-latest");
+      specs.push(prefectureCode+"-bldg-lod1-latest");
     }
   }catch(error){
     console.warn("Municipality lookup for PLATEAU buildings failed",error);
   }
+  // 自治体別データがない地域のみ、都道府県・全国データへフォールバックする。
+  specs.push("all-bldg-lod2-latest");
+  specs.push("all-bldg-maxlod2-latest");
   specs.push("all-bldg-lod1-latest");
 
   let lastError=null;
   for(const spec of [...new Set(specs)]){
+    if(isDestroyed())return null;
+    onStatus("PLATEAU建物データを確認しています（"+spec+"）…");
     try{
       const tiles=await Cesium.Cesium3DTileset.fromUrl(
         "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/"+spec+"/tileset.json",
         {
-          maximumScreenSpaceError:24,
-          cacheBytes:48*1024*1024,
-          maximumCacheOverflowBytes:16*1024*1024,
+          maximumScreenSpaceError:20,
+          cacheBytes:64*1024*1024,
+          maximumCacheOverflowBytes:24*1024*1024,
           dynamicScreenSpaceError:true
         }
       );
@@ -192,9 +204,7 @@ async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed,onSt
       }
       tiles.show=true;
       // tileset.jsonの取得成功と、実際の建物タイル表示完了は別。
-      // タイル読み込みイベントを監視し、接続しただけで「表示中」のままにしない。
       let sawTileLoad=false;
-      let failedTileCount=0;
       tiles.tileLoadProgressEvent.addEventListener((pending)=>{
         if(isDestroyed()||viewer.isDestroyed())return;
         if(pending>0){
@@ -204,14 +214,15 @@ async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed,onSt
           onStatus("駅周辺の3D建物を表示しました（"+spec+"）");
         }
       });
-      tiles.tileFailed.addEventListener(()=>{
-        failedTileCount++;
-        if(!isDestroyed())onStatus("建物タイルの一部を取得できません。再試行しています…");
+      tiles.tileFailed.addEventListener((error)=>{
+        console.warn("PLATEAU building tile failed:",spec,error);
+        if(!isDestroyed())onStatus("建物タイルの一部を取得できません。別のタイルを読み込んでいます…");
       });
       tiles.allTilesLoaded.addEventListener(()=>{
         if(!isDestroyed())onStatus("駅周辺の3D建物を表示しました（"+spec+"）");
       });
       viewer.scene.primitives.add(tiles);
+      viewer.scene.requestRender();
       return {tiles,spec};
     }catch(error){
       lastError=error;
@@ -220,7 +231,6 @@ async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed,onSt
   }
   throw lastError||new Error("PLATEAU建物タイルを読み込めませんでした");
 }
-
 function findEntranceStart(graph,stationPosition){
   const roadSearchRadii=[32,64,96,160,240,320];
   for(const radius of roadSearchRadii){
