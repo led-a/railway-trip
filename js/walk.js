@@ -161,75 +161,9 @@ async function getMunicipalityCode(position){
   }
 }
 
-async function loadNearbyBuildingTileset(Cesium,viewer,position,isDestroyed,onStatus=()=>{}){
-  const specs=[];
-  try{
-    const municipalityCode=await getMunicipalityCode(position);
-    if(municipalityCode){
-      // PLATEAU公式クイックスタートで案内されているLOD2を優先。
-      // LOD1だけではデータが見つからない自治体があるため、LOD・範囲を変えて再試行する。
-      specs.push(municipalityCode+"-bldg-lod2-latest");
-      specs.push(municipalityCode+"-bldg-maxlod2-latest");
-      specs.push(municipalityCode+"-bldg-lod1-latest");
-      const prefectureCode=municipalityCode.slice(0,2);
-      specs.push(prefectureCode+"-bldg-lod2-latest");
-      specs.push(prefectureCode+"-bldg-maxlod2-latest");
-      specs.push(prefectureCode+"-bldg-lod1-latest");
-    }
-  }catch(error){
-    console.warn("Municipality lookup for PLATEAU buildings failed",error);
-  }
-  // 自治体別データがない地域のみ、都道府県・全国データへフォールバックする。
-  specs.push("all-bldg-lod2-latest");
-  specs.push("all-bldg-maxlod2-latest");
-  specs.push("all-bldg-lod1-latest");
-
-  let lastError=null;
-  for(const spec of [...new Set(specs)]){
-    if(isDestroyed())return null;
-    onStatus("PLATEAU建物データを確認しています（"+spec+"）…");
-    try{
-      const tiles=await Cesium.Cesium3DTileset.fromUrl(
-        "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/"+spec+"/tileset.json",
-        {
-          maximumScreenSpaceError:20,
-          cacheBytes:64*1024*1024,
-          maximumCacheOverflowBytes:24*1024*1024,
-          dynamicScreenSpaceError:true
-        }
-      );
-      if(isDestroyed()||viewer.isDestroyed()){
-        if(!tiles.isDestroyed())tiles.destroy();
-        return null;
-      }
-      tiles.show=true;
-      // tileset.jsonの取得成功と、実際の建物タイル表示完了は別。
-      let sawTileLoad=false;
-      tiles.tileLoadProgressEvent.addEventListener((pending)=>{
-        if(isDestroyed()||viewer.isDestroyed())return;
-        if(pending>0){
-          sawTileLoad=true;
-          onStatus("3D建物タイルを読み込んでいます（"+pending+"件待機）…");
-        }else if(sawTileLoad){
-          onStatus("駅周辺の3D建物を表示しました（"+spec+"）");
-        }
-      });
-      tiles.tileFailed.addEventListener((error)=>{
-        console.warn("PLATEAU building tile failed:",spec,error);
-        if(!isDestroyed())onStatus("建物タイルの一部を取得できません。別のタイルを読み込んでいます…");
-      });
-      tiles.allTilesLoaded.addEventListener(()=>{
-        if(!isDestroyed())onStatus("駅周辺の3D建物を表示しました（"+spec+"）");
-      });
-      viewer.scene.primitives.add(tiles);
-      viewer.scene.requestRender();
-      return {tiles,spec};
-    }catch(error){
-      lastError=error;
-      console.warn("PLATEAU building tileset unavailable:",spec,error);
-    }
-  }
-  throw lastError||new Error("PLATEAU建物タイルを読み込めませんでした");
+// 3D建物表示は一時停止中。再開しやすいよう読み込み処理自体は残す。
+async function loadNearbyBuildingTileset(){
+  return null;
 }
 function findEntranceStart(graph,stationPosition){
   const roadSearchRadii=[32,64,96,160,240,320];
@@ -567,24 +501,8 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
   if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
-  // 建物は地形APIの成否に関係なく表示する。
-  // まず駅の市区町村データを読み、なければ都道府県・全国の順にフォールバックする。
-  onStatus(terrainAvailable?"駅周辺の3D建物を読み込んでいます…":"平面地形で駅周辺の3D建物を読み込んでいます…");
-  let buildingStatusTimer=setTimeout(()=>{
-    if(!destroyed)onStatus("建物データの応答を待っています。建物タイルの読み込み状況を確認しています…");
-  },12000);
-  loadNearbyBuildingTileset(Cesium,viewer,stationPosition,()=>destroyed,onStatus)
-    .then(result=>{
-      clearTimeout(buildingStatusTimer);
-      if(!result)return;
-      onStatus("建物データに接続しました。周辺タイルを順次読み込んでいます…");
-      viewer.scene.requestRender();
-    })
-    .catch(error=>{
-      clearTimeout(buildingStatusTimer);
-      console.warn("PLATEAU building tileset unavailable for this area",error);
-      if(!destroyed)onStatus("建物データを読み込めませんでした。道路・徒歩機能はそのまま利用できます");
-    });
+  // 3D建物表示は一時的に無効化。道路・徒歩機能には影響させない。
+  onStatus("道路・徒歩モードで利用できます（3D建物表示は一時停止中）");
   let moving=false;
   // 道路区間の途中では進行方向を固定し、交差点に着くまで別の道路へ逸れない。
   let activeEdgeNode=null;
