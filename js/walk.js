@@ -133,7 +133,7 @@ function findEntranceStart(graph,stationPosition){
       const stationDistance=distanceM(stationPosition,entrance);
       if(stationDistance>=700)continue;
       const roadNode=nearestNode(graph,entrance,radius);
-      if(!roadNode)continue;
+      if(!roadNode||!roadNode.edges.length)continue;
       candidates.push({
         entrance,roadNode,stationDistance,
         roadDistance:distanceM(entrance,roadNode)
@@ -143,8 +143,27 @@ function findEntranceStart(graph,stationPosition){
       (a.stationDistance+a.roadDistance*1.5)-
       (b.stationDistance+b.roadDistance*1.5)
     );
-    if(candidates.length)return{candidates,usedRadius:radius};
+    if(candidates.length)return{candidates,usedRadius:radius,source:"station_entrance"};
   }
+
+  // OSMにrailway=station_entranceが登録されていない駅でも、
+  // 地上の歩行可能道路が存在するなら駅中心から少し離れた道路を開始地点にする。
+  // 地下・屋内・橋梁を除外したグラフだけを対象にし、駅構内への吸着を避ける。
+  let fallback=null;
+  for(const node of graph.nodes.values()){
+    if(!node.edges.length)continue;
+    const distance=distanceM(stationPosition,node);
+    if(distance<35||distance>450)continue;
+    if(!fallback||distance<fallback.stationDistance){
+      fallback={entrance:{
+        id:"fallback-"+node.id,
+        lat:node.lat,lng:node.lng,
+        name:"駅周辺の道路",
+        tags:{fallback:true}
+      },roadNode:node,stationDistance:distance,roadDistance:0};
+    }
+  }
+  if(fallback)return{candidates:[fallback],usedRadius:fallback.stationDistance,source:"nearby_ground_road"};
   return null;
 }
 export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
@@ -282,7 +301,9 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     addRoadEntities();
   }
   const entranceCandidates=entranceSearch.candidates;
-  if(entranceSearch.usedRadius>32){
+  if(entranceSearch.source==="nearby_ground_road"){
+    onStatus("駅出口データがないため、駅から最寄りの地上道路で開始します");
+  }else if(entranceSearch.usedRadius>32){
     onStatus("駅出口から"+entranceSearch.usedRadius+"mまで探索範囲を広げて道路を見つけました");
   }
   const startEntrance=entranceCandidates[0].entrance;
