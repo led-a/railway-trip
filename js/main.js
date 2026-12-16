@@ -1,8 +1,9 @@
 import { parseTimeToSeconds, formatSecondsToTime, registerStationInfo } from "./utils.js";
-import { TrainSimulator } from "./train.js?v=20261214-cross-line-passes";
+import { TrainSimulator } from "./train.js?v=20261216-reverse-cross-line-passes";
 import { Scenery } from "./scenery.js?v=20261212-signboard4";
 import { UI } from "./ui.js?v=20261214-train-stops-collapsed";
 import { SoundEffects } from "./sound.js";
+import { createWalkView } from "./walk.js?v=20261216-restore-3d-buildings";
 
 function getInitialGameTimeSeconds(startTime) {
   const value = typeof startTime === "string" ? startTime.trim() : "";
@@ -343,6 +344,17 @@ const STATION_SPECIAL_STAMPS = Object.freeze({
   "京都":"古都の五重塔|千年の街並みを訪ねて|castle|historic|#9b6547",
   "大阪":"水都の城|石垣と水辺に広がる街|castle|city|#62718b",
   "金沢":"鼓門の旅印|伝統の意匠が迎える駅|station|historic|#9b7048",
+  "佐久平":"浅間山と高原の風|浅間の山並みを望む高原の駅|mountain|mountain|#55758e",
+  "上越妙高":"妙高連峰の旅印|雪をいただく山々を越えて|snow|mountain|#52758c",
+  "黒部宇奈月温泉":"黒部峡谷の清流|峡谷を流れる水と山の恵み|mountain|mountain|#477b83",
+  "富山":"立山連峰と薬売り|雄大な峰々と富山の伝統|mountain|mountain|#4d7185",
+  "新高岡":"高岡の伝統工芸|鋳物と工芸が息づく町|craft|historic|#80634f",
+  "小松":"歌舞伎のまち|勧進帳の物語を受け継ぐ|star|historic|#8a624b",
+  "加賀温泉":"加賀の湯めぐり|湯けむりに包まれる温泉郷|sea|historic|#a16b50",
+  "芦原温泉":"湯のまち芦原|湯けむりと北陸の旅情|sea|historic|#9b6c54",
+  "福井":"恐竜王国の旅印|太古のロマンに出会う街|star|town|#55758e",
+  "越前たけふ":"越前のものづくり|刃物と伝統が息づく里|craft|town|#66727b",
+  "敦賀":"港と赤レンガ倉庫|海と鉄路が出会う港町|port|sea|#47788a",
   "神戸":"港のシンボル|山と海に抱かれた街|port|sea|#47788a",
   "奈良":"古都の森|歴史の小径と若草の風|tree|historic|#71804d",
   "広島":"川辺の街|水辺に灯る街の景色|bridge|city|#54778a",
@@ -2873,6 +2885,54 @@ async function init() {
       performOutsideAction(btn.dataset.outsideAction);
     });
   });
+
+  let activeWalkView = null;
+  const walkPanel = document.getElementById("walk-panel");
+  const walkStatus = document.getElementById("walk-position-status");
+  const walkContainer = document.getElementById("walk-3d-view");
+  function findCurrentStationCoordinates() {
+    for (const line of Object.values(stationCoordinateData.lines || {})) {
+      const station = (line.stations || []).find((item) => item.name === sim.currentStation && Number.isFinite(item.lat) && Number.isFinite(item.lng));
+      if (station) return { lat: station.lat, lng: station.lng };
+    }
+    return null;
+  }
+  async function openWalkMode() {
+    if (!isOutsideGate || sim.mode !== "station") return;
+    document.getElementById("outside-result-area")?.classList.add("hidden");
+    document.querySelector(".outside-actions-grid")?.classList.add("hidden");
+    document.querySelector(".walk-launch-card")?.classList.add("hidden");
+    walkPanel?.classList.remove("hidden");
+    document.getElementById("walk-station-title").textContent = sim.currentStation + "駅周辺";
+    if (activeWalkView) { activeWalkView.destroy(); activeWalkView = null; }
+    if (walkContainer) walkContainer.innerHTML = "";
+    try {
+      activeWalkView = await createWalkView(
+        walkContainer,
+        sim.currentStation,
+        findCurrentStationCoordinates(),
+        (message) => { if (walkStatus) walkStatus.textContent = message; },
+        () => {
+          closeWalkMode();
+          setOutsideGateState(false);
+          document.getElementById("outside-result-area")?.classList.add("hidden");
+        }
+      );
+    } catch (error) {
+      if (walkStatus) walkStatus.textContent = error.message || "3D地図を表示できませんでした";
+      console.error("徒歩モードの初期化に失敗しました", error);
+    }
+  }
+  function closeWalkMode() {
+    if (activeWalkView) { activeWalkView.destroy(); activeWalkView = null; }
+    walkPanel?.classList.add("hidden");
+    document.querySelector(".outside-actions-grid")?.classList.remove("hidden");
+    document.querySelector(".walk-launch-card")?.classList.remove("hidden");
+  }
+  document.getElementById("btn-start-walk")?.addEventListener("click", openWalkMode);
+  document.getElementById("btn-close-walk")?.addEventListener("click", closeWalkMode);
+  document.getElementById("btn-walk-return-gate")?.addEventListener("click", closeWalkMode);
+  document.querySelectorAll("[data-walk-move]").forEach((button) => button.addEventListener("click", () => activeWalkView?.move(button.dataset.walkMove)));
 
   document.getElementById("btn-open-stamp-book")?.addEventListener("click", () => {
     renderCollectionBook();
