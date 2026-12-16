@@ -241,29 +241,107 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     const height=viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(p.lng,p.lat));
     return Number.isFinite(height)?height:null;
   };
-  const sampleGround=async p=>{
-    // 楕円体フォールバック時は描画されている地面が海抜0mなので0を使う。
-    if(!terrainAvailable)return 0;
-    const cartographic=Cesium.Cartographic.fromDegrees(p.lng,p.lat);
-    // most-detailedが利用できないタイルでも、固定LODを下げながら標高取得を試す。
+
+  // PLATEAUの地形タイルから標高が得られない場合に使う国土地理院API。
+  // GSIの標高は正標高、Cesiumの座標は楕円体高なのでジオイド高を加算する。
+  let gsiJsonpCounter=0;
+  const gsiHeightCache=new Map();
+  const requestGsiElevation=p=>new Promise((resolve,reject)=>{
+    const callbackName="__railwayWalkGsiElevation"+(++gsiJsonpCounter);
+    const script=document.createElement("script");
+    let settled=false;
+    const finish=(error,data)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timeoutId);
+      script.remove();
+      try{delete window[callbackName];}catch{window[callbackName]=undefined;}
+      if(error)reject(error);else resolve(data);
+    };
+    const timeoutId=setTimeout(()=>finish(new Error("国土地理院の標高APIがタイムアウトしました")),9000);
+    window[callbackName]=data=>finish(null,data);
+    script.onerror=()=>finish(new Error("国土地理院の標高APIに接続できませんでした"));
+    script.src="https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php"
+      +"?lon="+encodeURIComponent(p.lng)
+      +"&lat="+encodeURIComponent(p.lat)
+      +"&callback="+encodeURIComponent(callbackName);
+    document.head.appendChild(script);
+  });
+  const fetchGsiEllipsoidHeight=async p=>{
+    const cacheKey=p.lat.toFixed(5)+","+p.lng.toFixed(5);
+    const cached=gsiHeightCache.get(cacheKey);
+    if(cached&&cached.expiresAt>Date.now())return cached.height;
+
+    const elevationData=await requestGsiElevation(p);
+    const orthometricHeight=Number(elevationData?.elevation);
+    if(!Number.isFinite(orthometricHeight))throw new Error("国土地理院DEMに標高データがありません");
+
+    const params=new URLSearchParams({
+      select:"0",tanni:"1",outputType:"json",
+      latitude:String(p.lat),longitude:String(p.lng)
+    });
+    const controller=new AbortController();
+    const timeoutId=setTimeout(()=>controller.abort(),9000);
+    let geoidData;
     try{
-      const points=await Cesium.sampleTerrainMostDetailed(viewer.terrainProvider,[cartographic]);
-      if(Number.isFinite(points[0]?.height))return points[0].height;
-    }catch(error){
-      console.warn("Most-detailed terrain sampling failed",error);
+      const response=await fetch("https://vldb.gsi.go.jp/sokuchi/surveycalc/geoid/calcgh/cgi/geoidcalc.pl?"+params,{
+        signal:controller.signal,
+        headers:{Accept:"application/json"}
+      });
+      if(!response.ok)throw new Error("ジオイド高API HTTP "+response.status);
+      geoidData=await response.json();
+    }finally{
+      clearTimeout(timeoutId);
     }
-    for(const level of [14,12,10,8]){
+    const geoidHeight=Number(geoidData?.OutputData?.geoidHeight??geoidData?.geoidHeight);
+    if(!Number.isFinite(geoidHeight))throw new Error("ジオイド高を取得できませんでした");
+    const ellipsoidHeight=orthometricHeight+geoidHeight;
+    gsiHeightCache.set(cacheKey,{height:ellipsoidHeight,expiresAt:Date.now()+10*60*1000});
+    while(gsiHeightCache.size>8)gsiHeightCache.delete(gsiHeightCache.keys().next().value);
+    return ellipsoidHeight;
+  };
+
+  const sampleGround=async(p,fallbackHeight=null,allowGsiFallback=false)=>{
+    if(terrainAvailable){
+      // sampleTerrainMostDetailedはavailabilityが未定義の地形プロバイダーでは必ずrejectする。
+      // PLATEAU-Terrainでは固定レベルのsampleTerrainを先に試す。
+      if(viewer.terrainProvider.availability){
+        try{
+          const points=await Cesium.sampleTerrainMostDetailed(
+            viewer.terrainProvider,
+            [Cesium.Cartographic.fromDegrees(p.lng,p.lat)]
+          );
+          if(Number.isFinite(points[0]?.height))return points[0].height;
+        }catch(error){
+          console.warn("Most-detailed terrain sampling failed",error);
+        }
+      }
+      for(const level of [15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0]){
+        try{
+          const points=await Cesium.sampleTerrain(
+            viewer.terrainProvider,level,
+            [Cesium.Cartographic.fromDegrees(p.lng,p.lat)],false
+          );
+          if(Number.isFinite(points[0]?.height))return points[0].height;
+        }catch(error){
+          console.warn("Terrain sampling failed at level "+level,error);
+        }
+      }
+      const renderedHeight=groundHeight(p);
+      if(Number.isFinite(renderedHeight))return renderedHeight;
+    }
+
+    // 開始地点のみ、国土地理院DEM＋ジオイド高から楕円体高を算出して補完する。
+    if(allowGsiFallback){
       try{
-        const points=await Cesium.sampleTerrain(viewer.terrainProvider,level,[
-          Cesium.Cartographic.fromDegrees(p.lng,p.lat)
-        ]);
-        if(Number.isFinite(points[0]?.height))return points[0].height;
+        const height=await fetchGsiEllipsoidHeight(p);
+        if(Number.isFinite(height))return height;
       }catch(error){
-        console.warn("Terrain sampling failed at level "+level,error);
+        console.warn("GSI elevation fallback failed",error);
       }
     }
-    const renderedHeight=groundHeight(p);
-    if(Number.isFinite(renderedHeight))return renderedHeight;
+    // 歩行中に次地点だけタイル取得に失敗した場合は、直前の地面高を維持する。
+    if(Number.isFinite(fallbackHeight))return fallbackHeight;
     throw new Error("この地点の地面標高を取得できませんでした");
   };
   // プレイヤーは道路上だけを移動する。マウス・タッチによる自由飛行やズームは禁止。
@@ -341,7 +419,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   // 地形タイルの取得直後は高さが未確定のことがあるため、最も詳細な標高を直接サンプリング。
   let currentGroundHeight;
   try{
-    currentGroundHeight=await sampleGround(position);
+    currentGroundHeight=await sampleGround(position,null,true);
     if(!Number.isFinite(currentGroundHeight))throw new Error("地面標高が数値ではありません");
   }catch(error){
     viewer.destroy();
@@ -426,7 +504,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     const startGroundHeight=currentGroundHeight;
     let targetGroundHeight;
     try{
-      targetGroundHeight=await sampleGround(target);
+      targetGroundHeight=await sampleGround(target,startGroundHeight,false);
       if(!Number.isFinite(targetGroundHeight))throw new Error("標高が取得できません");
     }catch(error){
       moving=false;
