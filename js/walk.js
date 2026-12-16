@@ -1,8 +1,9 @@
 const CESIUM_BASE="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";
-// Asia regional instance first; the main public instance is a fallback.
+// 混雑しやすい単独サーバーに依存しないよう、複数の公開Overpassを順番に利用する。
 const OVERPASS_ENDPOINTS=[
+  "https://maps.vk.com/osm/tools/overpass/api/interpreter",
   "https://ovp.dresel.systems/api-as/interpreter",
-  "https://overpass-api.de/api/interpreter"
+  "https://overpass.private.coffee/api/interpreter"
 ];
 let cesiumPromise;
 function loadCesium(){
@@ -25,12 +26,14 @@ function bearing(a,b){
   const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lng-a.lng));
   return (Math.atan2(y,x)*180/Math.PI+360)%360;
 }
-async function fetchRoadNetwork(center){
-  const q=`[out:json][timeout:35];(way(around:700,${center.lat},${center.lng})["highway"]["highway"!~"motorway|motorway_link|construction|proposed"];node(around:700,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom qt;`;
+async function fetchRoadNetwork(center,radius){
+  // 東京のような高密度地域では、最初から700mを取得すると応答が巨大になるため、
+  // 必要な道路種別に絞り、出口探索に使う道路範囲を段階的に拡大する。
+  const q=`[out:json][timeout:18];(way(around:${radius},${center.lat},${center.lng})["highway"~"^(footway|pedestrian|path|steps|living_street|residential|unclassified|service|track|bridleway|cycleway|tertiary|secondary|primary|trunk)$"];node(around:700,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom qt;`;
   const failures=[];
   for(const endpoint of OVERPASS_ENDPOINTS){
     const controller=new AbortController();
-    const timeoutId=setTimeout(()=>controller.abort(),45000);
+    const timeoutId=setTimeout(()=>controller.abort(),22000);
     try{
       const response=await fetch(endpoint,{
         method:"POST",
@@ -40,38 +43,39 @@ async function fetchRoadNetwork(center){
       });
       const body=await response.text();
       if(!response.ok){
-        failures.push(new Error(endpoint+" : HTTP "+response.status+(body?" / "+body.slice(0,160).replace(/\\s+/g," "):"")));
+        failures.push(endpoint+" HTTP "+response.status+(body?" "+body.slice(0,90).replace(/\\s+/g," "):""));
         continue;
       }
       let data;
       try{data=JSON.parse(body);}
       catch{
-        failures.push(new Error(endpoint+" : JSONではない応答を受信しました（"+body.slice(0,100).replace(/\\s+/g," ")+"）"));
+        failures.push(endpoint+" JSON以外の応答: "+body.slice(0,90).replace(/\\s+/g," "));
         continue;
       }
-      if(data.remark)throw new Error(data.remark);
+      if(data.remark)throw new Error(String(data.remark));
       if(!Array.isArray(data.elements))throw new Error("道路データの形式が不正です");
       return data;
     }catch(error){
-      failures.push(error.name==="AbortError"?new Error(endpoint+" : 応答が45秒以内にありませんでした"):error);
+      failures.push(endpoint+" "+(error.name==="AbortError"?"22秒でタイムアウト":error.message||"通信エラー"));
     }finally{
       clearTimeout(timeoutId);
     }
   }
   console.error("Overpass API failures:",failures);
-  throw new Error("駅周辺の道路データを取得できませんでした。地図サーバーが混雑している可能性があります。少し待ってから再度お試しください。");
+  throw new Error("駅周辺の道路データを取得できませんでした。接続先すべてが応答していない可能性があります。詳細: "+failures.join(" / ").slice(0,280));
 }
-const ROAD_NETWORK_CACHE_TTL=5*60*1000;
-const ROAD_NETWORK_CACHE_LIMIT=4;
+const ROAD_NETWORK_CACHE_TTL=3*60*1000;
+const ROAD_NETWORK_CACHE_LIMIT=2;
 const roadNetworkCache=new Map();
 
-async function loadRoadNetwork(center){
-  const key=`${center.lat.toFixed(5)},${center.lng.toFixed(5)}`;
+async function loadRoadNetwork(center,radius=450){
+  const key=`${center.lat.toFixed(5)},${center.lng.toFixed(5)},${radius}`;
   const cached=roadNetworkCache.get(key);
   if(cached&&cached.expiresAt>Date.now())return cached.promise;
   if(cached)roadNetworkCache.delete(key);
 
-  const promise=fetchRoadNetwork(center);
+  // 生のOverpass JSONは大きいため、受信直後にグラフへ変換してからキャッシュする。
+  const promise=fetchRoadNetwork(center,radius).then(data=>makeGraph(data.elements||[]));
   roadNetworkCache.set(key,{promise,expiresAt:Date.now()+ROAD_NETWORK_CACHE_TTL});
   while(roadNetworkCache.size>ROAD_NETWORK_CACHE_LIMIT){
     roadNetworkCache.delete(roadNetworkCache.keys().next().value);
@@ -120,13 +124,49 @@ function nearestNode(graph,p,maxDistance=60){
   for(const n of graph.nodes.values()){const d=distanceM(p,n);if(d<bestD){best=n;bestD=d;}}
   return bestD<maxDistance?best:null;
 }
+function findEntranceStart(graph,stationPosition){
+  const roadSearchRadii=[32,64,96,160,240,320];
+  for(const radius of roadSearchRadii){
+    const candidates=[];
+    for(const entrance of graph.entrances){
+      const stationDistance=distanceM(stationPosition,entrance);
+      if(stationDistance>=700)continue;
+      const roadNode=nearestNode(graph,entrance,radius);
+      if(!roadNode)continue;
+      candidates.push({
+        entrance,roadNode,stationDistance,
+        roadDistance:distanceM(entrance,roadNode)
+      });
+    }
+    candidates.sort((a,b)=>
+      (a.stationDistance+a.roadDistance*1.5)-
+      (b.stationDistance+b.roadDistance*1.5)
+    );
+    if(candidates.length)return{candidates,usedRadius:radius};
+  }
+  return null;
+}
 export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
   if(!startPosition||!Number.isFinite(startPosition.lat)||!Number.isFinite(startPosition.lng))throw new Error("この駅の位置データがありません");
   onStatus("駅周辺の道路ネットワークを取得しています…");
-  // Cesium本体と道路データを同時に取得し、直列待ちをなくす。
-  const [Cesium,data]=await Promise.all([loadCesium(),loadRoadNetwork(startPosition)]);
-  const graph=makeGraph(data.elements||[]);
+  // 初回は駅周辺450mだけを取得。Cesium本体と同時に読み込み、応答サイズも抑える。
+  const [Cesium,initialGraph]=await Promise.all([loadCesium(),loadRoadNetwork(startPosition,450)]);
+  let graph=initialGraph;
+  const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
+  let entranceSearch=graph.nodes.size?findEntranceStart(graph,stationPosition):null;
+
+  // 近い出口に道路がなければ、道路データ自体の取得範囲を広げて再探索する。
+  if(!entranceSearch){
+    onStatus("駅出口周辺の道路が見つからないため、取得範囲を広げています…");
+    const widerGraph=await loadRoadNetwork(startPosition,850);
+    const widerSearch=widerGraph.nodes.size?findEntranceStart(widerGraph,stationPosition):null;
+    if(widerSearch){
+      graph=widerGraph;
+      entranceSearch=widerSearch;
+    }
+  }
   if(!graph.nodes.size)throw new Error("この駅周辺の道路データが見つかりませんでした");
+  if(!entranceSearch)throw new Error("駅出口から320m以内に接続できる地上道路が見つかりません。OpenStreetMapの駅出口・歩道データが不足している可能性があります。");
   onStatus("実際の標高データを読み込んでいます…");
   let terrainProvider;
   let terrainAvailable=false;
@@ -204,74 +244,45 @@ export async function createWalkView(container,stationName,startPosition,onStatu
       entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
     }
   };
-  // 対応ブラウザでは道路線を2つの地表プリミティブにまとめ、数百〜数千個のEntity登録を避ける。
-  // GroundPolylinePrimitive非対応環境では従来のEntity描画へ戻し、表示機能を維持する。
+  // 外枠と路面を1つのGroundPolylinePrimitiveにまとめて描画負荷を抑える。
+  // 非対応ブラウザでは従来のEntity描画へフォールバックする。
   try{
     if(!Cesium.GroundPolylinePrimitive.isSupported(viewer.scene))throw new Error("GroundPolylinePrimitive is not supported");
-    const makeRoadInstances=(extraWidth,color)=>{
-      const instances=[];
-      for(const way of graph.ways){
-        if(!way.points||way.points.length<2)continue;
-        const positions=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
-        const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
-        instances.push(new Cesium.GeometryInstance({
-          geometry:new Cesium.GroundPolylineGeometry({positions,width:roadWidth+extraWidth}),
-          attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(color)}
-        }));
-      }
-      return instances;
-    };
-    const outline=viewer.scene.groundPrimitives.add(new Cesium.GroundPolylinePrimitive({
-      geometryInstances:makeRoadInstances(2,Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)),
+    const roadInstances=[];
+    const outlineColor=Cesium.ColorGeometryInstanceAttribute.fromColor(
+      Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)
+    );
+    const surfaceColor=Cesium.ColorGeometryInstanceAttribute.fromColor(
+      Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)
+    );
+    for(const way of graph.ways){
+      if(!way.points||way.points.length<2)continue;
+      const positions=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
+      const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
+      roadInstances.push(new Cesium.GeometryInstance({
+        geometry:new Cesium.GroundPolylineGeometry({positions,width:roadWidth+2}),
+        attributes:{color:outlineColor}
+      }));
+      roadInstances.push(new Cesium.GeometryInstance({
+        geometry:new Cesium.GroundPolylineGeometry({positions,width:roadWidth}),
+        attributes:{color:surfaceColor}
+      }));
+    }
+    const roads=viewer.scene.groundPrimitives.add(new Cesium.GroundPolylinePrimitive({
+      geometryInstances:roadInstances,
       appearance:new Cesium.PolylineColorAppearance({translucent:true}),
       asynchronous:true,interleave:true,allowPicking:false
     }));
-    roadBatchPrimitives.push(outline);
-    const surface=viewer.scene.groundPrimitives.add(new Cesium.GroundPolylinePrimitive({
-      geometryInstances:makeRoadInstances(0,Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)),
-      appearance:new Cesium.PolylineColorAppearance({translucent:true}),
-      asynchronous:true,interleave:true,allowPicking:false
-    }));
-    roadBatchPrimitives.push(surface);
+    roadBatchPrimitives.push(roads);
   }catch(error){
-    // 片方だけ追加できた場合も、従来描画との二重表示を防いでからフォールバックする。
     for(const primitive of roadBatchPrimitives)viewer.scene.groundPrimitives.remove(primitive);
     roadBatchPrimitives.length=0;
     console.warn("Batched road rendering unavailable; using entity rendering",error);
     addRoadEntities();
   }
-  const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
-  // まず出口から32m以内を探し、見つからなければ段階的に探索範囲を拡大する。
-  // 駅中心の座標へフォールバックすると駅舎内から始まるため、出口を起点にした探索は維持する。
-  const roadSearchRadii=[32,64,96,160,240,320];
-  let entranceCandidates=[];
-  let usedRoadSearchRadius=0;
-  for(const radius of roadSearchRadii){
-    const candidates=graph.entrances
-      .map(entrance=>{
-        const stationDistance=distanceM(stationPosition,entrance);
-        if(stationDistance>=700)return null;
-        const roadNode=nearestNode(graph,entrance,radius);
-        if(!roadNode)return null;
-        return {entrance,roadNode,stationDistance,
-          roadDistance:distanceM(entrance,roadNode)};
-      })
-      .filter(Boolean)
-      .sort((a,b)=>
-        (a.stationDistance+a.roadDistance*1.5)-
-        (b.stationDistance+b.roadDistance*1.5)
-      );
-    if(candidates.length){
-      entranceCandidates=candidates;
-      usedRoadSearchRadius=radius;
-      break;
-    }
-  }
-  if(!entranceCandidates.length){
-    throw new Error("駅出口から320m以内に接続できる地上道路が見つかりません。OpenStreetMapの駅出口・歩道データが不足している可能性があります。");
-  }
-  if(usedRoadSearchRadius>32){
-    onStatus("駅出口から"+usedRoadSearchRadius+"mまで探索範囲を広げて道路を見つけました");
+  const entranceCandidates=entranceSearch.candidates;
+  if(entranceSearch.usedRadius>32){
+    onStatus("駅出口から"+entranceSearch.usedRadius+"mまで探索範囲を広げて道路を見つけました");
   }
   const startEntrance=entranceCandidates[0].entrance;
   let currentNode=entranceCandidates[0].roadNode;
@@ -309,7 +320,11 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
   if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
   // 3D建物の取得完了を待たずに徒歩操作を開始できるよう、建物はバックグラウンドで追加する。
-  Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json")
+  Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json",{
+    maximumScreenSpaceError:28,
+    cacheBytes:48*1024*1024,
+    maximumCacheOverflowBytes:16*1024*1024
+  })
     .then(tiles=>{
       if(destroyed||viewer.isDestroyed()){
         if(!tiles.isDestroyed())tiles.destroy();
