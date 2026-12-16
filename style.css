@@ -676,6 +676,50 @@ button.active,
   border: 1px solid #5c6a73;
   box-shadow: 4px 0 8px rgba(0, 0, 0, 0.14);
 }
+/* 大都市・超高層ビル群 */
+.ridge-item.item-megacity {
+  display: block;
+  background: linear-gradient(to bottom, #8799a9, #b7c5cf);
+  opacity: 0.9;
+}
+.far-item.item-megacity {
+  height: 150px !important;
+  max-height: 150px;
+  border-top: 4px solid #d3dce3;
+  border-radius: 3px 3px 0 0;
+  background:
+    repeating-linear-gradient(to right, transparent 0 12px, rgba(225,238,245,.55) 12px 14px),
+    repeating-linear-gradient(to bottom, rgba(226,237,244,.48) 0 3px, transparent 3px 13px),
+    linear-gradient(to right, #657989, #9aaab6 48%, #536978);
+}
+.near-item.item-megacity {
+  height: 118px !important;
+  max-height: 118px;
+  border: 1px solid #526574;
+  border-top: 5px solid #c5d2dc;
+  border-radius: 3px 3px 0 0;
+  background:
+    repeating-linear-gradient(to right, transparent 0 10px, rgba(226,238,245,.62) 10px 12px),
+    repeating-linear-gradient(to bottom, rgba(226,238,245,.48) 0 3px, transparent 3px 12px),
+    linear-gradient(to right, #465b6b, #8296a5 55%, #394f60);
+  box-shadow: 4px 0 10px rgba(0,0,0,.22);
+}
+.far-item.item-megacity.is-mega-tower,
+.near-item.item-megacity.is-mega-tower {
+  background:
+    repeating-linear-gradient(to right, transparent 0 9px, rgba(235,244,249,.7) 9px 11px),
+    repeating-linear-gradient(to bottom, rgba(235,244,249,.58) 0 3px, transparent 3px 11px),
+    linear-gradient(to right, #344b5e, #8da2b2 52%, #40576a);
+  border-top: 6px solid #dbe5eb;
+}
+.far-item.item-megacity.is-office,
+.near-item.item-megacity.is-office {
+  background:
+    repeating-linear-gradient(to right, transparent 0 14px, rgba(235,241,244,.52) 14px 16px),
+    repeating-linear-gradient(to bottom, rgba(235,241,244,.45) 0 3px, transparent 3px 14px),
+    linear-gradient(to right, #6e7f8b, #a1afb8 50%, #596b78);
+}
+
 .ridge-item.item-mid_urban {
   display: none;
 }
