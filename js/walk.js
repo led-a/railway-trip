@@ -193,6 +193,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   viewer.scene.screenSpaceCameraController.minimumZoomDistance=1.5;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance=1.5;
   const entities=[];
+  const roadBatchPrimitives=[];
   let destroyed=false;
   const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,groundHeight(p)+height);
   const addRoadEntities=()=>{
@@ -225,13 +226,17 @@ export async function createWalkView(container,stationName,startPosition,onStatu
       appearance:new Cesium.PolylineColorAppearance({translucent:true}),
       asynchronous:true,interleave:true,allowPicking:false
     }));
+    roadBatchPrimitives.push(outline);
     const surface=viewer.scene.groundPrimitives.add(new Cesium.GroundPolylinePrimitive({
       geometryInstances:makeRoadInstances(0,Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)),
       appearance:new Cesium.PolylineColorAppearance({translucent:true}),
       asynchronous:true,interleave:true,allowPicking:false
     }));
-    // viewer.destroy()が地表プリミティブもまとめて解放する。
+    roadBatchPrimitives.push(surface);
   }catch(error){
+    // 片方だけ追加できた場合も、従来描画との二重表示を防いでからフォールバックする。
+    for(const primitive of roadBatchPrimitives)viewer.scene.groundPrimitives.remove(primitive);
+    roadBatchPrimitives.length=0;
     console.warn("Batched road rendering unavailable; using entity rendering",error);
     addRoadEntities();
   }
