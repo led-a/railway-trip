@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>鉄道旅シミュレータ - 発車時刻表・車窓ゲーム</title>
-  <link rel="stylesheet" href="style.css?v=20261215-walk3d">
+  <link rel="stylesheet" href="style.css?v=20261216-walk2d">
   <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Widgets/widgets.css">
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js"></script>
 </head>
@@ -354,16 +354,16 @@
           <div><strong>🚶 駅前を歩く</strong><p>3D地図で駅周辺を見渡せます。地図データのない地域では建物が表示されない場合があります。</p></div>
           <button type="button" id="btn-start-walk" class="outside-action-btn">歩く</button>
         </section>
-        <section id="walk-panel" class="walk-panel hidden" aria-label="3D徒歩モード">
+        <section id="walk-panel" class="walk-panel hidden" aria-label="2D徒歩モード">
           <div class="walk-panel-heading"><div><strong id="walk-station-title">駅前を歩く</strong><span id="walk-position-status">地図を読み込んでいます</span></div><button type="button" id="btn-close-walk" class="btn-reset">駅前メニューへ戻る</button></div>
-          <div id="walk-3d-view" class="walk-3d-view"></div>
+          <div id="walk-3d-view" class="walk-2d-view"></div>
           <div class="walk-controls" aria-label="徒歩移動操作">
             <button type="button" data-walk-move="forward">↑ 前へ</button>
             <button type="button" data-walk-move="left">← 左へ</button>
             <button type="button" data-walk-move="back">↓ 後ろへ</button>
             <button type="button" data-walk-move="right">右へ →</button>
           </div>
-          <p class="walk-data-note">道路：OpenStreetMapの道路ネットワーク。道路上を一人称視点で滑らかに歩けます（画面ボタンまたはWASD・矢印キー）。3D建物：国土交通省 PLATEAU（公開地域のみ）。駅出口はOpenStreetMapに登録された出口のみ表示します。</p>
+          <p class="walk-data-note">道路：OpenStreetMapの実際の道路ネットワークを2D地図で表示します。道路の接続点に沿って移動でき、道路外には出られません。駅出口は登録地点のみ表示します。</p>
           <button type="button" id="btn-walk-enter-gate" class="gate-btn gate-btn-accent hidden">🚉 この出口から改札に入る</button>
           <button type="button" id="btn-walk-return-gate" class="btn-reset">駅前メニューに戻る</button>
         </section>
