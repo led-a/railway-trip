@@ -93,7 +93,7 @@ function makeGraph(elements){
   const addNode=(id,p)=>{if(!nodes.has(String(id)))nodes.set(String(id),{id:String(id),lat:p.lat, lng:p.lon??p.lng, edges:[]});};
   for(const way of elements){
     if(
-      way.type!=="way"||way.geometry?.length<=1||
+      way.type!=="way"||!way.geometry||way.geometry.length<=1||
       ["yes","building_passage"].includes(String(way.tags?.tunnel||""))||
       ["yes"].includes(String(way.tags?.covered||""))||
       ["yes"].includes(String(way.tags?.indoor||""))||
