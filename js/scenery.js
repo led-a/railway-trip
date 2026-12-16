@@ -45,6 +45,7 @@ const SHINKANSEN_ELEVATED_THEMES = new Set([
 const CONVENTIONAL_ELEVATED_THEMES = new Set([
   "elevated_urban",
   "elevated_mid_urban",
+  "elevated_megacity",
   "elevated_suburban",
   "elevated_rural"
 ]);
@@ -280,6 +281,7 @@ export class Scenery {
   }
 
   getOutdoorBaseTheme(theme) {
+    if (theme === "elevated_megacity") return "megacity";
     if (theme === "urban_tunnel" || theme === "elevated_urban") {
       return "urban";
     }
@@ -538,6 +540,9 @@ export class Scenery {
     let modifier = "";
     if (safeTheme === "rural_suburban" && index % 3 === 1) {
       modifier = " is-house";
+    } else if (safeTheme === "megacity") {
+      if (baseClass === "far-item") modifier = index % 4 === 0 ? " is-mega-tower" : (index % 3 === 0 ? " is-office" : " is-building");
+      else if (baseClass === "near-item") modifier = index % 3 === 0 ? " is-mega-tower" : (index % 2 === 0 ? " is-office" : " is-building");
     } else if (safeTheme === "hillside_urban") {
       if (baseClass === "far-item") {
         modifier = index % 3 === 0 ? " is-building" : " is-hill";
