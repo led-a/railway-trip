@@ -554,15 +554,20 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   // 建物は地形APIの成否に関係なく表示する。
   // まず駅の市区町村データを読み、なければ都道府県・全国の順にフォールバックする。
   onStatus(terrainAvailable?"駅周辺の3D建物を読み込んでいます…":"平面地形で駅周辺の3D建物を読み込んでいます…");
-  loadNearbyBuildingTileset(Cesium,viewer,stationPosition,()=>destroyed)
+  let buildingStatusTimer=setTimeout(()=>{
+    if(!destroyed)onStatus("建物データの応答を待っています。建物タイルの読み込み状況を確認しています…");
+  },12000);
+  loadNearbyBuildingTileset(Cesium,viewer,stationPosition,()=>destroyed,onStatus)
     .then(result=>{
+      clearTimeout(buildingStatusTimer);
       if(!result)return;
-      onStatus("駅周辺の3D建物を表示中（"+result.spec+"）");
+      onStatus("建物データに接続しました。周辺タイルを順次読み込んでいます…");
       viewer.scene.requestRender();
     })
     .catch(error=>{
+      clearTimeout(buildingStatusTimer);
       console.warn("PLATEAU building tileset unavailable for this area",error);
-      if(!destroyed)onStatus("建物データを取得できませんでした。道路・徒歩機能はそのまま利用できます");
+      if(!destroyed)onStatus("建物データを読み込めませんでした。道路・徒歩機能はそのまま利用できます");
     });
   let moving=false;
   // 道路区間の途中では進行方向を固定し、交差点に着くまで別の道路へ逸れない。
