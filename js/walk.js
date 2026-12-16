@@ -25,8 +25,8 @@ function bearing(a,b){
   const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lng-a.lng));
   return (Math.atan2(y,x)*180/Math.PI+360)%360;
 }
-async function loadRoadNetwork(center){
-  const q=`[out:json][timeout:35];(way(around:700,${center.lat},${center.lng})["highway"]["highway"!~"motorway|motorway_link|construction|proposed"];node(around:700,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom;`;
+async function fetchRoadNetwork(center){
+  const q=`[out:json][timeout:35];(way(around:700,${center.lat},${center.lng})["highway"]["highway"!~"motorway|motorway_link|construction|proposed"];node(around:700,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom qt;`;
   const failures=[];
   for(const endpoint of OVERPASS_ENDPOINTS){
     const controller=new AbortController();
@@ -61,6 +61,29 @@ async function loadRoadNetwork(center){
   console.error("Overpass API failures:",failures);
   throw new Error("駅周辺の道路データを取得できませんでした。地図サーバーが混雑している可能性があります。少し待ってから再度お試しください。");
 }
+const ROAD_NETWORK_CACHE_TTL=5*60*1000;
+const ROAD_NETWORK_CACHE_LIMIT=4;
+const roadNetworkCache=new Map();
+
+async function loadRoadNetwork(center){
+  const key=`${center.lat.toFixed(5)},${center.lng.toFixed(5)}`;
+  const cached=roadNetworkCache.get(key);
+  if(cached&&cached.expiresAt>Date.now())return cached.promise;
+  if(cached)roadNetworkCache.delete(key);
+
+  const promise=fetchRoadNetwork(center);
+  roadNetworkCache.set(key,{promise,expiresAt:Date.now()+ROAD_NETWORK_CACHE_TTL});
+  while(roadNetworkCache.size>ROAD_NETWORK_CACHE_LIMIT){
+    roadNetworkCache.delete(roadNetworkCache.keys().next().value);
+  }
+  try{
+    return await promise;
+  }catch(error){
+    if(roadNetworkCache.get(key)?.promise===promise)roadNetworkCache.delete(key);
+    throw error;
+  }
+}
+
 function makeGraph(elements){
   const nodes=new Map(),edges=new Map(),ways=[];
   const addNode=(id,p)=>{if(!nodes.has(String(id)))nodes.set(String(id),{id:String(id),lat:p.lat, lng:p.lon??p.lng, edges:[]});};
@@ -98,10 +121,11 @@ function nearestNode(graph,p,maxDistance=60){
   return bestD<maxDistance?best:null;
 }
 export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
-  const Cesium=await loadCesium();
   if(!startPosition||!Number.isFinite(startPosition.lat)||!Number.isFinite(startPosition.lng))throw new Error("この駅の位置データがありません");
   onStatus("駅周辺の道路ネットワークを取得しています…");
-  const data=await loadRoadNetwork(startPosition),graph=makeGraph(data.elements||[]);
+  // Cesium本体と道路データを同時に取得し、直列待ちをなくす。
+  const [Cesium,data]=await Promise.all([loadCesium(),loadRoadNetwork(startPosition)]);
+  const graph=makeGraph(data.elements||[]);
   if(!graph.nodes.size)throw new Error("この駅周辺の道路データが見つかりませんでした");
   onStatus("実際の標高データを読み込んでいます…");
   let terrainProvider;
@@ -169,12 +193,47 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   viewer.scene.screenSpaceCameraController.minimumZoomDistance=1.5;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance=1.5;
   const entities=[];
+  let destroyed=false;
   const pos=(p,height=1)=>Cesium.Cartesian3.fromDegrees(p.lng,p.lat,groundHeight(p)+height);
-  for(const way of graph.ways){
-    const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
-    const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
-    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth+2,clampToGround:true,material:Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)}}));
-    entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
+  const addRoadEntities=()=>{
+    for(const way of graph.ways){
+      const coords=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
+      const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
+      entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth+2,clampToGround:true,material:Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)}}));
+      entities.push(viewer.entities.add({polyline:{positions:coords,width:roadWidth,clampToGround:true,material:Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)}}));
+    }
+  };
+  // 対応ブラウザでは道路線を2つの地表プリミティブにまとめ、数百〜数千個のEntity登録を避ける。
+  // GroundPolylinePrimitive非対応環境では従来のEntity描画へ戻し、表示機能を維持する。
+  try{
+    if(!Cesium.GroundPolylinePrimitive.isSupported(viewer.scene))throw new Error("GroundPolylinePrimitive is not supported");
+    const makeRoadInstances=(extraWidth,color)=>{
+      const instances=[];
+      for(const way of graph.ways){
+        if(!way.points||way.points.length<2)continue;
+        const positions=way.points.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
+        const roadWidth=way.tags.highway==="primary"||way.tags.highway==="secondary"?8:way.tags.highway==="tertiary"?6:4;
+        instances.push(new Cesium.GeometryInstance({
+          geometry:new Cesium.GroundPolylineGeometry({positions,width:roadWidth+extraWidth}),
+          attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(color)}
+        }));
+      }
+      return instances;
+    };
+    const outline=viewer.scene.groundPrimitives.add(new Cesium.GroundPolylinePrimitive({
+      geometryInstances:makeRoadInstances(2,Cesium.Color.fromCssColorString("#777b7d").withAlpha(.95)),
+      appearance:new Cesium.PolylineColorAppearance({translucent:true}),
+      asynchronous:true,interleave:true,allowPicking:false
+    }));
+    const surface=viewer.scene.groundPrimitives.add(new Cesium.GroundPolylinePrimitive({
+      geometryInstances:makeRoadInstances(0,Cesium.Color.fromCssColorString("#c9c7c0").withAlpha(.98)),
+      appearance:new Cesium.PolylineColorAppearance({translucent:true}),
+      asynchronous:true,interleave:true,allowPicking:false
+    }));
+    // viewer.destroy()が地表プリミティブもまとめて解放する。
+  }catch(error){
+    console.warn("Batched road rendering unavailable; using entity rendering",error);
+    addRoadEntities();
   }
   const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
   // まず出口から32m以内を探し、見つからなければ段階的に探索範囲を拡大する。
@@ -241,13 +300,23 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   if(firstEdge)walkHeading=bearing(currentNode,firstEdge);
   if(terrainAvailable)onStatus("地形・標高を読み込みました");
   setWalkingCamera(walkHeading);
-  try{
-    const tiles=await Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json");
-    viewer.scene.primitives.add(tiles);onStatus("道路ネットワークと3D建物を表示中");
-  }catch(e){console.warn("PLATEAU tileset unavailable",e);onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");}
   if(!nearbyEntrances.length)onStatus("道路を表示中。駅出口データはOpenStreetMapに登録されていません");
   else onStatus("道路を表示中。緑の点が登録済み駅出口です");
   if(terrainAvailable)onStatus("実際の地形・標高を反映しています（PLATEAU | 国土地理院）");
+  // 3D建物の取得完了を待たずに徒歩操作を開始できるよう、建物はバックグラウンドで追加する。
+  Cesium.Cesium3DTileset.fromUrl("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json")
+    .then(tiles=>{
+      if(destroyed||viewer.isDestroyed()){
+        if(!tiles.isDestroyed())tiles.destroy();
+        return;
+      }
+      viewer.scene.primitives.add(tiles);
+      onStatus("道路ネットワークと3D建物を表示中");
+    })
+    .catch(error=>{
+      console.warn("PLATEAU tileset unavailable",error);
+      if(!destroyed)onStatus("道路ネットワークを表示中（この地域の3D建物データは未対応です）");
+    });
   let moving=false;
   // 道路区間の途中では進行方向を固定し、交差点に着くまで別の道路へ逸れない。
   let activeEdgeNode=null;
@@ -314,5 +383,5 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     if(dirs[key]){e.preventDefault();move(dirs[key]);}
   };
   window.addEventListener("keydown",keyHandler);
-  return{viewer,move,destroy:()=>{window.removeEventListener("keydown",keyHandler);if(gateButton)gateButton.onclick=null;viewer.destroy();}};
+  return{viewer,move,destroy:()=>{destroyed=true;window.removeEventListener("keydown",keyHandler);if(gateButton)gateButton.onclick=null;viewer.destroy();}};
 }
