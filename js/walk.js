@@ -1,9 +1,11 @@
 const CESIUM_BASE="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";
 // 混雑しやすい単独サーバーに依存しないよう、複数の公開Overpassを順番に利用する。
 const OVERPASS_ENDPOINTS=[
+  // OSM Wiki掲載の公開インスタンス。障害時に別運営者へ切り替える。
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://maps.vk.com/osm/tools/overpass/api/interpreter",
-  "https://ovp.dresel.systems/api-as/interpreter",
-  "https://overpass.private.coffee/api/interpreter"
+  "https://overpass.private.coffee/api/interpreter",
+  "https://ovp.dresel.systems/api-as/interpreter"
 ];
 let cesiumPromise;
 function loadCesium(){
@@ -29,11 +31,14 @@ function bearing(a,b){
 async function fetchRoadNetwork(center,radius){
   // 東京のような高密度地域では、最初から700mを取得すると応答が巨大になるため、
   // 必要な道路種別に絞り、出口探索に使う道路範囲を段階的に拡大する。
-  const q=`[out:json][timeout:18];(way(around:${radius},${center.lat},${center.lng})["highway"~"^(footway|pedestrian|path|steps|living_street|residential|unclassified|service|track|bridleway|cycleway|tertiary|secondary|primary|trunk)$"];node(around:700,${center.lat},${center.lng})["railway"="station_entrance"];);out body geom qt;`;
+  // 出口ノード検索も道路取得範囲に合わせて絞り、巨大な駅周辺クエリを避ける。
+  // 初回は250m、必要な場合だけ呼び出し側で450m/850mへ拡大する。
+  const entranceRadius=Math.min(450,Math.max(250,radius));
+  const q=`[out:json][timeout:12];(way(around:${radius},${center.lat},${center.lng})["highway"~"^(footway|pedestrian|path|steps|living_street|residential|unclassified|service|track|bridleway|cycleway|tertiary|secondary|primary|trunk)$"];node(around:${entranceRadius},${center.lat},${center.lng})["railway"="station_entrance"];);out body geom qt;`;
   const failures=[];
   for(const endpoint of OVERPASS_ENDPOINTS){
     const controller=new AbortController();
-    const timeoutId=setTimeout(()=>controller.abort(),22000);
+    const timeoutId=setTimeout(()=>controller.abort(),16000);
     try{
       const response=await fetch(endpoint,{
         method:"POST",
@@ -56,7 +61,7 @@ async function fetchRoadNetwork(center,radius){
       if(!Array.isArray(data.elements))throw new Error("道路データの形式が不正です");
       return data;
     }catch(error){
-      failures.push(endpoint+" "+(error.name==="AbortError"?"22秒でタイムアウト":error.message||"通信エラー"));
+      failures.push(endpoint+" "+(error.name==="AbortError"?"16秒でタイムアウト":error.message||"通信エラー"));
     }finally{
       clearTimeout(timeoutId);
     }
@@ -260,8 +265,9 @@ function findEntranceStart(graph,stationPosition){
 export async function createWalkView(container,stationName,startPosition,onStatus=()=>{},onEnterGate=()=>{}){
   if(!startPosition||!Number.isFinite(startPosition.lat)||!Number.isFinite(startPosition.lng))throw new Error("この駅の位置データがありません");
   onStatus("駅周辺の道路ネットワークを取得しています…");
-  // 初回は駅周辺450mだけを取得。Cesium本体と同時に読み込み、応答サイズも抑える。
-  const [Cesium,initialGraph]=await Promise.all([loadCesium(),loadRoadNetwork(startPosition,450)]);
+  // 初回取得を250mに絞る。東京駅などの高密度地域でOverpassの504を避ける。
+  // 道路が不足する場合のみ、後段で450m・850mへ段階的に拡大する。
+  const [Cesium,initialGraph]=await Promise.all([loadCesium(),loadRoadNetwork(startPosition,250)]);
   let graph=initialGraph;
   const stationPosition={lat:startPosition.lat,lng:startPosition.lng};
   let entranceSearch=graph.nodes.size?findEntranceStart(graph,stationPosition):null;
