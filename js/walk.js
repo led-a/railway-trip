@@ -224,9 +224,10 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString("#b9c8b0");
   viewer.scene.globe.depthTestAgainstTerrain=true;
   viewer.scene.globe.enableLighting=true;
+  let terrainCredit=null;
   if(terrainAvailable){
     container.style.position=container.style.position||"relative";
-    const terrainCredit=document.createElement("div");
+    terrainCredit=document.createElement("div");
     terrainCredit.textContent="地形：PLATEAU | 国土地理院 ／ 地形データは、測量法に基づく国土地理院長承認（使用）R3JHs 778 を得て使用";
     Object.assign(terrainCredit.style,{
       position:"absolute",left:"8px",bottom:"8px",zIndex:"20",
@@ -276,9 +277,11 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     const orthometricHeight=Number(elevationData?.elevation);
     if(!Number.isFinite(orthometricHeight))throw new Error("国土地理院DEMに標高データがありません");
 
+    // 国土地理院の現行仕様はoutputType・latitude・longitudeの3項目。
     const params=new URLSearchParams({
-      select:"0",tanni:"1",outputType:"json",
-      latitude:String(p.lat),longitude:String(p.lng)
+      outputType:"json",
+      latitude:String(p.lat),
+      longitude:String(p.lng)
     });
     const controller=new AbortController();
     const timeoutId=setTimeout(()=>controller.abort(),9000);
@@ -427,8 +430,19 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     currentGroundHeight=await sampleGround(position,null,true);
     if(!Number.isFinite(currentGroundHeight))throw new Error("地面標高が数値ではありません");
   }catch(error){
-    viewer.destroy();
-    throw new Error("開始地点の地面標高を取得できませんでした。地下から始まらないよう、徒歩モードの開始を中止しました。"+(error?.message?" ("+error.message+")":""));
+    console.warn("Terrain height unavailable; switching this walk session to a flat ellipsoid",error);
+    // 最終フォールバック：地形そのものを楕円体に切り替える。
+    // 地形は海抜0mの面になるため、開始位置も0mに置けば地中に埋まらず、徒歩機能を継続できる。
+    const flatTerrain=new Cesium.EllipsoidTerrainProvider();
+    try{
+      viewer.scene.globe.terrainProvider=flatTerrain;
+    }catch(providerError){
+      console.error("Failed to switch to ellipsoid terrain",providerError);
+    }
+    terrainAvailable=false;
+    if(terrainCredit?.parentNode)terrainCredit.parentNode.removeChild(terrainCredit);
+    currentGroundHeight=0;
+    onStatus("標高データを取得できないため、平面地形に切り替えて徒歩を開始します");
   }
   const marker=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(position.lng,position.lat,currentGroundHeight+1.5),point:{pixelSize:11,color:Cesium.Color.fromCssColorString("#d85b45"),outlineColor:Cesium.Color.WHITE,outlineWidth:3},label:{text:"現在地",font:"bold 13px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-24),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}});
   const nearbyEntrances=graph.entrances.map(e=>({...e,distance:distanceM(position,e)})).filter(e=>e.distance<500).sort((a,b)=>a.distance-b.distance);
