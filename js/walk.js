@@ -293,7 +293,12 @@ export async function createWalkView(container,stationName,startPosition,onStatu
     }finally{
       clearTimeout(timeoutId);
     }
-    const geoidHeight=Number(geoidData?.OutputData?.geoidHeight??geoidData?.geoidHeight);
+    let geoidValue=geoidData?.OutputData?.geoidHeight??geoidData?.geoidHeight;
+    if(Array.isArray(geoidValue)){
+      if(!geoidValue.length)throw new Error("ジオイド高APIが空の値を返しました");
+      geoidValue=geoidValue[0];
+    }
+    const geoidHeight=Number(geoidValue);
     if(!Number.isFinite(geoidHeight))throw new Error("ジオイド高を取得できませんでした");
     const ellipsoidHeight=orthometricHeight+geoidHeight;
     gsiHeightCache.set(cacheKey,{height:ellipsoidHeight,expiresAt:Date.now()+10*60*1000});
@@ -360,7 +365,7 @@ export async function createWalkView(container,stationName,startPosition,onStatu
   let destroyed=false;
   const pos=(p,height=1)=>{
     const sampled=groundHeight(p);
-    const baseHeight=Number.isFinite(sampled)?sampled:currentGroundHeight;
+    const baseHeight=terrainAvailable&&Number.isFinite(sampled)?sampled:currentGroundHeight;
     return Cesium.Cartesian3.fromDegrees(p.lng,p.lat,baseHeight+height);
   };
   const addRoadEntities=()=>{
