@@ -90,6 +90,37 @@ function getStationSignCompany(line, station) {
 export class TrainSimulator {
   constructor(timetableData) {
     this.lines = timetableData.lines || [];
+    // 時刻表データは運転中に変化しないため、駅・路線検索結果を事前索引化して毎フレームの全列車走査を防ぐ。
+    this.lineById = new Map();
+    this.lineByName = new Map();
+    this.stationMetaByLine = new Map();
+    this.stationMetaGlobal = new Map();
+    this.stationLookupCache = new Map();
+    this.circularTrainCache = new WeakMap();
+    for (const line of this.lines) {
+      if (line.id) this.lineById.set(line.id, line);
+      if (line.name) this.lineByName.set(line.name, line);
+      const lineStations = new Map();
+      for (const station of line.stations || []) {
+        const key = normalizeStationName(station.name);
+        if (key && !lineStations.has(key)) lineStations.set(key, station);
+        if (key && !this.stationMetaGlobal.has(key)) this.stationMetaGlobal.set(key, { meta: station, line });
+      }
+      // 駅マスタがない路線だけ、列車停車駅から補完索引を作る。
+      if (!lineStations.size) {
+        for (const dir of line.directions || []) {
+          for (const train of dir.trains || []) {
+            for (const stop of train.stops || []) {
+              if (stop.lineName && stop.lineName !== line.name) continue;
+              const key = normalizeStationName(stop.name);
+              if (key && !lineStations.has(key)) lineStations.set(key, stop);
+              if (key && !this.stationMetaGlobal.has(key)) this.stationMetaGlobal.set(key, { meta: stop, line });
+            }
+          }
+        }
+      }
+      this.stationMetaByLine.set(line.id || line.name, lineStations);
+    }
     this.initialStation = timetableData.initialStation;
     this.currentStation = this.initialStation;
     this.activeLine = null;
@@ -213,12 +244,17 @@ export class TrainSimulator {
   }
 
   isCircularTrain(train) {
-    // 複数周回を終着駅で打ち切る列車は、路線自体が環状線でも無限周回させない。
-    if (train?.finiteCircularRoute) return false;
-    return Boolean(train?.circular || train?.stops?.some((stop) => {
-      const line = this.lines.find((item) => item.id === stop.lineId || item.name === stop.lineName);
+    // 列車ごとの判定は不変なのでキャッシュし、毎回全停車駅から路線を検索しない。
+    if (!train || train.finiteCircularRoute) return false;
+    const cached = this.circularTrainCache.get(train);
+    if (cached !== undefined) return cached;
+    const result = Boolean(train.circular || train.stops?.some((stop) => {
+      const line = (stop.lineId && this.lineById.get(stop.lineId)) ||
+        (stop.lineName && this.lineByName.get(stop.lineName));
       return line?.circular;
     }));
+    this.circularTrainCache.set(train, result);
+    return result;
   }
 
   getNextStopIndex(train, index) {
@@ -275,31 +311,19 @@ export class TrainSimulator {
 
   findStationMeta(stationName, preferredLineId, preferredLineName) {
     const norm = normalizeStationName(stationName);
-    const orderedLines = [];
-    if (preferredLineId || preferredLineName) {
-      const pref = this.lines.find(
-        (l) => l.id === preferredLineId || l.name === preferredLineName
-      );
-      if (pref) orderedLines.push(pref);
-    }
-    this.lines.forEach((l) => {
-      if (!orderedLines.includes(l)) orderedLines.push(l);
-    });
-    for (const line of orderedLines) {
-      if (Array.isArray(line.stations)) {
-        const found = line.stations.find((s) => normalizeStationName(s.name) === norm);
-        if (found) return { meta: found, line };
-      }
-    }
-    for (const line of orderedLines) {
-      for (const dir of line.directions || []) {
-        for (const tr of dir.trains || []) {
-          const found = tr.stops.find((s) => normalizeStationName(s.name) === norm);
-          if (found) return { meta: found, line };
-        }
-      }
-    }
-    return null;
+    if (!norm) return null;
+    const preferredLine = (preferredLineId && this.lineById.get(preferredLineId)) ||
+      (preferredLineName && this.lineByName.get(preferredLineName));
+    const cacheKey = `${preferredLine?.id || preferredLine?.name || ""}|${norm}`;
+    if (this.stationLookupCache.has(cacheKey)) return this.stationLookupCache.get(cacheKey);
+    const preferredStations = preferredLine
+      ? this.stationMetaByLine.get(preferredLine.id || preferredLine.name)
+      : null;
+    const result = (preferredStations?.has(norm)
+      ? { meta: preferredStations.get(norm), line: preferredLine }
+      : null) || this.stationMetaGlobal.get(norm) || null;
+    this.stationLookupCache.set(cacheKey, result);
+    return result;
   }
 
   getLineStations(lineId, lineName) {
