@@ -799,13 +799,12 @@ export class TrainSimulator {
     const maxHorizonSeconds = gameTimeSeconds + SECONDS_PER_DAY;
 
     return entries
-      .map(({ line, direction, train }) => {
-        const idx = train.stops.findIndex(
-          (s) => this.isSameStation(s.name, this.currentStation) && s.departure !== null
-        );
-        if (idx === -1) {
-          return null;
-        }
+      .flatMap(({ line, direction, train }) => {
+        const matchingIndexes = train.stops
+          .map((stop, index) => ({ stop, index }))
+          .filter(({ stop }) => this.isSameStation(stop.name, this.currentStation) && stop.departure !== null)
+          .map(({ index }) => index);
+        return matchingIndexes.map((idx) => {
         const stop = train.stops[idx];
         const timing = this.getDailyStopTiming(train, stop, gameTimeSeconds);
         const departureServiceDay = Math.floor(timing.depSec / SECONDS_PER_DAY);
@@ -849,8 +848,9 @@ export class TrainSimulator {
           justAlighted,
           available: boardState === "at_platform"
         };
+        }).filter((item) => item !== null);
       })
-      .filter((item) => item !== null)
+      .flat()
       .sort((a, b) => a.depSeconds - b.depSeconds);
   }
 
@@ -957,17 +957,17 @@ export class TrainSimulator {
     }
   }
 
-  boardTrain(lineId, directionId, trainId, gameTimeSeconds) {
+  boardTrain(lineId, directionId, trainId, gameTimeSeconds, requestedStopIndex = null) {
     const entries = this.collectTrainsForLineAndDirection(lineId, directionId);
     const matched = entries.find((e) => e.train.id === trainId);
     if (!matched) {
       return null;
     }
     const { line, direction: dir, train } = matched;
-    const idx = train.stops.findIndex(
-      (s) => this.isSameStation(s.name, this.currentStation) && s.departure !== null
-    );
-    if (idx === -1) {
+    const idx = Number.isInteger(requestedStopIndex)
+      ? requestedStopIndex
+      : train.stops.findIndex((s) => this.isSameStation(s.name, this.currentStation) && s.departure !== null);
+    if (idx < 0 || idx >= train.stops.length || !this.isSameStation(train.stops[idx].name, this.currentStation) || train.stops[idx].departure === null) {
       return null;
     }
     const nextIndex = this.getNextStopIndex(train, idx);
