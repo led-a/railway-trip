@@ -5875,3 +5875,81 @@ textarea:focus-visible,
     backdrop-filter: none !important;
   }
 }
+
+
+/* =========================================================
+   Aether CSS: Liquid Glass distortion layer
+   SVG displacement is limited to translucent UI surfaces.
+   Scenery, station signs, maps and canvas content are untouched.
+   ========================================================= */
+.journey-panel::after,
+.info-panel::after,
+.train-stops-panel::after,
+.journey-map-panel::after,
+.timetable-board::after,
+.outside-gate-panel::after,
+.walk-panel::after,
+.choice-panel::after,
+.log-box::after,
+.journey-event::after {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.28), rgba(255,255,255,.04) 48%, rgba(255,255,255,.2));
+  -webkit-backdrop-filter: blur(7px) saturate(1.55);
+  backdrop-filter: blur(7px) saturate(1.55);
+  filter: url(#glass-distortion);
+  -webkit-filter: url(#glass-distortion);
+  opacity: .82;
+  pointer-events: none;
+}
+
+button,
+.outside-action-btn,
+.walk-controls button,
+.floating-clock-hud,
+.floating-clock-speed-controls {
+  box-shadow:
+    0 8px 22px rgba(30, 62, 91, .12),
+    inset 0 1.5px 0 rgba(255,255,255,.96),
+    inset 0 -1px 0 rgba(105,146,178,.16);
+}
+
+button::before {
+  background:
+    radial-gradient(ellipse at 25% 0%, rgba(255,255,255,.82), transparent 68%),
+    linear-gradient(180deg, rgba(255,255,255,.28), transparent);
+  opacity: .9;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .journey-panel::after,
+  .info-panel::after,
+  .train-stops-panel::after,
+  .journey-map-panel::after,
+  .timetable-board::after,
+  .outside-gate-panel::after,
+  .walk-panel::after,
+  .choice-panel::after,
+  .log-box::after,
+  .journey-event::after {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    filter: none;
+    -webkit-filter: none;
+  }
+}
+
+@supports not (filter: url(#glass-distortion)) {
+  .journey-panel::after,
+  .info-panel::after,
+  .train-stops-panel::after,
+  .journey-map-panel::after,
+  .timetable-board::after,
+  .outside-gate-panel::after,
+  .walk-panel::after,
+  .choice-panel::after,
+  .log-box::after,
+  .journey-event::after {
+    filter: none;
+    -webkit-filter: none;
+  }
+}
