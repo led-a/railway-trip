@@ -213,6 +213,8 @@ export class TrainSimulator {
   }
 
   isCircularTrain(train) {
+    // 複数周回を終着駅で打ち切る列車は、路線自体が環状線でも無限周回させない。
+    if (train?.finiteCircularRoute) return false;
     return Boolean(train?.circular || train?.stops?.some((stop) => {
       const line = this.lines.find((item) => item.id === stop.lineId || item.name === stop.lineName);
       return line?.circular;
@@ -1548,7 +1550,16 @@ export class TrainSimulator {
       displayLineName = nextStop.lineName;
     }
     const originPrefix = this.activeTrain.origin ? `${this.activeTrain.origin}始発 ` : "";
-    const title = `${displayLineName} ${this.activeTrain.type} ${originPrefix}${this.activeTrain.destination}行`;
+    const remainingStops = Math.max(0, this.activeTrain.stops.length - 1 - this.stopIndex);
+    const lapStationCount = Math.max(1, Number(this.activeTrain.circularLapStationCount) || 1);
+    const hasFullLapRemaining = Boolean(
+      this.activeTrain.finiteCircularRoute &&
+      remainingStops >= lapStationCount
+    );
+    const destinationLabel = hasFullLapRemaining
+      ? `環状運転（${this.activeTrain.destination}行）`
+      : `${this.activeTrain.destination}行`;
+    const title = `${displayLineName} ${this.activeTrain.type} ${originPrefix}${destinationLabel}`;
     const isTemporary = Boolean(this.activeTrain.isTemporary);
     if (this.mode === "dwelling") {
       return {
