@@ -330,7 +330,7 @@ export class UI {
       }
       const btn = tr.querySelector("button");
       if (item.available) {
-        btn.addEventListener("click", () => onSelectTrain(item.train.id));
+        btn.addEventListener("click", () => onSelectTrain(item.train.id, item.stopIndex));
       }
       this.timetableBody.appendChild(tr);
     });
