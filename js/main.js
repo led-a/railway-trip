@@ -2775,8 +2775,8 @@ async function init() {
       ? sim.getDepartures(selectedLineId, selectedDirId, gameTimeSeconds)
       : [];
     lastRenderedStateKey = buildBoardStateKey(departures);
-    ui.renderTimetable(sim.currentStation, departures, (trainId) => {
-      const boarded = sim.boardTrain(selectedLineId, selectedDirId, trainId, gameTimeSeconds);
+    ui.renderTimetable(sim.currentStation, departures, (trainId, stopIndex) => {
+      const boarded = sim.boardTrain(selectedLineId, selectedDirId, trainId, gameTimeSeconds, stopIndex);
       if (boarded) {
         setOutsideGateState(false);
         ui.hideTimetable();
@@ -3118,9 +3118,21 @@ async function init() {
       trainId: sim.activeTrain.id || `${sim.activeTrain.origin || ""}|${sim.activeTrain.destination || ""}|${sim.activeTrain.stops?.[0]?.departure || ""}`,
       lineName: sim.activeLine?.name || "",
       trainLabel: `${sim.activeTrain.type || "列車"}${sim.activeTrain.destination ? `・${sim.activeTrain.destination}行` : ""}`,
-      stops: sim.activeTrain.stops || [],
-      currentIndex: sim.stopIndex,
-      nextIndex: sim.getNextStopIndex(sim.activeTrain, sim.stopIndex),
+      stops: (() => {
+        const allStops = sim.activeTrain.stops || [];
+        const lapCount = Math.max(1, Number(sim.activeTrain.circularLapStationCount) || allStops.length);
+        return sim.activeTrain.finiteCircularRoute ? allStops.slice(0, Math.min(allStops.length, lapCount + 1)) : allStops;
+      })(),
+      currentIndex: sim.activeTrain.finiteCircularRoute
+        ? sim.stopIndex % Math.max(1, Number(sim.activeTrain.circularLapStationCount) || sim.activeTrain.stops.length)
+        : sim.stopIndex,
+      nextIndex: (() => {
+        const next = sim.getNextStopIndex(sim.activeTrain, sim.stopIndex);
+        if (next < 0) return -1;
+        return sim.activeTrain.finiteCircularRoute
+          ? next % Math.max(1, Number(sim.activeTrain.circularLapStationCount) || sim.activeTrain.stops.length)
+          : next;
+      })(),
       mode: sim.mode,
       circular: sim.isCircularTrain(sim.activeTrain),
       loopCount: sim.activeLoopCount || 0
