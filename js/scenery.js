@@ -45,6 +45,7 @@ const SHINKANSEN_ELEVATED_THEMES = new Set([
 const CONVENTIONAL_ELEVATED_THEMES = new Set([
   "elevated_urban",
   "elevated_mid_urban",
+  "elevated_midrise_urban",
   "elevated_megacity",
   "elevated_suburban",
   "elevated_rural"
@@ -287,6 +288,9 @@ export class Scenery {
     }
     if (theme === "elevated_mid_urban") {
       return "mid_urban";
+    }
+    if (theme === "elevated_midrise_urban") {
+      return "midrise_urban";
     }
     if (theme === "elevated_suburban") {
       return "suburban";
@@ -543,6 +547,12 @@ export class Scenery {
     } else if (safeTheme === "megacity") {
       if (baseClass === "far-item") modifier = index % 4 === 0 ? " is-mega-tower" : (index % 3 === 0 ? " is-office" : " is-building");
       else if (baseClass === "near-item") modifier = index % 3 === 0 ? " is-mega-tower" : (index % 2 === 0 ? " is-office" : " is-building");
+    } else if (safeTheme === "midrise_urban") {
+      if (baseClass === "far-item") {
+        modifier = index % 3 === 0 ? " is-apartment" : " is-building";
+      } else if (baseClass === "near-item") {
+        modifier = index % 3 === 0 ? " is-apartment" : (index % 2 === 0 ? " is-mansion" : " is-building");
+      }
     } else if (safeTheme === "hillside_urban") {
       if (baseClass === "far-item") {
         modifier = index % 3 === 0 ? " is-building" : " is-hill";
