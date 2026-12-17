@@ -5422,67 +5422,8 @@ button:focus,
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.4);
 }
 
-/* Preserve the existing selected-state distinction while using the sample material */
-button.active,
-.time-controls button.active,
-.tab-btn.active,
-.tab-btn.line-tab-btn.active,
-.btn-primary,
-.gate-btn-primary {
-  background: rgba(255, 255, 255, 0.2);
-}
-
 /* The stamp-book backdrop is an overlay, not a glass card */
 .stamp-book-modal {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-}
-
-/* Keep the sample's reduced visual footprint on narrow screens */
-@media (max-width: 768px) {
-  .journey-panel,
-  .info-panel,
-  .train-stops-panel,
-  .journey-map-panel,
-  .timetable-board,
-  .outside-gate-panel,
-  .walk-panel,
-  .choice-panel,
-  .log-box,
-  .journey-event,
-  .status-bar,
-  .location-badge,
-  .weather-badge,
-  .time-controls,
-  .floating-clock-hud,
-  .floating-clock-speed-controls,
-  .stamp-book-content {
-    border-radius: 18px;
-  }
-}
-
-/* Respect the user's reduced-transparency preference */
-@media (prefers-reduced-transparency: reduce) {
-  .journey-panel::after,
-  .info-panel::after,
-  .train-stops-panel::after,
-  .journey-map-panel::after,
-  .timetable-board::after,
-  .outside-gate-panel::after,
-  .walk-panel::after,
-  .choice-panel::after,
-  .log-box::after,
-  .journey-event::after,
-  .status-bar::after,
-  .location-badge::after,
-  .weather-badge::after,
-  .time-controls::after,
-  .floating-clock-hud::after,
-  .floating-clock-speed-controls::after,
-  .stamp-book-content::after {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    filter: none;
-    -webkit-filter: none;
-  }
 }
