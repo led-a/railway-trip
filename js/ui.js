@@ -449,6 +449,14 @@ export class UI {
   }
   update(status, formattedTime, canSkip, signboardInfo, dayNumber, journey, atStation, trainStopsInfo = null) {
     this.trainTitle.textContent = status.title;
+    this.trainTitle.querySelector(".train-title-temporary")?.remove();
+    if (status.isTemporary) {
+      const temporaryBadge = document.createElement("span");
+      temporaryBadge.className = "badge-temporary train-title-temporary";
+      temporaryBadge.textContent = "臨時";
+      temporaryBadge.title = "臨時列車";
+      this.trainTitle.appendChild(temporaryBadge);
+    }
     this.currentTime.textContent = formattedTime;
     if (this.currentDay) this.currentDay.textContent = `${dayNumber}日目`;
     if (this.restButton) this.restButton.disabled = !atStation;
