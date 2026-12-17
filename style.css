@@ -723,6 +723,43 @@ button.active,
 .ridge-item.item-mid_urban {
   display: none;
 }
+/* マンション・雑居ビル街：中規模都会と住宅地の中間 */
+.ridge-item.item-midrise_urban {
+  display: none;
+}
+.far-item.item-midrise_urban {
+  background:
+    repeating-linear-gradient(to right, transparent 0 16px, rgba(232,239,243,.42) 16px 18px),
+    repeating-linear-gradient(to bottom, rgba(232,239,243,.35) 0 3px, transparent 3px 15px),
+    linear-gradient(to right, #87969f, #aab5bb 48%, #788891);
+  border-top: 3px solid #c1cbd0;
+  max-height: 105px;
+}
+.near-item.item-midrise_urban {
+  background:
+    repeating-linear-gradient(to right, transparent 0 13px, rgba(235,240,242,.5) 13px 15px),
+    repeating-linear-gradient(to bottom, rgba(235,240,242,.4) 0 3px, transparent 3px 14px),
+    linear-gradient(to right, #788891 0%, #9aa6ad 52%, #687780 100%);
+  border: 1px solid #65747d;
+  border-top: 4px solid #c0c9ce;
+  max-height: 88px;
+  box-shadow: 3px 0 7px rgba(0,0,0,.13);
+}
+.far-item.item-midrise_urban.is-apartment,
+.near-item.item-midrise_urban.is-apartment {
+  background:
+    repeating-linear-gradient(to right, transparent 0 18px, rgba(238,243,245,.55) 18px 20px),
+    repeating-linear-gradient(to bottom, rgba(238,243,245,.45) 0 3px, transparent 3px 13px),
+    linear-gradient(to right, #9b9b91, #b7b2a7 52%, #898d88);
+}
+.far-item.item-midrise_urban.is-mansion,
+.near-item.item-midrise_urban.is-mansion {
+  background:
+    repeating-linear-gradient(to right, transparent 0 11px, rgba(235,240,242,.42) 11px 13px),
+    repeating-linear-gradient(to bottom, rgba(235,240,242,.38) 0 3px, transparent 3px 12px),
+    linear-gradient(to right, #7c858a, #a0a5a5 50%, #6d797e);
+}
+
 .far-item.item-mid_urban {
   background: linear-gradient(to bottom, #92a1b0, #768594);
   border-top: 2px solid #b5c2cf;
