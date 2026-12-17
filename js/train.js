@@ -1549,9 +1549,11 @@ export class TrainSimulator {
     }
     const originPrefix = this.activeTrain.origin ? `${this.activeTrain.origin}始発 ` : "";
     const title = `${displayLineName} ${this.activeTrain.type} ${originPrefix}${this.activeTrain.destination}行`;
+    const isTemporary = Boolean(this.activeTrain.isTemporary);
     if (this.mode === "dwelling") {
       return {
         title,
+        isTemporary,
         locationBadge: `現在地: ${currStop.name}駅`,
         route: `${currStop.name} 停車中`,
         schedule: `${currStop.departure} 発車予定`,
@@ -1562,6 +1564,7 @@ export class TrainSimulator {
     if (this.mode === "arrived_choice") {
       return {
         title,
+        isTemporary,
         locationBadge: `現在地: ${currStop.name}駅`,
         route: `${currStop.name} 到着`,
         schedule: `${currStop.departure} 発車予定`,
@@ -1584,6 +1587,7 @@ export class TrainSimulator {
     } : null;
     return {
       title,
+      isTemporary,
       locationBadge: runningText,
       route: runningText,
       schedule: `${nextStop.name} ${nextStop.arrival}着`,
