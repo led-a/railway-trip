@@ -676,50 +676,54 @@ button.active,
   border: 1px solid #5c6a73;
   box-shadow: 4px 0 8px rgba(0, 0, 0, 0.14);
 }
-/* 大都市・超高層ビル群 */
+/* 大都市：輪郭と窓の密度を抑えた自然なスカイライン */
 .ridge-item.item-megacity {
   display: block;
-  background: linear-gradient(to bottom, #8799a9, #b7c5cf);
-  opacity: 0.9;
+  background: linear-gradient(to bottom, #9aaab4, #c5cfd2);
+  opacity: 0.68;
+}
+.far-item.item-megacity,
+.near-item.item-megacity {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: #788994;
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 17px, rgba(230,238,239,.22) 17px 18px),
+    repeating-linear-gradient(0deg, transparent 0 13px, rgba(230,238,239,.18) 13px 14px),
+    linear-gradient(105deg, #596c78 0%, #a1adb2 48%, #657781 100%);
+  clip-path: polygon(0 100%, 0 18%, 9% 18%, 9% 8%, 13% 8%, 13% 18%, 28% 18%, 28% 0, 43% 0, 43% 18%, 57% 18%, 57% 11%, 62% 11%, 62% 18%, 78% 18%, 78% 5%, 91% 5%, 91% 18%, 100% 18%, 100% 100%);
 }
 .far-item.item-megacity {
-  height: 150px !important;
-  max-height: 150px;
-  border-top: 4px solid #d3dce3;
-  border-radius: 3px 3px 0 0;
-  background:
-    repeating-linear-gradient(to right, transparent 0 12px, rgba(225,238,245,.55) 12px 14px),
-    repeating-linear-gradient(to bottom, rgba(226,237,244,.48) 0 3px, transparent 3px 13px),
-    linear-gradient(to right, #657989, #9aaab6 48%, #536978);
+  height: 126px !important;
+  max-height: 126px;
+  opacity: .88;
 }
 .near-item.item-megacity {
-  height: 118px !important;
-  max-height: 118px;
-  border: 1px solid #526574;
-  border-top: 5px solid #c5d2dc;
-  border-radius: 3px 3px 0 0;
-  background:
-    repeating-linear-gradient(to right, transparent 0 10px, rgba(226,238,245,.62) 10px 12px),
-    repeating-linear-gradient(to bottom, rgba(226,238,245,.48) 0 3px, transparent 3px 12px),
-    linear-gradient(to right, #465b6b, #8296a5 55%, #394f60);
-  box-shadow: 4px 0 10px rgba(0,0,0,.22);
+  height: 100px !important;
+  max-height: 100px;
+  opacity: .96;
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 21px, rgba(235,241,240,.25) 21px 22px),
+    repeating-linear-gradient(0deg, transparent 0 16px, rgba(235,241,240,.18) 16px 17px),
+    linear-gradient(105deg, #485d68 0%, #8799a1 48%, #526873 100%);
 }
 .far-item.item-megacity.is-mega-tower,
 .near-item.item-megacity.is-mega-tower {
-  background:
-    repeating-linear-gradient(to right, transparent 0 9px, rgba(235,244,249,.7) 9px 11px),
-    repeating-linear-gradient(to bottom, rgba(235,244,249,.58) 0 3px, transparent 3px 11px),
-    linear-gradient(to right, #344b5e, #8da2b2 52%, #40576a);
-  border-top: 6px solid #dbe5eb;
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 19px, rgba(235,242,242,.24) 19px 20px),
+    repeating-linear-gradient(0deg, transparent 0 15px, rgba(235,242,242,.17) 15px 16px),
+    linear-gradient(100deg, #465b68, #82949d 52%, #435965);
+  clip-path: polygon(0 100%, 0 20%, 20% 20%, 20% 9%, 35% 9%, 35% 20%, 42% 20%, 42% 0, 58% 0, 58% 20%, 72% 20%, 72% 13%, 80% 13%, 80% 20%, 100% 20%, 100% 100%);
 }
 .far-item.item-megacity.is-office,
 .near-item.item-megacity.is-office {
-  background:
-    repeating-linear-gradient(to right, transparent 0 14px, rgba(235,241,244,.52) 14px 16px),
-    repeating-linear-gradient(to bottom, rgba(235,241,244,.45) 0 3px, transparent 3px 14px),
-    linear-gradient(to right, #6e7f8b, #a1afb8 50%, #596b78);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 23px, rgba(235,242,242,.2) 23px 24px),
+    repeating-linear-gradient(0deg, transparent 0 12px, rgba(235,242,242,.16) 12px 13px),
+    linear-gradient(100deg, #687a83, #a3afb2 50%, #637680);
+  clip-path: polygon(0 100%, 0 12%, 30% 12%, 30% 0, 70% 0, 70% 12%, 100% 12%, 100% 100%);
 }
-
 .ridge-item.item-mid_urban {
   display: none;
 }
