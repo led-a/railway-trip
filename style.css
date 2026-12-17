@@ -4957,3 +4957,12 @@ span.stops-preview {
 #btn-walk-enter-gate{width:100%;margin-top:8px;min-height:44px;font-weight:800}
 #btn-walk-enter-gate.hidden{display:none!important}
 .walk-controls button:disabled{opacity:.4;cursor:not-allowed}
+
+
+/* 走行中の列車名に表示する臨時列車マーク */
+#train-title .train-title-temporary {
+  vertical-align: middle;
+  margin-left: 8px;
+  font-size: 0.58em;
+  line-height: 1.5;
+}
