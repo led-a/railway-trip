@@ -842,10 +842,17 @@ export class TrainSimulator {
               ? Math.min(trainStops.length - 1, declaredLapStopCount || trainStops.length - 1)
               : trainStops.length)
           : 0;
+        const isRepeatedTerminalStop = Boolean(
+          isFiniteCircularRoute &&
+          returnsToOrigin &&
+          idx >= cycleStopCount
+        );
         const remainingStops = hasFullLap && cycleStopCount > 1
-          ? Array.from({ length: cycleStopCount - 1 }, (_, offset) =>
-              trainStops[(idx % cycleStopCount + offset + 1) % cycleStopCount]?.name
-            ).filter(Boolean)
+          ? (isRepeatedTerminalStop
+              ? []
+              : Array.from({ length: cycleStopCount - 1 }, (_, offset) =>
+                  trainStops[(idx % cycleStopCount + offset + 1) % cycleStopCount]?.name
+                ).filter(Boolean))
           : trainStops.slice(idx + 1).map((s) => s.name);
 
         const rawDestination = String(train.destination || "");
@@ -879,6 +886,7 @@ export class TrainSimulator {
           entrySeconds: timing.stopSec,
           timing,
           remainingStops,
+          destinationLabel,
           boardState,
           justAlighted,
           available: boardState === "at_platform"
