@@ -293,7 +293,8 @@ export class UI {
       const departureType = item.stop.type || item.train.type;
       const badgeClass = this.getTypeBadgeClass(departureType);
       const stopsText = item.remainingStops.join("・");
-      const originLabel = item.train.origin ? `<span class="stops-preview">(${item.train.origin}始発)</span> ` : "";
+      const destinationLabel = item.destinationLabel ||
+        `${item.train.origin ? `(${item.train.origin}始発) ` : ""}${item.train.destination}行き`;
       let buttonLabel = "到着前";
       if (item.boardState === "approaching") {
         buttonLabel = "入線中";
@@ -306,7 +307,7 @@ export class UI {
         <td><span class="badge ${badgeClass}">${departureType}</span>${item.train.isTemporary ? '<span class="badge-temporary" title="臨時列車">臨時</span>' : ""}</td>
         <td><strong>${item.departureDisplay || item.departure}</strong></td>
         <td><span class="platform-num">${item.platform}</span></td>
-        <td>${originLabel}${item.train.destination}行</td>
+        <td>${destinationLabel}</td>
         <td class="stops-preview">${stopsText}</td>
         <td><button type="button" class="btn-board" ${item.available ? "" : "disabled"}>${buttonLabel}</button></td>
       `;
