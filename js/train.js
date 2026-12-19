@@ -817,9 +817,44 @@ export class TrainSimulator {
           return null;
         }
 
-        const remainingStops = this.isCircularTrain(train)
-          ? [...train.stops.slice(idx + 1), ...train.stops.slice(0, idx)].map((s) => s.name)
-          : train.stops.slice(idx + 1).map((s) => s.name);
+        const trainStops = Array.isArray(train.stops) ? train.stops : [];
+        const originName = train.origin || trainStops[0]?.name || "";
+        const lastStopName = trainStops[trainStops.length - 1]?.name || "";
+        const isFiniteCircularRoute = Boolean(train.finiteCircularRoute);
+        const isCircularRoute = Boolean(
+          train.circular || isFiniteCircularRoute || this.isCircularTrain(train)
+        );
+        const returnsToOrigin = Boolean(
+          originName &&
+          (this.isSameStation(train.destination, originName) ||
+            this.isSameStation(lastStopName, originName))
+        );
+        const hasFullLap = Boolean(
+          (isFiniteCircularRoute && Number(train.circularLaps) >= 1) ||
+          (isCircularRoute && returnsToOrigin)
+        );
+
+        // 発車標には、現在駅から次の一周分だけを表示する。
+        // 終点に始発駅が重複している形式では、その重複分を周回駅数から除外する。
+        const declaredLapStopCount = Math.max(0, Number(train.circularLapStationCount) || 0);
+        const cycleStopCount = hasFullLap
+          ? (returnsToOrigin
+              ? Math.min(trainStops.length - 1, declaredLapStopCount || trainStops.length - 1)
+              : trainStops.length)
+          : 0;
+        const remainingStops = hasFullLap && cycleStopCount > 1
+          ? Array.from({ length: cycleStopCount - 1 }, (_, offset) =>
+              trainStops[(idx % cycleStopCount + offset + 1) % cycleStopCount]?.name
+            ).filter(Boolean)
+          : trainStops.slice(idx + 1).map((s) => s.name);
+
+        const rawDestination = String(train.destination || "");
+        const circularDestination = !rawDestination || /^環状運転/.test(rawDestination)
+          ? originName
+          : rawDestination;
+        const destinationLabel = hasFullLap
+          ? `環状運転（${circularDestination || "環状線"}行き）`
+          : `${train.origin ? `(${train.origin}始発)` : ""}${rawDestination}行き`;
 
         const justAlighted = this.isJustAlightedTrain(train, timing);
         let boardState = "before_arrival";
