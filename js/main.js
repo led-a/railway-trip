@@ -2977,8 +2977,12 @@ async function init() {
     () => {
       sim.stayOnTrain(gameTimeSeconds);
       ui.hideChoicePanel();
-      const nextStop = sim.activeTrain.stops[sim.stopIndex + 1];
-      ui.setAnnouncement(`そのまま乗車します。次は ${nextStop.name} に停まります。`);
+      const nextStop = sim.getNextStop(sim.activeTrain, sim.stopIndex);
+      ui.setAnnouncement(
+        nextStop
+          ? `そのまま乗車します。次は ${nextStop.name} に停まります。`
+          : "この列車は終点に到着しました。"
+      );
     },
     () => {
       const stationName = sim.currentStation;
@@ -3134,7 +3138,7 @@ async function init() {
           : next;
       })(),
       mode: sim.mode,
-      circular: sim.isCircularTrain(sim.activeTrain),
+      circular: sim.isCircularTrain(sim.activeTrain) || sim.isFiniteCircularLoop(sim.activeTrain),
       loopCount: sim.activeLoopCount || 0
     } : null;
     ui.update(
