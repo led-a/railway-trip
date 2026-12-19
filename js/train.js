@@ -802,7 +802,13 @@ export class TrainSimulator {
       .flatMap(({ line, direction, train }) => {
         const matchingIndexes = train.stops
           .map((stop, index) => ({ stop, index }))
-          .filter(({ stop }) => this.isSameStation(stop.name, this.currentStation) && stop.departure !== null)
+          .filter(({ stop, index }) =>
+            this.isSameStation(stop.name, this.currentStation) &&
+            stop.departure !== null &&
+            !(train.finiteCircularRoute &&
+              index === train.stops.length - 1 &&
+              this.isSameStation(stop.name, train.origin || train.stops[0]?.name))
+          )
           .map(({ index }) => index);
         return matchingIndexes.map((idx) => {
         const stop = train.stops[idx];
