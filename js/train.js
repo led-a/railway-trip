@@ -837,7 +837,8 @@ export class TrainSimulator {
         );
         const hasFullLap = Boolean(
           (isFiniteCircularRoute && Number(train.circularLaps) >= 1) ||
-          (isCircularRoute && returnsToOrigin)
+          (isCircularRoute &&
+            (returnsToOrigin || /^環状運転/.test(String(train.destination || ""))))
         );
 
         // 発車標には、現在駅から次の一周分だけを表示する。
