@@ -257,9 +257,30 @@ export class TrainSimulator {
     return result;
   }
 
+  isFiniteCircularLoop(train) {
+    const stops = train?.stops || [];
+    return Boolean(
+      train?.finiteCircularRoute &&
+      stops.length >= 3 &&
+      this.isSameStation(stops[0]?.name, stops[stops.length - 1]?.name)
+    );
+  }
+
+  getFiniteCircularLapCount(train) {
+    return Math.max(1, Math.floor(Number(train?.circularLaps) || 1));
+  }
+
   getNextStopIndex(train, index) {
     if (!train?.stops?.length) return -1;
     if (index + 1 < train.stops.length) return index + 1;
+    if (
+      this.isFiniteCircularLoop(train) &&
+      (this.activeLoopCount || 0) < this.getFiniteCircularLapCount(train)
+    ) {
+      // 周回終端の始発駅は停車駅配列の末尾にあるため、
+      // 次周回では先頭駅を重複させず2駅目へ進む。
+      return 1;
+    }
     return this.isCircularTrain(train) ? 0 : -1;
   }
 
@@ -270,6 +291,13 @@ export class TrainSimulator {
 
   getPreviousStop(train, index) {
     if (!train?.stops?.length) return null;
+    if (
+      index === 1 &&
+      this.isFiniteCircularLoop(train) &&
+      (this.activeLoopCount || 0) > 0
+    ) {
+      return train.stops[train.stops.length - 1];
+    }
     if (index > 0) return train.stops[index - 1];
     return this.isCircularTrain(train) ? train.stops[train.stops.length - 1] : null;
   }
@@ -279,6 +307,16 @@ export class TrainSimulator {
     const from = stops[fromIndex];
     const to = stops[toIndex];
     if (toIndex > fromIndex) return Math.abs(to.distance - from.distance);
+    if (
+      this.isFiniteCircularLoop(train) &&
+      fromIndex === stops.length - 1 &&
+      toIndex === 1
+    ) {
+      return Math.max(
+        0.1,
+        Number(to.distance || 0) - Number(stops[0]?.distance || 0)
+      );
+    }
     if (toIndex === 0 && this.isCircularTrain(train)) {
       const line = this.lines.find((item) => item.id === from.lineId || item.name === from.lineName);
       const circumference = Number(train.loopDistance || line?.loopDistance);
@@ -302,6 +340,11 @@ export class TrainSimulator {
     let base = parseTimeToSeconds(timeValue);
     if (this.activeServiceStartSec !== null && base < this.activeServiceStartSec) {
       base += SECONDS_PER_DAY;
+    }
+    if (this.isFiniteCircularLoop(train)) {
+      return base +
+        this.activeServiceDayOffset +
+        (this.activeLoopCount || 0) * this.getLoopDurationSeconds(train);
     }
     if (!this.isCircularTrain(train)) return base + this.activeServiceDayOffset;
     const wrapped = stopIndex <= fromIndex;
@@ -835,11 +878,10 @@ export class TrainSimulator {
           (this.isSameStation(train.destination, originName) ||
             this.isSameStation(lastStopName, originName))
         );
-        const hasFullLap = Boolean(
-          (isFiniteCircularRoute && Number(train.circularLaps) >= 1) ||
-          (isCircularRoute &&
-            (returnsToOrigin || /^環状運転/.test(String(train.destination || ""))))
-        );
+        // 一周したかどうかは周回数メタデータだけでなく、
+        // 実際の停車駅列が始発駅へ戻っているかで判定する。
+        // multi_lap_to_dest の一周未満運転を誤って環状運転表示にしない。
+        const hasFullLap = Boolean(isCircularRoute && returnsToOrigin);
 
         // 発車標には、現在駅から次の一周分だけを表示する。
         // 終点に始発駅が重複している形式では、その重複分を周回駅数から除外する。
@@ -1065,7 +1107,14 @@ export class TrainSimulator {
     const nextIndex = this.getNextStopIndex(this.activeTrain, this.stopIndex);
     if (nextIndex < 0) return;
     const nextStop = this.activeTrain.stops[nextIndex];
-    const scheduledDep = this.getScheduledStopTime(this.activeTrain, this.stopIndex, "departure");
+    const isFiniteLoopBoundary = Boolean(
+      this.isFiniteCircularLoop(this.activeTrain) &&
+      this.stopIndex === this.activeTrain.stops.length - 1 &&
+      (this.activeLoopCount || 0) < this.getFiniteCircularLapCount(this.activeTrain)
+    );
+    const scheduledDep = currStop.departure && !isFiniteLoopBoundary
+      ? this.getScheduledStopTime(this.activeTrain, this.stopIndex, "departure")
+      : gameTimeSeconds + 15;
     this.earliestDepartSec = Math.max(scheduledDep, gameTimeSeconds + 15);
     this.syncEnvironmentFromStops(currStop, nextStop, prevStop);
     this.segmentPassStations = nextIndex <= this.stopIndex
@@ -1571,7 +1620,14 @@ export class TrainSimulator {
     }
     if (this.remainingDistance <= 0.0005) {
       this.stopIndex = nextIndex;
-      if (nextIndex === 0 && this.isCircularTrain(this.activeTrain)) this.activeLoopCount = (this.activeLoopCount || 0) + 1;
+      if (
+        this.isFiniteCircularLoop(this.activeTrain) &&
+        nextIndex === this.activeTrain.stops.length - 1
+      ) {
+        this.activeLoopCount = (this.activeLoopCount || 0) + 1;
+      } else if (nextIndex === 0 && this.isCircularTrain(this.activeTrain)) {
+        this.activeLoopCount = (this.activeLoopCount || 0) + 1;
+      }
       this.currentSpeed = 0;
       this.remainingDistance = 0;
       this.segmentTotalDistance = 0;
@@ -1580,7 +1636,12 @@ export class TrainSimulator {
       const afterStop = this.getNextStop(this.activeTrain, this.stopIndex);
       this.syncEnvironmentFromStops(nextStop, afterStop, currStop);
       const arrivalProfile = this.getVehicleConditionProfile(this.activeTrain, nextStop);
-      const isTerminal = !this.isCircularTrain(this.activeTrain) && this.stopIndex >= this.activeTrain.stops.length - 1;
+      const isFiniteLoopTerminal = this.isFiniteCircularLoop(this.activeTrain) &&
+        this.stopIndex >= this.activeTrain.stops.length - 1 &&
+        (this.activeLoopCount || 0) >= this.getFiniteCircularLapCount(this.activeTrain);
+      const isTerminal = this.isFiniteCircularLoop(this.activeTrain)
+        ? isFiniteLoopTerminal
+        : (!this.isCircularTrain(this.activeTrain) && this.stopIndex >= this.activeTrain.stops.length - 1);
       if (isTerminal) {
         const finishedTrain = this.activeTrain;
         this.alightTrain();
